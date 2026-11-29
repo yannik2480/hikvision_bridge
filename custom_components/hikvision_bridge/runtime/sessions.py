@@ -913,6 +913,15 @@ class SessionManager:
                         stream.seconds - cut,
                         wanted,
                     )
+                # Why a clip may stop early in the player although all of it was read (#91).
+                _LOGGER.debug(
+                    "Recorded file read to %.1f s of the %.1f s wanted; time stamps: "
+                    "%d jumps, %d gaps over a second",
+                    stream.seconds - cut,
+                    wanted,
+                    getattr(stream, "jumps", 0),
+                    getattr(stream, "gaps", 0),
+                )
                 # The rest of the device's answer is dropped with the connection.
                 await _close(reader)
         except asyncio.CancelledError:

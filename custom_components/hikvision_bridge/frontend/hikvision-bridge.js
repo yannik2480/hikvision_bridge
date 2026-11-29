@@ -2194,6 +2194,21 @@ class Viewer {
     const position = this.player.position;
     const last = this._brokeOff;
     const stuck = last != null && position != null && position < last + 2000;
+    // What the video held when it ended, for reports of clips that stop early (#91).
+    const video = this.video;
+    const ranges = [];
+    for (let i = 0; i < video.buffered.length; i += 1) ranges.push(`${video.buffered.start(i).toFixed(1)}-${video.buffered.end(i).toFixed(1)}`);
+    console.info(
+      "[hikvision-bridge] recording ended",
+      JSON.stringify({
+        at: position != null ? new Date(position).toISOString() : null,
+        session: [new Date(this.player.session.start).toISOString(), new Date(this.player.session.end).toISOString()],
+        time: Number(video.currentTime.toFixed(1)),
+        base: this.player.base,
+        buffered: ranges.join(" "),
+        stuck,
+      }),
+    );
     if (position != null && position < this.player.session.end - 5000 && !stuck) {
       this._brokeOff = position;
       this.player.play(this.camera, this.source, position, this.quality, position);

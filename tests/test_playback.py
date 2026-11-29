@@ -615,3 +615,17 @@ def test_playing_time_runs_on_over_time_stamp_jumps() -> None:
     assert abs(stream.seconds - 10800 / second) < 1e-6
     # Plain streams count as before.
     assert _timed([1000 + n * second for n in range(46)]).seconds == 45
+
+
+def test_time_stamp_jumps_and_gaps_are_counted() -> None:
+    """#91: the debug log tells jumps in the clock from frames that are far apart."""
+    second = 90000
+    plain = _timed([n * 3600 for n in range(50)])
+    assert (plain.jumps, plain.gaps) == (0, 0)
+    # A gap of 3 s still plays, a jump back and one far ahead do not.
+    stream = _timed([0, 3600, 3 * second, 3 * second + 3600, 3600, 7200, 7200 + 3600 * second])
+    assert stream.gaps == 1
+    assert stream.jumps == 2
+    # Reordered frames are neither.
+    reordered = _timed([0, 7200, 3600, 10800])
+    assert (reordered.jumps, reordered.gaps) == (0, 0)

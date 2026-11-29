@@ -67,6 +67,8 @@ THUMBNAIL_WIDTH = 320
 PTS_JUMP = 10 * 90000
 # A time stamp this little before the one before is frame order, not a jump back.
 PTS_REORDER = 90000
+# A step this long between frames is a gap in the video (logged, it still counts as playing).
+PTS_GAP = 90000
 
 
 class TimedStream(ProgramStream):
@@ -76,12 +78,15 @@ class TimedStream(ProgramStream):
     their time stamps partway through, mostly back: the difference then wraps to about a day,
     and a download read only up to the end of its span stopped right there, mid-clip, every
     time that file played. Here only steps of normal size add up; a jump starts a new count
-    from where it landed.
+    from where it landed. ``jumps`` counts those jumps, ``gaps`` the steps over a second that
+    did count (no frame for that long), for the debug log (#91).
     """
 
     def __init__(self, key: bytes | None = None, codec: str | None = None) -> None:
         self._latest: int | None = None
         self._played = 0
+        self.jumps = 0
+        self.gaps = 0
         super().__init__(key, codec)
 
     @property
@@ -99,8 +104,11 @@ class TimedStream(ProgramStream):
         if step <= PTS_JUMP:
             self._played += step
             self._latest = value
+            if step > PTS_GAP:
+                self.gaps += 1
         elif scrambling.PTS_WRAP - step > PTS_REORDER:
             self._latest = value
+            self.jumps += 1
 
     @property
     def seconds(self) -> float:
