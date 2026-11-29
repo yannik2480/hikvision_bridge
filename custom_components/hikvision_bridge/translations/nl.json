@@ -1003,6 +1003,7 @@
         "fullscreen": "Volledig scherm",
         "sound_on": "Geluid aan",
         "sound_off": "Geluid uit",
+        "volume": "Volume",
         "no_sound": "Deze stream heeft geen geluid.",
         "zoom_in": "Inzoomen",
         "zoom_out": "Uitzoomen",

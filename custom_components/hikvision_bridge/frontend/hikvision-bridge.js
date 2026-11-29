@@ -54,6 +54,7 @@ const TEXT = {
   fullscreen: "Full screen",
   sound_on: "Sound on",
   sound_off: "Sound off",
+  volume: "Volume",
   no_sound: "No sound from this stream.",
   zoom_in: "Zoom in",
   zoom_out: "Zoom out",
@@ -125,6 +126,7 @@ const eventRank = (kind) => EVENT_RANK[kind] ?? 1;
 const JOIN_GAP = 10e3;
 // Event kinds the viewer switched off in the legend, kept in this browser.
 const HIDDEN_EVENTS_KEY = "hikvision-bridge.hidden-events";
+const VOLUME_KEY = "hikvision-bridge.volume";
 // Previous/next start an event's recording file from its beginning when the event comes at
 // most this long after it (the pre-record time of event recordings); else at the event.
 const EVENT_LEAD_MAX = 60e3;
@@ -167,6 +169,23 @@ function savedView() {
     return localStorage.getItem(VIEW_KEY) === "clips" ? "clips" : "timeline";
   } catch (_err) {
     return "timeline"; // storage blocked (private window): the default view
+  }
+}
+// Volume of the player (0 to 1) as last set in this browser; full volume the first time.
+function savedVolume() {
+  try {
+    const stored = localStorage.getItem(VOLUME_KEY);
+    const value = Number(stored);
+    return stored != null && value > 0 && value <= 1 ? value : 1;
+  } catch (_err) {
+    return 1;
+  }
+}
+function rememberVolume(value) {
+  try {
+    localStorage.setItem(VOLUME_KEY, String(value));
+  } catch (_err) {
+    // not remembered
   }
 }
 function rememberView(view) {
@@ -325,6 +344,10 @@ const STYLE = `
   .controls .middle [data-action="toggle"] svg { width: 30px; height: 30px; }
   .controls select { min-width: 0; max-width: 100%; }
   .controls .pickers, .controls .tools { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+  .controls .volume { width: 72px; min-width: 0; margin: 0 6px 0 0; accent-color: var(--hb-accent); cursor: pointer; }
+  .controls .volume:disabled { opacity: .35; cursor: default; }
+  /* Touch devices set the volume with their own buttons (iOS ignores it in the page). */
+  @media (hover: none) { .controls .volume { display: none; } }
   /* Phone widths: two rows, Live, the playback buttons and the speed above, the quality and
      the sound, download and full screen buttons below. */
   @container (max-width: 640px) {
@@ -340,6 +363,7 @@ const STYLE = `
     .controls .tools { grid-area: tools; justify-self: end; }
     .controls select { font-size: 13px; padding: 4px; min-height: 32px; }
     .controls .icon-button { width: 34px; height: 34px; padding: 6px; }
+    .controls .volume { width: 56px; margin-right: 2px; }
     .controls .middle [data-action="toggle"] { width: 42px; height: 42px; }
     .controls .live-button { padding: 4px 10px 4px 6px; }
     .day-bar .icon-button { width: 34px; height: 34px; padding: 6px; }
@@ -1412,6 +1436,7 @@ class Viewer {
             <select class="speed" hidden></select>
             <span class="tools">
               <button class="icon-button" data-action="sound">${ICONS.soundOff}</button>
+              <input class="volume" type="range" min="0" max="1" step="0.05" value="0">
               <button class="icon-button" data-action="download">${ICONS.download}</button>
               <button class="icon-button" data-action="fullscreen">${ICONS.fullscreen}</button>
             </span>
@@ -1441,6 +1466,8 @@ class Viewer {
         <div class="hint" hidden></div>
       </div>`;
     this.video = root.querySelector("video");
+    // The element keeps its volume across sources; muting is separate (the sound button).
+    this.video.volume = savedVolume();
     this._view = { scale: VIDEO_ZOOM_MIN, x: 0, y: 0 };
     this._zoomable(root.querySelector(".stage"));
     this.player = new Player(this);
@@ -1468,6 +1495,7 @@ class Viewer {
       const clip = this._clip;
       if (clip) this.seek(new Date(clip.start + Number(clipRange.value) * 1000));
     });
+    root.querySelector(".volume").addEventListener("input", (e) => this.setVolume(Number(e.target.value)));
     root.querySelector(".day-bar").addEventListener("click", (e) => this._click(e));
     root.querySelector(".clips").addEventListener("click", (e) => this._click(e));
     this.view = savedView();
@@ -1659,6 +1687,23 @@ class Viewer {
     button.title = label;
     button.setAttribute("aria-label", label);
     button.setAttribute("aria-pressed", String(!muted && !silent));
+    // The volume slider shows 0 while muted, like Home Assistant's own player.
+    const slider = this.root.querySelector(".volume");
+    slider.value = String(muted || silent ? 0 : this.video.volume);
+    slider.disabled = silent;
+    slider.title = this.t.ui("volume");
+    slider.setAttribute("aria-label", this.t.ui("volume"));
+  }
+
+  // From the volume slider: 0 mutes, anything above sets that volume and switches sound on.
+  setVolume(value) {
+    if (this.hasAudio === false) return;
+    if (value > 0) {
+      this.video.volume = value;
+      rememberVolume(value);
+    }
+    this.sound = value > 0;
+    this.video.muted = !this.sound;
   }
 
   // Called by the player once it knows the sound track of the stream (null: not yet known).

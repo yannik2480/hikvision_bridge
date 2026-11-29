@@ -190,8 +190,9 @@ picture in the middle and a timeline of the day at the bottom. The timeline show
 kind and the detections of the event sensors (from Home Assistant's history). Click or drag on it to
 jump in time, scroll to zoom from 24 hours down to 15 minutes; the buttons step from event to event or
 10 seconds back and forward. *Live* returns to the live picture. The download button saves the
-recording that is playing. The speaker button turns the sound of the camera on and off; the viewer
-starts muted, because browsers only play sound after a click on the page.
+recording that is playing. The speaker button turns the sound of the camera on and off, and the slider
+next to it sets the volume (the browser remembers it; phones and tablets use their own volume buttons);
+the viewer starts muted, because browsers only play sound after a click on the page.
 
 The options *Show the Hikvision panel in the sidebar* and *Only administrators see the panel*
 (see [Options](#options)) remove the entry or limit it to administrators. *Panel title* renames the

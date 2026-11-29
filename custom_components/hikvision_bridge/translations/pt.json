@@ -1003,6 +1003,7 @@
         "fullscreen": "Ecrã inteiro",
         "sound_on": "Ativar som",
         "sound_off": "Desativar som",
+        "volume": "Volume",
         "no_sound": "Este stream não tem som.",
         "zoom_in": "Aproximar",
         "zoom_out": "Afastar",

@@ -1003,6 +1003,7 @@
         "fullscreen": "Vollbild",
         "sound_on": "Ton an",
         "sound_off": "Ton aus",
+        "volume": "Lautstärke",
         "no_sound": "Dieser Stream hat keinen Ton.",
         "zoom_in": "Hineinzoomen",
         "zoom_out": "Herauszoomen",
