@@ -43,17 +43,15 @@ import time
 from urllib.parse import quote, urlsplit
 from weakref import WeakKeyDictionary, WeakSet
 
-from aiohikvision.services.scrambling import PTS_WRAP, ProgramStream
-from aiohikvision.media.program_stream import file_header, first_pts, strip_header
-from . import recordings
 from aiohikvision.isapi.wire.faults import DeviceRejected, Unsupported, detail
 from aiohikvision.isapi.wire.link import IsapiLink
 from aiohikvision.isapi.wire.scrub import scrub_text, scrubbed_logger
+from aiohikvision.services.scrambling import PTS_WRAP, ProgramStream
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 
-from . import playback
+from . import playback, recordings
 from .live import LiveRelay
 from .playback import NoRecording, PlaybackSource, RecordingEncrypted
 

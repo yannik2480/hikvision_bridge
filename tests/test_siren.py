@@ -5,13 +5,8 @@ from __future__ import annotations
 import asyncio
 import json
 
-from aiohikvision.models.settings import SettingCapability, SettingKind, SettingSpec
-from custom_components.hikvision_bridge.runtime.profile import (
-    ChannelProfile,
-    ChannelSource,
-    ImageCapability,
-)
 from aiohikvision.isapi.wire.faults import DeviceRejected, Forbidden
+from aiohikvision.models.settings import SettingCapability, SettingKind, SettingSpec
 from aiohttp import web
 from homeassistant.components.siren import SirenEntityFeature
 from homeassistant.const import STATE_OFF, STATE_ON
@@ -21,6 +16,11 @@ from homeassistant.helpers import entity_registry as er
 import pytest
 
 from custom_components.hikvision_bridge import siren
+from custom_components.hikvision_bridge.runtime.profile import (
+    ChannelProfile,
+    ChannelSource,
+    ImageCapability,
+)
 from tests.conftest import device_entry
 from tests.fakedevice import FakeDevice
 

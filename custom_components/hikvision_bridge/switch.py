@@ -20,8 +20,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import DOMAIN
 from .entity import ImageSettingEntity, PolledEntity, add_entities, image_entities
 from .runtime.bridge import DeviceBridge
-from .runtime.profile import IoPort
 from .runtime.faults import BridgeFault
+from .runtime.profile import IoPort
 
 PARALLEL_UPDATES = 1
 

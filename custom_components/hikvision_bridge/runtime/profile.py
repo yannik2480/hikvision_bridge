@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from aiohikvision.models.identity import Identity
-from aiohikvision.models.settings import SettingCapability, SettingKind, SettingSpec, SettingValue
+from aiohikvision.models.settings import SettingCapability, SettingKind, SettingSpec
 from aiohikvision.parsers.vocabulary import Kind
 
 if TYPE_CHECKING:

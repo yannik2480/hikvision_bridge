@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from aiohikvision.models.settings import SettingValue
 from aiohikvision.isapi.wire.xmlview import parse
+from aiohikvision.models.settings import SettingValue
 from aiohikvision.services.media import parse_ptz_capabilities
 from aiohikvision.services.settings import park
 

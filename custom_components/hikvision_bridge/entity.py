@@ -20,10 +20,10 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .runtime import identity
 from .runtime.bridge import DeviceBridge
-from .runtime.refresh import StatusRefresher
-from .runtime.router import signal_state
 from .runtime.faults import BridgeFault
 from .runtime.profile import ImageCapability
+from .runtime.refresh import StatusRefresher
+from .runtime.router import signal_state
 
 
 class BridgeEntity(Entity):

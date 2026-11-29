@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+from aiohikvision.isapi.wire.feed import FeedFrame
+from aiohikvision.isapi.wire.xmlview import parse
 from aiohikvision.models.io import PortKind
 from aiohikvision.parsers.ids import seg
 from aiohikvision.parsers.io import parse_armed, parse_ports
-from aiohikvision.isapi.wire.feed import FeedFrame
-from aiohikvision.isapi.wire.xmlview import parse
 from aiohikvision.services.linkage import parse_triggers
 import pytest
 

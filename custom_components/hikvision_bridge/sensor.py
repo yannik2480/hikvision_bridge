@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from aiohikvision.services.health import DeviceHealth
 from aiohikvision.parsers.vocabulary import Kind
+from aiohikvision.services.health import DeviceHealth
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
