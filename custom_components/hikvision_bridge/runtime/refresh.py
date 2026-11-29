@@ -8,17 +8,20 @@ from dataclasses import dataclass, field
 import time
 from typing import TYPE_CHECKING
 
-from aiohikvision.isapi.model.discover import CLOUD_PATH, read_cloud_state
-from aiohikvision.isapi.model.features import adjust, detection, health, io, privacy, storage
-from aiohikvision.isapi.model.features.detection import DetectionState
-from aiohikvision.isapi.model.features.health import DeviceHealth
-from aiohikvision.isapi.model.features.image import ImageValue
-from aiohikvision.isapi.model.features.privacy import PrivacyState
-from aiohikvision.isapi.model.ids import numeric_id
-from aiohikvision.isapi.model.inventory import StorageUnit
-from aiohikvision.isapi.model.vocabulary import Kind
-from aiohikvision.isapi.wire.faults import BadCredentials, BridgeFault, LockedOut, Unreachable
+from aiohikvision.isapi.wire.faults import BadCredentials, LockedOut, Unreachable
 from aiohikvision.isapi.wire.scrub import scrubbed_logger
+from aiohikvision.models.detections import Detection, DetectionState
+from aiohikvision.models.io import Port, PortKind
+from aiohikvision.models.settings import SettingValue
+from aiohikvision.models.system import Disk
+from aiohikvision.parsers.ids import numeric_id
+from aiohikvision.parsers.vocabulary import Kind
+from aiohikvision.services.detections import Detections
+from aiohikvision.services.health import DeviceHealth, read_recording, read_status
+from aiohikvision.services.io import IO
+from aiohikvision.services.privacy import Privacy, PrivacyState
+from aiohikvision.services.settings import SOURCES
+from aiohikvision.services.storage import Storage
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -30,11 +33,30 @@ from ..const import (
     FAST_INTERVAL,
     GRACE_BEFORE_UNAVAILABLE,
 )
+from .discovery import CLOUD_PATH, cloud_state
+from .faults import BridgeFault
+from .profile import StorageUnit
 
 if TYPE_CHECKING:
     from .bridge import DeviceBridge
 
 _LOGGER = scrubbed_logger(__name__)
+
+
+def _storage_units(disks: tuple[Disk, ...]) -> list[StorageUnit]:
+    return [
+        StorageUnit(
+            str(disk.id),
+            disk.name or f"Disk {disk.id}",
+            "nas" if disk.nas else "local",
+            disk.status or "unknown",
+            disk.capacity_mb,
+            disk.free_mb,
+            disk.nas,
+        )
+        for disk in disks
+    ]
+
 
 # Multiples of the base interval (30 s).
 DETECTION_EVERY = 2  # 60 s
@@ -53,7 +75,7 @@ class Snapshot:
     no_video: frozenset[str] = frozenset()
     storage: list[StorageUnit] = field(default_factory=list)
     stream_encrypted: bool | None = None
-    image: dict[str, dict[str, ImageValue]] = field(default_factory=dict)
+    image: dict[str, dict[str, SettingValue]] = field(default_factory=dict)
     # Keyed by channel id; None is the device of the entry itself.
     health: dict[str | None, DeviceHealth] = field(default_factory=dict)
     recording: dict[str, bool] = field(default_factory=dict)
@@ -168,9 +190,18 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
         profile = self._bridge.profile
         link = self._bridge.link
         ports = [*profile.inputs.values(), *profile.outputs.values()]
-        results = await asyncio.gather(
-            *(io.read_state(link, port) for port in ports), return_exceptions=True
-        )
+        library_ports = [
+            Port(
+                PortKind.OUTPUT if port.output else PortKind.INPUT,
+                int(port.port_id),
+                port.name,
+                port.proxied,
+                port.channel_id,
+            )
+            for port in ports
+        ]
+        found = await IO(link).states(tuple(library_ports))
+        results = [found.get(port) for port in library_ports]
         for port, result in zip(ports, results, strict=True):
             target = snapshot.outputs if port.output else snapshot.inputs
             if isinstance(result, (BadCredentials, LockedOut)):
@@ -193,7 +224,7 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
             for kind in channel.switchable:
                 link, remote = self._bridge.detection_route(channel.channel_id, kind)
                 keys.append((channel.channel_id, kind))
-                jobs.append(detection.read(link, kind, remote))
+                jobs.append(Detections(link).read(Detection(kind.value), int(remote)))
         results = await asyncio.gather(*jobs, return_exceptions=True)
         failures = 0
         for key, result in zip(keys, results, strict=True):
@@ -219,9 +250,8 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
             if not channel.privacy_mask:
                 continue
             # The device the mask was found on at discovery, also for channels reached directly.
-            ok, state = await self._try_read(
-                privacy.read(self._bridge.link, channel.channel_id), channel.channel_id
-            )
+            link, remote = self._bridge.route(channel.channel_id)
+            ok, state = await self._try_read(Privacy(link).read(int(remote)), channel.channel_id)
             self._settle(
                 "privacy", snapshot.privacy, channel.channel_id, ok and state is not None, state
             )
@@ -231,7 +261,7 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
         if self._bridge.profile.cloud is None:
             return
         ok, document = await self._try_read(self._bridge.link.read_xml(CLOUD_PATH, optional=True))
-        state = read_cloud_state(document) if ok else None
+        state = cloud_state(document) if ok else None
         if state is not None:
             self._bridge.update_cloud_state(state)
             snapshot.stream_encrypted = state.stream_encrypted
@@ -281,9 +311,9 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
             link, remote = self._bridge.route(channel.channel_id)
             keys = set(channel.image)
             previous = snapshot.image.get(channel.channel_id, {})
-            values: dict[str, ImageValue] = {}
+            values: dict[str, SettingValue] = {}
             readable = failed = False
-            for source in adjust.SOURCES.values():
+            for source in SOURCES.values():
                 wanted = keys & {s.key for s in source.settings}
                 if not wanted:
                     continue
@@ -307,7 +337,7 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
         profile = bridge.profile
         if profile.health:
             ok, status = await self._try_read(
-                health.read_status(bridge.link, memory_in_mb=profile.shape.records)
+                read_status(bridge.link, memory_in_mb=profile.shape.records)
             )
             self._settle("health", snapshot.health, None, ok, status)
         for channel in profile.channels.values():
@@ -315,20 +345,20 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
             if not channel.health or link is bridge.link:
                 continue
             ok, status = await self._try_read(
-                health.read_status(link, memory_in_mb=False), channel.channel_id
+                read_status(link, memory_in_mb=False), channel.channel_id
             )
             self._settle("health", snapshot.health, channel.channel_id, ok, status)
 
     async def _read_recording(self, snapshot: Snapshot) -> None:
         if self._bridge.profile.recording:
-            _, recording = await self._try_read(health.read_recording(self._bridge.link))
+            _, recording = await self._try_read(read_recording(self._bridge.link))
             if recording is not None:
                 snapshot.recording = recording
 
     async def _read_armed(self, snapshot: Snapshot) -> None:
         bridge = self._bridge
         if bridge.profile.armable_inputs:
-            ok, armed = await self._try_read(io.read_armed(bridge.link))
+            ok, armed = await self._try_read(IO(bridge.link).armed())
             for port_id in bridge.profile.armable_inputs:
                 value = (armed or {}).get(port_id)
                 self._settle("armed", snapshot.armed, (None, port_id), ok, value)
@@ -336,16 +366,16 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
             link, _ = bridge.route(channel.channel_id)
             if not channel.armable_inputs or link is bridge.link:
                 continue
-            ok, armed = await self._try_read(io.read_armed(link), channel.channel_id)
+            ok, armed = await self._try_read(IO(link).armed(), channel.channel_id)
             for port_id in channel.armable_inputs:
                 value = (armed or {}).get(port_id)
                 self._settle("armed", snapshot.armed, (channel.channel_id, port_id), ok, value)
 
     async def _read_storage(self, snapshot: Snapshot) -> None:
-        ok, units = await self._try_read(storage.read(self._bridge.link))
+        ok, units = await self._try_read(Storage(self._bridge.link).disks())
         if ok:
             self._misses.pop(("storage", None), None)
-            snapshot.storage = units or []
+            snapshot.storage = _storage_units(units or ())
         elif self._missed(("storage", None)):
             snapshot.storage = []
 
@@ -355,8 +385,14 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
             link, _ = bridge.route(channel.channel_id)
             if not channel.storage or link is bridge.link:
                 continue
-            ok, units = await self._try_read(storage.read(link), channel.channel_id)
-            self._settle("storage", snapshot.channel_storage, channel.channel_id, ok, units)
+            ok, units = await self._try_read(Storage(link).disks(), channel.channel_id)
+            self._settle(
+                "storage",
+                snapshot.channel_storage,
+                channel.channel_id,
+                ok,
+                _storage_units(units or ()) if ok else None,
+            )
 
     async def _read_video_inputs(self, snapshot: Snapshot) -> None:
         """Find recorder inputs without a signal; the device describes them as NO VIDEO."""

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from aiohikvision.isapi.model.features import park, ptz
-from aiohikvision.isapi.model.features.image import ImageCapability, option_key
-from aiohikvision.isapi.wire.faults import BridgeFault
+from aiohikvision.services.media import Ptz
+from aiohikvision.services.settings.image import option_key
+from aiohikvision.services.settings.park import DEFAULT_NUMBER, action_numbers
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -14,6 +14,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import DOMAIN
 from .entity import BridgeEntity, ImageSettingEntity, add_entities, image_entities
 from .runtime.bridge import DeviceBridge
+from .runtime.faults import BridgeFault
+from .runtime.profile import ImageCapability
 
 PARALLEL_UPDATES = 1
 
@@ -78,10 +80,10 @@ class ParkNumberSelect(ImageSettingEntity, SelectEntity):
         channel = self.bridge.profile.channels.get(self.channel_id)
         presets = channel.ptz.presets if channel is not None and channel.ptz else {}
         span = (
-            self.capability.minimum or park.DEFAULT_NUMBER[0],
-            self.capability.maximum or park.DEFAULT_NUMBER[1],
+            self.capability.minimum or DEFAULT_NUMBER[0],
+            self.capability.maximum or DEFAULT_NUMBER[1],
         )
-        return park.action_numbers(kind.value if kind else None, span, presets)
+        return action_numbers(kind.value if kind else None, span, presets)
 
     def _choices(self) -> dict[str, str]:
         """Shown name -> number, with a current number outside the list kept as it is."""
@@ -128,7 +130,7 @@ class PtzPresetSelect(BridgeEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         link, remote = self.bridge.route(self.channel_id)
         try:
-            await ptz.goto_preset(link, remote, self._preset_id[option])
+            await Ptz(link).goto(int(self._preset_id[option]), int(remote))
         except BridgeFault as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,

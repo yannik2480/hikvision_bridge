@@ -5,9 +5,8 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 
-from aiohikvision.isapi.model.features import adjust
-from aiohikvision.isapi.model.features.image import ImageCapability, ImageValue
-from aiohikvision.isapi.wire.faults import BridgeFault
+from aiohikvision.models.settings import SettingKind, SettingValue
+from aiohikvision.services.settings import Setting as LibrarySetting, Settings
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -21,6 +20,8 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .runtime import identity
 from .runtime.bridge import DeviceBridge
+from .runtime.faults import BridgeFault
+from .runtime.profile import ImageCapability
 from .runtime.refresh import StatusRefresher
 from .runtime.router import signal_state
 
@@ -102,7 +103,7 @@ class ImageSettingEntity(PolledEntity):
         self._attr_entity_registry_enabled_default = capability.setting.enabled_default
 
     @property
-    def current(self) -> ImageValue | None:
+    def current(self) -> SettingValue | None:
         return self.coordinator.data.image.get(self.channel_id, {}).get(self.capability.key)
 
     @property
@@ -121,7 +122,14 @@ async def async_write_setting(bridge: DeviceBridge, channel_id: str, key: str, v
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="setting_inactive")
     link, remote = bridge.route(channel_id)
     try:
-        await adjust.write(link, remote, key, current.field, value)
+        capability = bridge.profile.channels[channel_id].image[key]
+        setting = LibrarySetting(key, remote, capability.library)
+        written: bool | int | str = value
+        if setting.spec.kind is SettingKind.NUMBER:
+            written = int(value)
+        elif setting.spec.kind is SettingKind.SWITCH:
+            written = value.lower() == "true"
+        await Settings(link).write(setting, written, current=current)
     except BridgeFault as err:
         raise HomeAssistantError(
             translation_domain=DOMAIN,
@@ -129,7 +137,7 @@ async def async_write_setting(bridge: DeviceBridge, channel_id: str, key: str, v
             translation_placeholders={"reason": type(err).__name__},
         ) from err
     values = dict(refresher.data.image.get(channel_id, {}))
-    values[key] = ImageValue(current.field, value)
+    values[key] = SettingValue(current.field, value)
     refresher.data.image[channel_id] = values
     # Settings that follow this one (the park action number) show the change at once.
     refresher.async_update_listeners()

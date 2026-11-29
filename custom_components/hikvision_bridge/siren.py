@@ -6,8 +6,8 @@ import asyncio
 import logging
 from typing import Any
 
-from aiohikvision.isapi.model.features import signals
-from aiohikvision.isapi.wire.faults import BridgeFault, DeviceRejected, detail
+from aiohikvision.isapi.wire.faults import DeviceRejected, detail
+from aiohikvision.services.settings.signals import trigger_siren
 from homeassistant.components.siren import SirenEntity, SirenEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -17,6 +17,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import DOMAIN
 from .entity import BridgeEntity, add_entities
 from .runtime.bridge import DeviceBridge
+from .runtime.faults import BridgeFault
 
 PARALLEL_UPDATES = 1
 # Seconds between triggers while the siren is on. A trigger that comes while the sound still
@@ -64,7 +65,7 @@ class ChannelSiren(BridgeEntity, SirenEntity):
 
     async def _play(self) -> None:
         link, _ = self.bridge.route(self.channel_id)
-        await signals.trigger_siren(link)
+        await trigger_siren(link)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         if self.is_on:

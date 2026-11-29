@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from aiohikvision.isapi.model.features import linkage
-from aiohikvision.isapi.wire.faults import BridgeFault
+from aiohikvision.services.linkage import ensure_center
 from homeassistant import data_entry_flow
 from homeassistant.components.repairs import ConfirmRepairFlow, RepairsFlow
 from homeassistant.core import HomeAssistant
@@ -13,6 +12,7 @@ from homeassistant.helpers import issue_registry as ir
 import voluptuous as vol
 
 from .const import DOMAIN
+from .runtime.faults import BridgeFault
 
 
 class CenterLinkFlow(RepairsFlow):
@@ -59,7 +59,7 @@ class CenterLinkFlow(RepairsFlow):
         if bridge is None:
             return self.async_abort(reason="not_loaded")
         try:
-            await linkage.ensure_center(bridge.link, self._trigger_id, dry_run=False)
+            await ensure_center(bridge.link, self._trigger_id, dry_run=False)
         except BridgeFault as err:
             return self.async_show_form(
                 step_id="confirm",

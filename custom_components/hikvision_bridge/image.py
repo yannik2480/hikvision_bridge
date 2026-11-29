@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from aiohikvision.isapi.model.vocabulary import Kind
+from aiohikvision.parsers.vocabulary import Kind
 from homeassistant.components.image import ImageEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback

@@ -9,10 +9,9 @@ import secrets
 from types import MappingProxyType
 from typing import Any
 
-from aiohikvision.isapi.model.discover import read_identity_only
-from aiohikvision.isapi.model.inventory import Identity
-from aiohikvision.isapi.wire import faults
 from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
+from aiohikvision.models.identity import Identity
+from aiohikvision.services.system import System
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -90,6 +89,7 @@ from .const import (
     SUBENTRY_CHANNEL_LINK,
 )
 from .panel import PANEL_DEFAULTS, async_set_panel_settings, panel_settings
+from .runtime import faults
 from .runtime.identity import channel_name
 from .runtime.tls import device_context
 
@@ -162,6 +162,11 @@ def _error_key(err: faults.BridgeFault) -> str:
         faults.NotIsapi: "not_isapi",
         faults.Forbidden: "forbidden",
     }.get(type(err), "unknown")
+
+
+async def read_identity_only(link: IsapiLink) -> Identity:
+    """Read just the identity from a candidate link for scheme fallback decisions."""
+    return await System(link).identity()
 
 
 PORT_RANGE = (1, 65535)

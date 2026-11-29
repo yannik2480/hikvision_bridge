@@ -6,15 +6,14 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 import re
 
-from aiohikvision.isapi.model.features import recordings
-from aiohikvision.isapi.wire.faults import BridgeFault
 from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
 from aiohikvision.isapi.wire.xmlview import parse
 import aiohttp
 from aiohttp import web
 import pytest
 
-from custom_components.hikvision_bridge.runtime import playback
+from custom_components.hikvision_bridge.runtime import playback, recordings
+from custom_components.hikvision_bridge.runtime.faults import BridgeFault
 from tests.fakedevice import FakeDevice
 
 T0 = datetime(2026, 3, 1, 8, 0, tzinfo=UTC)
@@ -87,6 +86,7 @@ def test_kinds_and_times() -> None:
     assert recordings.kind_of("recordType.meta.std-cgi.com/VMD") == "motion"
     assert recordings.kind_of("recordType.meta.hikvision.com/AlarmInput") == "alarm"
     assert recordings.kind_of("recordType.meta.hikvision.com/lineDetection") == "event"
+    assert recordings.kind_of("continuous") == "continuous"
     assert recordings.kind_of("recordType.meta.hikvision.com/unheard") == "other"
     assert recordings.kind_of(None) == "other"
     assert recordings.parse_time("20260301T080000Z") == T0

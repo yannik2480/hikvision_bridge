@@ -2,12 +2,8 @@
 
 from __future__ import annotations
 
-from aiohikvision.isapi.model.features.image import (
-    option_key,
-    parse_capabilities,
-    parse_values,
-)
 from aiohikvision.isapi.wire.xmlview import parse
+from aiohikvision.services.settings.image import option_key, parse_capabilities, parse_values
 from homeassistant import config_entries
 from homeassistant.const import (
     CONF_HOST,

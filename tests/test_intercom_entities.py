@@ -8,9 +8,9 @@ import json
 import logging
 import time
 
-from aiohikvision.isapi.model.vocabulary import Kind, canonical
 from aiohikvision.isapi.wire.feed import frame_from_json, frame_from_xml
 from aiohikvision.isapi.wire.xmlview import parse
+from aiohikvision.parsers.vocabulary import Kind, canonical
 from aiohttp import web
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant

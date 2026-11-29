@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from aiohikvision.isapi.model.features.image import ImageCapability, ImageValue
+from aiohikvision.models.settings import SettingValue
 from homeassistant.components.light import ATTR_BRIGHTNESS, ColorMode, LightEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -21,6 +21,7 @@ from homeassistant.util.color import brightness_to_value, value_to_brightness
 from .const import DOMAIN
 from .entity import PolledEntity, add_entities, async_write_setting
 from .runtime.bridge import DeviceBridge
+from .runtime.profile import ImageCapability
 
 PARALLEL_UPDATES = 1
 MODE = "supplement_light"
@@ -81,7 +82,7 @@ class WhiteLight(PolledEntity, LightEntity):
         # Values of the other settings on changed, to put back on off.
         self._restore: dict[str, str] = {}
 
-    def _value(self, key: str) -> ImageValue | None:
+    def _value(self, key: str) -> SettingValue | None:
         return self.coordinator.data.image.get(self.channel_id, {}).get(key)
 
     @property

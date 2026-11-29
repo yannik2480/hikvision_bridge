@@ -111,9 +111,8 @@ async def async_get_config_entry_diagnostics(
         "unknown_channels": bridge.router.unknown_channels,
         "latency_ms": bridge.router.latency_ms,
     }
-    result["audit"] = (
-        [asdict(item) for item in bridge.report.items] if bridge.report is not None else None
-    )
+    result["audit"] = [asdict(item) for item in bridge.audit_items]
+    result["capability_report"] = bridge.report.as_dict() if bridge.report is not None else None
     data = bridge.refresher.data
     result["state"] = (
         {

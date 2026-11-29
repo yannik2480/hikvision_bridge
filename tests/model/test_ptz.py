@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from aiohikvision.isapi.model.features import park, ptz
-from aiohikvision.isapi.model.features.image import ImageValue
 from aiohikvision.isapi.wire.xmlview import parse
+from aiohikvision.models.settings import SettingValue
+from aiohikvision.services.media import parse_ptz_capabilities
+from aiohikvision.services.settings import park
 
 NS = 'version="2.0" xmlns="http://www.hikvision.com/ver20/XMLSchema"'
 CAPS = (
@@ -23,10 +24,21 @@ PRESETS = (
 
 
 def test_ptz_capabilities() -> None:
-    found = ptz.parse_capabilities(parse(CAPS), parse(PRESETS))
+    found = parse_ptz_capabilities(parse(CAPS), parse(PRESETS))
     assert found is not None
-    assert found.directions == list(ptz.DIRECTIONS)
-    assert found.presets == {"1": "Gate", "2": "Gate (2)", "3": "Preset 3"}
+    assert found.directions == [
+        "pan_left",
+        "pan_right",
+        "tilt_up",
+        "tilt_down",
+        "zoom_in",
+        "zoom_out",
+    ]
+    assert [(preset.id, preset.name) for preset in found.presets] == [
+        (1, "Gate"),
+        (2, "Gate"),
+        (3, None),
+    ]
 
 
 def test_zoom_only_lens() -> None:
@@ -34,14 +46,14 @@ def test_zoom_only_lens() -> None:
         f"<PTZChanelCap {NS}><ContinuousZoomSpace><XRange><Min>-100</Min><Max>100</Max>"
         "</XRange></ContinuousZoomSpace></PTZChanelCap>"
     )
-    found = ptz.parse_capabilities(caps, None)
+    found = parse_ptz_capabilities(caps, None)
     assert found is not None
     assert found.directions == ["zoom_in", "zoom_out"]
 
 
 def test_no_ptz() -> None:
-    assert ptz.parse_capabilities(None, None) is None
-    assert ptz.parse_capabilities(parse(f"<PTZChanelCap {NS}/>"), None) is None
+    assert parse_ptz_capabilities(None, None) is None
+    assert parse_ptz_capabilities(parse(f"<PTZChanelCap {NS}/>"), None) is None
 
 
 def test_switched_off_serial_ptz() -> None:
@@ -52,7 +64,7 @@ def test_switched_off_serial_ptz() -> None:
         "<ContinuousPanTiltSpace><XRange><Min>-100</Min><Max>100</Max></XRange>"
         "</ContinuousPanTiltSpace></PTZChannelCap>"
     )
-    assert ptz.parse_capabilities(caps, None) is None
+    assert parse_ptz_capabilities(caps, None) is None
 
 
 def test_fixed_lens_without_pan_and_tilt() -> None:
@@ -63,22 +75,22 @@ def test_fixed_lens_without_pan_and_tilt() -> None:
         "<zoomSupport>true</zoomSupport></PTZChannel>"
     )
     # Its zoom is the digital one; serial commands move nothing.
-    assert ptz.parse_capabilities(parse(CAPS), None, fixed) is None
+    assert parse_ptz_capabilities(parse(CAPS), None, fixed) is None
     motor_zoom = parse(
         f"<PTZChannel {NS}><controlProtocol>HIKVISION</controlProtocol>"
         "<panSupport>false</panSupport><tiltSupport>false</tiltSupport>"
         "<zoomSupport>true</zoomSupport></PTZChannel>"
     )
-    found = ptz.parse_capabilities(parse(CAPS), None, motor_zoom)
+    found = parse_ptz_capabilities(parse(CAPS), None, motor_zoom)
     assert found is not None
     assert found.directions == ["zoom_in", "zoom_out"]
     no_zoom = parse(
         f"<PTZChannel {NS}><panSupport>false</panSupport><tiltSupport>false</tiltSupport>"
         "<zoomSupport>false</zoomSupport></PTZChannel>"
     )
-    assert ptz.parse_capabilities(parse(CAPS), None, no_zoom) is None
+    assert parse_ptz_capabilities(parse(CAPS), None, no_zoom) is None
     switched_off = parse(f"<PTZChannel {NS}><enabled>false</enabled></PTZChannel>")
-    assert ptz.parse_capabilities(parse(CAPS), None, switched_off) is None
+    assert parse_ptz_capabilities(parse(CAPS), None, switched_off) is None
 
 
 PARK = (
@@ -99,7 +111,7 @@ def test_park_action() -> None:
     assert found["park_action_type"].options == ("patrol", "pattern", "preset")
     assert found["park_action_number"].maximum == 8
     values = park.parse_values(parse(PARK))
-    assert values["park_action_type"] == ImageValue("Action/ActionType", "preset")
+    assert values["park_action_type"] == SettingValue("Action/ActionType", "preset")
     assert values["park_time"].value == "30"
 
 
