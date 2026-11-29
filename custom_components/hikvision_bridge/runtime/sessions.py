@@ -80,6 +80,12 @@ SKIP_SEARCH_BYTES = 8 * 1024 * 1024
 # Longest wait for more data of a download once its span is (nearly) all received; the device
 # may keep the connection open after the end of the recording.
 END_PATIENCE = 2.0
+# How close to the end of its span a download counts as nearly all received. Search results
+# give whole seconds, so the last frame of a file can lie up to about two seconds before the
+# end they list; with a margin of one second a download held open waited STALL_SECONDS there,
+# with the last segment and the end of the playlist held back. Fast playback (4x) ran into
+# that wait at the last seconds of the clip (#93).
+END_SLACK = 3.0
 # Longest wait for more data of a download while its span is still far from its end.
 STALL_SECONDS = 30
 # From this far into a recorded file the device is asked to start it at the wanted time.
@@ -892,7 +898,7 @@ class SessionManager:
                 while (covered := stream.seconds - cut) < wanted:
                     # Near the end, more data is waited for briefly only; the device may hold
                     # the connection open after its recording ends.
-                    patience = END_PATIENCE if covered >= wanted - 1 else STALL_SECONDS
+                    patience = END_PATIENCE if covered >= wanted - END_SLACK else STALL_SECONDS
                     try:
                         data = await asyncio.wait_for(reader.__anext__(), patience)
                     except (StopAsyncIteration, TimeoutError):
