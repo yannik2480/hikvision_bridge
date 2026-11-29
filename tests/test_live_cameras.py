@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from urllib.parse import urlsplit
 
-from aiohikvision.isapi.model.discover import CLOUD_PATH
+from custom_components.hikvision_bridge.runtime.discovery import CLOUD_PATH
 from homeassistant.components.camera import CameraEntityFeature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir

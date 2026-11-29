@@ -9,9 +9,9 @@ import secrets
 from types import MappingProxyType
 from typing import Any
 
-from aiohikvision.isapi.model.discover import read_identity_only
-from aiohikvision.isapi.model.inventory import Identity
-from aiohikvision.isapi.wire import faults
+from aiohikvision.models.identity import Identity
+from aiohikvision.services.system import System
+from .runtime import faults
 from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -225,7 +225,7 @@ async def probe_device(
             ssl_context=device_context(verify),
         )
         try:
-            identity = await read_identity_only(link)
+            identity = await System(link).identity()
         except faults.TlsUntrusted:
             # An untrusted certificate may be an impostor: never retry it over plain HTTP.
             raise

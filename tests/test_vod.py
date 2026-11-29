@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import struct
 
-from aiohikvision.isapi.model.features import recordings
+from custom_components.hikvision_bridge.runtime import recordings
 from homeassistant.components import media_source
 from homeassistant.core import HomeAssistant
 import pytest

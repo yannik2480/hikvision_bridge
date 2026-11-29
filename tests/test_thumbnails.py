@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
-from aiohikvision.isapi.wire.faults import BridgeFault
+from custom_components.hikvision_bridge.runtime.faults import BridgeFault
 from aiohttp import ClientSession
 from homeassistant.components.http import KEY_HASS
 from homeassistant.core import HomeAssistant

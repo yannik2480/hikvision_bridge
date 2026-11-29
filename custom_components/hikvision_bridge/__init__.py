@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from aiohikvision.isapi.model.discover import discover
-from aiohikvision.isapi.model.features import recordings
+from aiohikvision.behaviours import BehaviourPatch, SearchClock
+from aiohikvision.device import Device
+from aiohikvision.report import CapabilityReport
+from aiohikvision.services.system import System
 from aiohikvision.isapi.wire.faults import (
     AuthHiccup,
     BadCredentials,
-    BridgeFault,
     LockedOut,
     NotIsapi,
     Unreachable,
@@ -44,6 +45,8 @@ from .const import (
 from .panel import async_register_frontend
 from .runtime import event_reads, sessions, spool, vod
 from .runtime.bridge import DeviceBridge, build_link
+from .runtime.discovery import discover
+from .runtime.faults import BridgeFault
 from .runtime.hookin import async_register_webhook, async_unregister_webhook
 from .services import async_register_services
 from .views import async_register_views
@@ -98,14 +101,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def _async_setup_device(hass: HomeAssistant, entry: BridgeConfigEntry) -> bool:
     link = build_link(hass, dict(entry.data))
     # Recording times on the device's clock or in real UTC, if set; learned otherwise.
-    recordings.fix_basis(
-        link,
-        {RECORDING_CLOCK_DEVICE: False, RECORDING_CLOCK_UTC: True}.get(
-            entry.options.get(OPT_RECORDING_CLOCK)
-        ),
-    )
+    search_clock = {
+        RECORDING_CLOCK_DEVICE: SearchClock.WALL_CLOCK,
+        RECORDING_CLOCK_UTC: SearchClock.UTC,
+    }.get(entry.options.get(OPT_RECORDING_CLOCK))
     try:
-        profile = await discover(link)
+        device = await Device.from_link(link, overrides=BehaviourPatch(search_clock=search_clock))
+        profile = await discover(device)
     except (BadCredentials, AuthHiccup) as err:
         # A refusal during setup is not retried: setup retries would each cost logins.
         raise ConfigEntryAuthFailed(
@@ -132,7 +134,7 @@ async def _async_setup_device(hass: HomeAssistant, entry: BridgeConfigEntry) -> 
             translation_placeholders={"host": link.endpoint.host},
         )
 
-    bridge = DeviceBridge(hass, entry, link, profile)
+    bridge = DeviceBridge(hass, entry, link, profile, device)
     await bridge.async_prepare_routes()
     try:
         await bridge.async_probe_extras()

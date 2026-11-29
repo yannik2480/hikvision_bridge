@@ -9,9 +9,9 @@ from datetime import timedelta
 from pathlib import Path
 import stat
 
-from aiohikvision.isapi.model.discover import CLOUD_PATH
-from aiohikvision.isapi.model.features import recordings
-from aiohikvision.isapi.model.features.scrambling import ProgramStream
+from custom_components.hikvision_bridge.runtime.discovery import CLOUD_PATH
+from custom_components.hikvision_bridge.runtime import recordings
+from aiohikvision.services.scrambling import ProgramStream
 from aiohikvision.isapi.wire.xmlview import parse
 from aiohttp import web
 from homeassistant.const import Platform

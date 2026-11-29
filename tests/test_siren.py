@@ -5,8 +5,12 @@ from __future__ import annotations
 import asyncio
 import json
 
-from aiohikvision.isapi.model.features.image import ImageCapability
-from aiohikvision.isapi.model.inventory import ChannelProfile, ChannelSource
+from aiohikvision.models.settings import SettingCapability, SettingKind, SettingSpec
+from custom_components.hikvision_bridge.runtime.profile import (
+    ChannelProfile,
+    ChannelSource,
+    ImageCapability,
+)
 from aiohikvision.isapi.wire.faults import DeviceRejected, Forbidden
 from aiohttp import web
 from homeassistant.components.siren import SirenEntityFeature
@@ -68,6 +72,13 @@ def _siren_device(*, alert_id: int = 3) -> FakeDevice:
     return device
 
 
+def _capability(key: str, *, minimum: int | None = None, maximum: int | None = None) -> ImageCapability:
+    spec = SettingSpec(key, SettingKind.NUMBER, "AudioAlarm", "", (key,), source="siren")
+    return ImageCapability.from_library(
+        SettingCapability(key, minimum=minimum, maximum=maximum), spec
+    )
+
+
 def _answer_test(device: FakeDevice, sound: int, responder) -> None:
     device.responders[TEST_RESOURCE.format(sound=sound)] = responder
 
@@ -120,9 +131,9 @@ def fast_retrigger(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_channel_has_siren_only_with_audio_alarm_capabilities() -> None:
     channel = ChannelProfile("1", "CCTV", ChannelSource.LOCAL)
     assert not channel.siren
-    channel.image["strobe_duration"] = ImageCapability("strobe_duration", minimum=1, maximum=60)
+    channel.image["strobe_duration"] = _capability("strobe_duration", minimum=1, maximum=60)
     assert not channel.siren
-    channel.image["siren_volume"] = ImageCapability("siren_volume", minimum=1, maximum=100)
+    channel.image["siren_volume"] = _capability("siren_volume", minimum=1, maximum=100)
     assert channel.siren
 
 

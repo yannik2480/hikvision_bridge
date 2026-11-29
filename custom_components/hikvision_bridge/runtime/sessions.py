@@ -43,8 +43,9 @@ import time
 from urllib.parse import quote, urlsplit
 from weakref import WeakKeyDictionary, WeakSet
 
-from aiohikvision.isapi.model.features import recordings
-from aiohikvision.isapi.model.features.scrambling import PTS_WRAP, ProgramStream
+from aiohikvision.services.scrambling import PTS_WRAP, ProgramStream
+from aiohikvision.media.program_stream import file_header, first_pts, strip_header
+from . import recordings
 from aiohikvision.isapi.wire.faults import DeviceRejected, Unsupported, detail
 from aiohikvision.isapi.wire.link import IsapiLink
 from aiohikvision.isapi.wire.scrub import scrub_text, scrubbed_logger

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from aiohikvision.isapi.model.discover import CLOUD_PATH
+from custom_components.hikvision_bridge.runtime.discovery import CLOUD_PATH
 from homeassistant.components.camera import CameraEntityFeature
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON, Platform

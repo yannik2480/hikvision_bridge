@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from aiohikvision.isapi.model.features import recordings
+from custom_components.hikvision_bridge.runtime import recordings
 from aiohikvision.isapi.wire.xmlview import parse
 import pytest
 

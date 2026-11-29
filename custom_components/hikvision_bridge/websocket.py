@@ -6,8 +6,8 @@ from datetime import datetime, timedelta
 from functools import partial
 from typing import Any
 
-from aiohikvision.isapi.model.features import recordings
-from aiohikvision.isapi.wire.faults import BridgeFault, detail
+from .runtime import recordings
+from aiohikvision.isapi.wire.faults import detail
 from aiohikvision.isapi.wire.scrub import scrubbed_logger
 from homeassistant.components import websocket_api
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
@@ -29,6 +29,7 @@ from .runtime import event_reads, identity, sessions
 from .runtime.bridge import DeviceBridge
 from .runtime.playback import pick_source, sources
 from .views import encode_token
+from .runtime.faults import BridgeFault
 
 _LOGGER = scrubbed_logger(__name__)
 

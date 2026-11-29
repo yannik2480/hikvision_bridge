@@ -17,11 +17,13 @@ import struct
 from urllib.parse import quote, urlsplit
 from weakref import WeakKeyDictionary
 
-from aiohikvision.isapi.model.discover import CLOUD_PATH
-from aiohikvision.isapi.model.features import recordings, scrambling
-from aiohikvision.isapi.model.features.recordings import MediaHead, Recording
-from aiohikvision.isapi.model.features.scrambling import ProgramStream
-from aiohikvision.isapi.wire.faults import BridgeFault
+from .discovery import CLOUD_PATH
+from aiohikvision.services import scrambling
+from aiohikvision.services.scrambling import ProgramStream
+from aiohikvision.media.program_stream import MediaHead
+from . import recordings
+from .recordings import Recording
+from .faults import BridgeFault
 from aiohikvision.isapi.wire.link import IsapiLink
 from aiohikvision.isapi.wire.scrub import LOG_SCRUBBER, scrubbed_logger
 from aiohttp import ClientResponse

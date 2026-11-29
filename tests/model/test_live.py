@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import struct
 
-from aiohikvision.isapi.model.features.scrambling import cipher_key
+from aiohikvision.services.scrambling import cipher_key
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 import pytest
 

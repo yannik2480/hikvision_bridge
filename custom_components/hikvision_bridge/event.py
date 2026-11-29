@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from aiohikvision.isapi.model.vocabulary import SMART, Kind
+from aiohikvision.parsers.vocabulary import SMART, Kind
 from homeassistant.components.event import EventDeviceClass, EventEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback

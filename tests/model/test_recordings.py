@@ -6,8 +6,8 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 import re
 
-from aiohikvision.isapi.model.features import recordings
-from aiohikvision.isapi.wire.faults import BridgeFault
+from custom_components.hikvision_bridge.runtime import recordings
+from custom_components.hikvision_bridge.runtime.faults import BridgeFault
 from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
 from aiohikvision.isapi.wire.xmlview import parse
 import aiohttp

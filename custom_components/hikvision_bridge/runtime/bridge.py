@@ -4,22 +4,27 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+from enum import StrEnum
 
-from aiohikvision.isapi.model import audit
-from aiohikvision.isapi.model.discover import read_identity_only
-from aiohikvision.isapi.model.features import (
-    acslog,
-    adjust,
-    detection,
-    health,
-    intercom,
-    io,
-    ptz,
-    storage,
-)
-from aiohikvision.isapi.model.inventory import CloudLinkState, DeviceProfile
-from aiohikvision.isapi.model.vocabulary import Kind
-from aiohikvision.isapi.wire.faults import BadCredentials, BridgeFault, LockedOut, Unsupported
+from aiohikvision.device import Device
+from aiohikvision.models.detections import Detection
+from aiohikvision.models.capabilities import Domain
+from aiohikvision.models.media import Preset
+from aiohikvision.report import CapabilityReport
+from aiohikvision.models.system import Disk
+from aiohikvision.services.health import read_recording, read_status
+from aiohikvision.services.media import Ptz
+from aiohikvision.services.intercom.access_log import AccessLog
+from aiohikvision.services.intercom.capabilities import read_call_status, read_capabilities
+from aiohikvision.services.intercom.talk import read as read_talk
+from aiohikvision.services.io import IO
+from aiohikvision.services.settings import Setting, Settings, SOURCES
+from aiohikvision.services.settings import park
+from aiohikvision.services.storage import Storage
+from aiohikvision.services.detections import Detections
+from aiohikvision.services.system import System
+from aiohikvision.parsers.vocabulary import Kind
+from aiohikvision.isapi.wire.faults import BadCredentials, LockedOut, Unsupported
 from aiohikvision.isapi.wire.feed import AlarmFeed, stream_missing
 from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
 from aiohikvision.isapi.wire.scrub import scrubbed_logger
@@ -58,12 +63,77 @@ from ..const import (
 from . import identity
 from .hookin import webhook_wanted
 from .live import LiveRelay
+from .profile import CloudLinkState, DeviceProfile, ImageCapability, PtzProfile, StorageUnit
+from .faults import BridgeFault
 from .refresh import StatusRefresher
 from .router import EventRouter, Origin
 from .tls import device_context
 
 _LOGGER = scrubbed_logger(__name__)
 MAIN_FEED = "main"
+RECORDER_ONLY = frozenset({Kind.VIDEO_LOSS})
+
+
+class AuditFinding(StrEnum):
+    CENTER_LINK_MISSING = "center_link_missing"
+    AREA_MISSING = "area_missing"
+    DETECTION_OFF = "detection_off"
+    RECORDER_TARGET_FILTER = "recorder_target_filter"
+    STREAM_ENCRYPTED = "stream_encrypted"
+    DEFAULT_PASSWORD = "default_password"
+    BASIC_OVER_HTTP = "basic_over_http"
+    CLOCK_SKEW = "clock_skew"
+
+
+@dataclass(frozen=True, slots=True)
+class AuditItem:
+    finding: AuditFinding
+    channel_id: str | None = None
+    kind: Kind | None = None
+    trigger_id: str | None = None
+    detail: str | None = None
+
+    @property
+    def key(self) -> str:
+        return "_".join(
+            p for p in (
+                self.finding.value,
+                self.channel_id or "device",
+                self.kind.value if self.kind else "",
+            ) if p
+        )
+
+
+def clock_skew_of(offset: timedelta, local_offset: timedelta) -> timedelta:
+    return min(offset, offset - local_offset, key=abs)
+
+
+async def _ptz_capability(link: IsapiLink, channel: str) -> PtzProfile | None:
+    capabilities = await Ptz(link).capabilities(int(channel))
+    if capabilities is None:
+        return None
+    presets: dict[str, str] = {}
+    for preset in capabilities.presets:
+        name = preset.name or f"Preset {preset.id}"
+        if name in presets.values():
+            name = f"{name} ({preset.id})"
+        presets[str(preset.id)] = name
+    return PtzProfile(capabilities.pan_tilt, capabilities.zoom, presets)
+
+
+def _storage_units(disks: tuple[Disk, ...]) -> list[StorageUnit]:
+    return [
+        StorageUnit(
+            str(disk.id),
+            disk.name or f"Disk {disk.id}",
+            "nas" if disk.nas else "local",
+            disk.status or "unknown",
+            disk.capacity_mb,
+            disk.free_mb,
+            disk.nas,
+        )
+        for disk in disks
+    ]
 
 
 def build_link(hass: HomeAssistant, data: dict) -> IsapiLink:
@@ -113,17 +183,19 @@ class DeviceBridge:
     entry: ConfigEntry
     link: IsapiLink
     profile: DeviceProfile
+    device: Device
     refresher: StatusRefresher = field(init=False)
     router: EventRouter = field(init=False)
     routes: dict[str, ChannelRoute] = field(default_factory=dict)
     feeds: dict[str, AlarmFeed] = field(default_factory=dict)
     live_relays: dict[str, LiveRelay] = field(default_factory=dict)
-    report: audit.AuditReport | None = None
+    report: CapabilityReport | None = None
+    audit_items: list[AuditItem] = field(default_factory=list)
     device_ids: dict[str | None, str] = field(default_factory=dict)
     _unsubs: list[CALLBACK_TYPE] = field(default_factory=list)
     _last_audit: datetime | None = None
     _intercom_busy: bool = field(default=False, init=False)
-    access_log: acslog.AccessLog | None = field(default=None, init=False)
+    access_log: AccessLog | None = field(default=None, init=False)
     _access_log_busy: bool = field(default=False, init=False)
     _access_log_unsub: CALLBACK_TYPE | None = field(default=None, init=False)
 
@@ -143,7 +215,7 @@ class DeviceBridge:
 
     def detection_route(self, channel_id: str, kind: Kind) -> tuple[IsapiLink, str]:
         """Like ``route``, but detections the recorder watches itself stay on the recorder."""
-        if kind in detection.RECORDER_ONLY:
+        if kind in RECORDER_ONLY:
             return self.link, channel_id
         return self.route(channel_id)
 
@@ -191,7 +263,7 @@ class DeviceBridge:
             )
             self.routes[channel_id] = route
             try:
-                found = await read_identity_only(route.link)
+                found = await System(route.link).identity()
             except BridgeFault as err:
                 self.report_channel_fault(channel_id, err)
                 continue
@@ -222,10 +294,10 @@ class DeviceBridge:
                 self.link.endpoint.host,
             )
         records = profile.shape.records
-        profile.health = await health.read_status(self.link, memory_in_mb=records) is not None
+        profile.health = await read_status(self.link, memory_in_mb=records) is not None
         if records:
-            profile.recording = bool(await health.read_recording(self.link))
-        armed = await io.read_armed(self.link) or {}
+            profile.recording = bool(await read_recording(self.link))
+        armed = await IO(self.link).armed()
         profile.armable_inputs = tuple(p for p in armed if p in profile.inputs)
         for channel in profile.channels.values():
             if channel.online is False:
@@ -235,17 +307,24 @@ class DeviceBridge:
             reaches_camera = self.reaches_camera(channel_id)
             try:
                 found = {}
-                for source in adjust.SOURCES.values():
+                for source in SOURCES.values():
                     if source.direct_only and not reaches_camera:
                         continue
-                    found.update(await source.read_capabilities(link, remote))
+                    capabilities = await source.read_capabilities(link, remote)
+                    specs = {spec.key: spec for spec in source.settings}
+                    found.update(
+                        {
+                            key: ImageCapability.from_library(capability, specs[key])
+                            for key, capability in capabilities.items()
+                        }
+                    )
                 channel.image = found
-                channel.ptz = await ptz.read_capabilities(link, remote)
+                channel.ptz = await _ptz_capability(link, remote)
                 if link is not self.link:
-                    status = await health.read_status(link, memory_in_mb=False)
+                    status = await read_status(link, memory_in_mb=False)
                     channel.health = status is not None
-                    channel.storage = await storage.read(link)
-                    channel.armable_inputs = tuple(await io.read_armed(link) or {})
+                    channel.storage = await _storage_units(await Storage(link).disks())
+                    channel.armable_inputs = tuple(await IO(link).armed())
             except (BadCredentials, LockedOut) as err:
                 if self.is_main_link_fault(channel_id):
                     raise
@@ -342,20 +421,42 @@ class DeviceBridge:
         skew = None
         if main_feed and main_feed.stats.heartbeats:
             local = dt_util.now().utcoffset() or timedelta(0)
-            skew = audit.clock_skew_of(main_feed.clock_offset, local).total_seconds()
+            skew = clock_skew_of(main_feed.clock_offset, local).total_seconds()
         try:
-            report = await audit.run_audit(
-                self.link,
-                self.profile,
-                insecure_basic=self.link.auth_scheme == "basic"
-                and self.link.endpoint.scheme == "http",
-                clock_skew_seconds=skew,
-            )
+            report = await self.device.report()
         except BridgeFault as err:
             _LOGGER.debug("Audit skipped: %s", type(err).__name__)
             return
         self.report = report
-        self._publish_audit(report)
+        items: list[AuditItem] = []
+        if self.profile.cloud and self.profile.cloud.stream_encrypted:
+            items.append(AuditItem(AuditFinding.STREAM_ENCRYPTED))
+        if self.profile.default_password or self.profile.risky_password:
+            items.append(AuditItem(AuditFinding.DEFAULT_PASSWORD))
+        if self.link.auth_scheme == "basic" and self.link.endpoint.scheme == "http":
+            items.append(AuditItem(AuditFinding.BASIC_OVER_HTTP))
+        if skew is not None and abs(skew) > 300:
+            items.append(AuditItem(AuditFinding.CLOCK_SKEW, detail=f"{skew:.0f}"))
+        for channel in self.profile.channels.values():
+            if channel.online is False:
+                continue
+            link, remote = self.route(channel.channel_id)
+            for kind in sorted(channel.switchable):
+                state = await Detections(link).read(Detection(kind.value), int(remote))
+                if state is None:
+                    continue
+                trigger = self.profile.trigger_for(kind, channel.channel_id)
+                if state.enabled:
+                    if trigger is not None and not trigger.notifies_center:
+                        items.append(AuditItem(AuditFinding.CENTER_LINK_MISSING, channel.channel_id, kind, trigger.trigger_id))
+                    if state.area_defined is False:
+                        items.append(AuditItem(AuditFinding.AREA_MISSING, channel.channel_id, kind))
+                elif trigger is not None and trigger.notifies_center and kind is not Kind.MOTION:
+                    items.append(AuditItem(AuditFinding.DETECTION_OFF, channel.channel_id, kind))
+                if kind is Kind.MOTION and self.profile.shape.records and state.enabled and state.target_filter:
+                    items.append(AuditItem(AuditFinding.RECORDER_TARGET_FILTER, channel.channel_id, kind, detail=",".join(state.target_filter)))
+        self.audit_items = sorted(items, key=lambda item: item.key)
+        self._publish_audit(self.audit_items)
 
     def schedule_intercom_poll(self) -> None:
         caps = self.profile.intercom
@@ -464,16 +565,16 @@ class DeviceBridge:
         self.profile.cloud = state
         if self.report is None:
             return
-        items = [i for i in self.report.items if i.finding != audit.Finding.STREAM_ENCRYPTED]
+        items = [item for item in self.audit_items if item.finding is not AuditFinding.STREAM_ENCRYPTED]
         if state.stream_encrypted:
-            items.append(audit.AuditItem(audit.Finding.STREAM_ENCRYPTED))
-        self.report.items = sorted(items, key=lambda item: item.key)
-        self._publish_audit(self.report)
+            items.append(AuditItem(AuditFinding.STREAM_ENCRYPTED))
+        self.audit_items = sorted(items, key=lambda item: item.key)
+        self._publish_audit(self.audit_items)
 
     @callback
-    def _publish_audit(self, report: audit.AuditReport) -> None:
+    def _publish_audit(self, items: list[AuditItem]) -> None:
         wanted: set[str] = set()
-        for item in report.items:
+        for item in items:
             issue_key = f"audit_{item.key}"
             placeholders = {
                 "device": self.entry.title,
@@ -481,7 +582,7 @@ class DeviceBridge:
                 "kind": item.kind.value if item.kind else "",
                 "detail": item.detail or "",
             }
-            fixable = item.finding == audit.Finding.CENTER_LINK_MISSING
+            fixable = item.finding == AuditFinding.CENTER_LINK_MISSING
             self._issue(
                 issue_key,
                 item.finding.value,
@@ -489,7 +590,7 @@ class DeviceBridge:
                 fixable=fixable,
                 data={"trigger_id": item.trigger_id} if item.trigger_id else None,
                 severity=ir.IssueSeverity.ERROR
-                if item.finding == audit.Finding.DEFAULT_PASSWORD
+                if item.finding == AuditFinding.DEFAULT_PASSWORD
                 else ir.IssueSeverity.WARNING,
             )
             wanted.add(self._issue_id(issue_key))

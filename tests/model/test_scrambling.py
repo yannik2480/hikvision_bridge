@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import random
 
-from aiohikvision.isapi.model.features import scrambling
-from aiohikvision.isapi.model.features.scrambling import ProgramStream
+from aiohikvision.services import scrambling
+from aiohikvision.services.scrambling import ProgramStream
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 CODE = "ABCDEF"
