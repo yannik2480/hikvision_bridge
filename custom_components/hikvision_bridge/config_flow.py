@@ -164,6 +164,11 @@ def _error_key(err: faults.BridgeFault) -> str:
     }.get(type(err), "unknown")
 
 
+async def read_identity_only(link: IsapiLink) -> Identity:
+    """Read just the identity from a candidate link for scheme fallback decisions."""
+    return await System(link).identity()
+
+
 PORT_RANGE = (1, 65535)
 HOLD_RANGE = (1, 300)
 # Every poll reads the door station's access log, so the floor keeps the device from being flooded.
@@ -225,7 +230,7 @@ async def probe_device(
             ssl_context=device_context(verify),
         )
         try:
-            identity = await System(link).identity()
+            identity = await read_identity_only(link)
         except faults.TlsUntrusted:
             # An untrusted certificate may be an impostor: never retry it over plain HTTP.
             raise

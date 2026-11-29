@@ -43,7 +43,7 @@ from .const import (
     RECORDING_CLOCK_UTC,
 )
 from .panel import async_register_frontend
-from .runtime import event_reads, sessions, spool, vod
+from .runtime import event_reads, recordings, sessions, spool, vod
 from .runtime.bridge import DeviceBridge, build_link
 from .runtime.discovery import discover
 from .runtime.faults import BridgeFault
@@ -107,6 +107,7 @@ async def _async_setup_device(hass: HomeAssistant, entry: BridgeConfigEntry) -> 
     }.get(entry.options.get(OPT_RECORDING_CLOCK))
     try:
         device = await Device.from_link(link, overrides=BehaviourPatch(search_clock=search_clock))
+        recordings.configure(link, device.behaviours)
         profile = await discover(device)
     except (BadCredentials, AuthHiccup) as err:
         # A refusal during setup is not retried: setup retries would each cost logins.

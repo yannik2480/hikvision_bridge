@@ -96,11 +96,13 @@ class AuditItem:
     @property
     def key(self) -> str:
         return "_".join(
-            p for p in (
+            p
+            for p in (
                 self.finding.value,
                 self.channel_id or "device",
                 self.kind.value if self.kind else "",
-            ) if p
+            )
+            if p
         )
 
 
@@ -323,7 +325,7 @@ class DeviceBridge:
                 if link is not self.link:
                     status = await read_status(link, memory_in_mb=False)
                     channel.health = status is not None
-                    channel.storage = await _storage_units(await Storage(link).disks())
+                    channel.storage = _storage_units(await Storage(link).disks())
                     channel.armable_inputs = tuple(await IO(link).armed())
             except (BadCredentials, LockedOut) as err:
                 if self.is_main_link_fault(channel_id):
@@ -410,7 +412,9 @@ class DeviceBridge:
 
     def schedule_audit(self) -> None:
         self.entry.async_create_background_task(self.hass, self.async_run_audit(), "audit")
-        self._unsubs.append(async_track_time_interval(self.hass, self._audit_tick, AUDIT_INTERVAL))
+        unsubscribe = async_track_time_interval(self.hass, self._audit_tick, AUDIT_INTERVAL)
+        self._unsubs.append(unsubscribe)
+        self.entry.async_on_unload(unsubscribe)
 
     @callback
     def _audit_tick(self, _now: datetime) -> None:
@@ -448,13 +452,32 @@ class DeviceBridge:
                 trigger = self.profile.trigger_for(kind, channel.channel_id)
                 if state.enabled:
                     if trigger is not None and not trigger.notifies_center:
-                        items.append(AuditItem(AuditFinding.CENTER_LINK_MISSING, channel.channel_id, kind, trigger.trigger_id))
+                        items.append(
+                            AuditItem(
+                                AuditFinding.CENTER_LINK_MISSING,
+                                channel.channel_id,
+                                kind,
+                                trigger.trigger_id,
+                            )
+                        )
                     if state.area_defined is False:
                         items.append(AuditItem(AuditFinding.AREA_MISSING, channel.channel_id, kind))
                 elif trigger is not None and trigger.notifies_center and kind is not Kind.MOTION:
                     items.append(AuditItem(AuditFinding.DETECTION_OFF, channel.channel_id, kind))
-                if kind is Kind.MOTION and self.profile.shape.records and state.enabled and state.target_filter:
-                    items.append(AuditItem(AuditFinding.RECORDER_TARGET_FILTER, channel.channel_id, kind, detail=",".join(state.target_filter)))
+                if (
+                    kind is Kind.MOTION
+                    and self.profile.shape.records
+                    and state.enabled
+                    and state.target_filter
+                ):
+                    items.append(
+                        AuditItem(
+                            AuditFinding.RECORDER_TARGET_FILTER,
+                            channel.channel_id,
+                            kind,
+                            detail=",".join(state.target_filter),
+                        )
+                    )
         self.audit_items = sorted(items, key=lambda item: item.key)
         self._publish_audit(self.audit_items)
 
@@ -463,9 +486,9 @@ class DeviceBridge:
         if caps is None or not caps.has_call_status:
             return
         self.entry.async_create_task(self.hass, self.async_poll_intercom(), "intercom_poll")
-        self._unsubs.append(
-            async_track_time_interval(self.hass, self._intercom_tick, INTERCOM_INTERVAL)
-        )
+        unsubscribe = async_track_time_interval(self.hass, self._intercom_tick, INTERCOM_INTERVAL)
+        self._unsubs.append(unsubscribe)
+        self.entry.async_on_unload(unsubscribe)
 
     @callback
     def _intercom_tick(self, _now: datetime) -> None:
@@ -478,7 +501,7 @@ class DeviceBridge:
             return
         self._intercom_busy = True
         try:
-            status = await intercom.read_call_status(self.link)
+            status = await read_call_status(self.link)
             if status is None:
                 return
             current = self.refresher.data.call_status if self.refresher.data else None
@@ -565,7 +588,9 @@ class DeviceBridge:
         self.profile.cloud = state
         if self.report is None:
             return
-        items = [item for item in self.audit_items if item.finding is not AuditFinding.STREAM_ENCRYPTED]
+        items = [
+            item for item in self.audit_items if item.finding is not AuditFinding.STREAM_ENCRYPTED
+        ]
         if state.stream_encrypted:
             items.append(AuditItem(AuditFinding.STREAM_ENCRYPTED))
         self.audit_items = sorted(items, key=lambda item: item.key)
