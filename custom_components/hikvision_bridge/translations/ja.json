@@ -1003,6 +1003,7 @@
         "fullscreen": "全画面",
         "sound_on": "音声オン",
         "sound_off": "音声オフ",
+        "volume": "音量",
         "no_sound": "この配信には音声がありません。",
         "zoom_in": "ズームイン",
         "zoom_out": "ズームアウト",

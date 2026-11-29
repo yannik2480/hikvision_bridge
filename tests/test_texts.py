@@ -74,3 +74,16 @@ def test_config_errors_cover_flow_error_keys() -> None:
     keys = set(re.findall(r'faults\.\w+: "(\w+)"', flow)) | {"captcha_required", "wrong_camera"}
     assert keys <= set(EN["config"]["error"])
     assert keys - {"captcha_required"} <= set(EN["config_subentries"]["channel_link"]["error"])
+
+
+def test_panel_texts_are_translated() -> None:
+    """The panel's English defaults (its TEXT table) all have a translation key (#92)."""
+    script = (PACKAGE / "frontend" / "hikvision-bridge.js").read_text(encoding="utf-8")
+    table = re.search(r"^const TEXT = \{(.*?)^\};", script, re.DOTALL | re.MULTILINE)
+    assert table
+    defaults = set(re.findall(r"^\s+(\w+):", table.group(1), re.MULTILINE))
+    assert "volume" in defaults
+    selectors = EN["selector"]
+    # The recording sources come from their own selector; "loading" has no translation yet.
+    untranslated = defaults - set(selectors["ui"]["options"]) - {"loading"}
+    assert untranslated <= set(selectors["recording_source"]["options"]), untranslated

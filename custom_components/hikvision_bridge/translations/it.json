@@ -1003,6 +1003,7 @@
         "fullscreen": "Schermo intero",
         "sound_on": "Attiva audio",
         "sound_off": "Disattiva audio",
+        "volume": "Volume",
         "no_sound": "Questo flusso non ha audio.",
         "zoom_in": "Ingrandisci",
         "zoom_out": "Riduci",

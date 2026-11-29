@@ -1003,6 +1003,7 @@
         "fullscreen": "Layar penuh",
         "sound_on": "Suara aktif",
         "sound_off": "Suara mati",
+        "volume": "Volume",
         "no_sound": "Streaming ini tidak memiliki suara.",
         "zoom_in": "Perbesar",
         "zoom_out": "Perkecil",
