@@ -158,9 +158,11 @@ async def _spool_reply(
 ) -> web.StreamResponse:
     """Answers from a spool: a byte range (206), or all of it (200).
 
-    A range is answered with the bytes made so far if its end is not made yet; the player asks
-    for the rest. Bytes not made yet are waited for, so a seek ahead of the conversion waits.
-    The length is known (Content-Length) once the conversion is finished.
+    Bytes not made yet are waited for, so a seek ahead of the conversion waits. The length is
+    known (Content-Length) once the conversion is finished. While it is not, a range without an
+    end must not stop at the bytes made so far: with no length given, a browser takes the end
+    of the answer for the end of the file and plays nothing (#89). ``bytes=0-`` is then answered
+    with all of it (200) as it is made, a later start once the conversion is finished.
     """
     span = _byte_range(request.headers.get("Range"))
     with found.reading():
@@ -174,8 +176,13 @@ async def _spool_reply(
         # Headers are sent only once the first bytes are made: a conversion that fails before
         # any output (such as an encrypted recording with a wrong code) answers with its error.
         await found.wait_for(first)
-        if span is not None and span[0] is not None and last is not None:
+        if last is not None:
             await found.wait_for(last)
+        elif span is not None and not found.finished:
+            if first == 0:
+                span = None
+            else:
+                await found.wait_for(math.inf)
         if found.error is not None and found.written <= first:
             raise found.error
         if span is not None and first >= found.written:

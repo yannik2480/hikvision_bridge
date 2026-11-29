@@ -220,3 +220,81 @@ async def test_streamed_mp4_answers_byte_ranges(hass, serve, hass_client) -> Non
     # Unloading the entry stops its spools and removes their files.
     spool.drop_entry(hass, entry.entry_id)
     await asyncio.sleep(0)
+
+
+async def _spool_app(found: spool.Spool):
+    from aiohttp import web  # noqa: PLC0415 - only these tests serve a bare app
+
+    from custom_components.hikvision_bridge.views import _spool_reply  # noqa: PLC0415
+
+    async def handle(request: web.Request) -> web.StreamResponse:
+        return await _spool_reply(request, found, {"Content-Type": "video/mp4"})
+
+    app = web.Application()
+    app.router.add_get("/clip", handle)
+    return app
+
+
+async def test_open_range_while_converting_gets_all_bytes(socket_enabled, aiohttp_client) -> None:
+    """#89: the browser's first ``bytes=0-`` during the conversion gets the whole clip.
+
+    Answered with only the bytes made so far and no length, the browser took that for the
+    end of the file and showed an empty player with the playhead at the end.
+    """
+    release = asyncio.Event()
+
+    async def produce(write) -> None:
+        await write(b"head")
+        await release.wait()
+        await write(b"-rest-of-the-clip")
+
+    found = _spools().open("key", produce)
+    try:
+        client = await aiohttp_client(await _spool_app(found))
+        await _until(lambda: found.written == 4)
+        asked = asyncio.create_task(client.get("/clip", headers={"Range": "bytes=0-"}))
+        await asyncio.sleep(0.05)
+        release.set()
+        answer = await asyncio.wait_for(asked, 2)
+        assert answer.status == 200
+        assert answer.headers["Accept-Ranges"] == "bytes"
+        assert "Content-Range" not in answer.headers
+        assert await answer.read() == b"head-rest-of-the-clip"
+
+        # Once finished, the same range is answered exactly.
+        again = await client.get("/clip", headers={"Range": "bytes=0-"})
+        assert again.status == 206
+        assert again.headers["Content-Range"] == "bytes 0-20/21"
+    finally:
+        found.close()
+
+
+async def test_seek_while_converting_waits_for_the_length(socket_enabled, aiohttp_client) -> None:
+    """A range from a later byte, asked for during the conversion, gets an exact answer."""
+    release = asyncio.Event()
+
+    async def produce(write) -> None:
+        await write(b"0123456789")
+        await release.wait()
+        await write(b"abcdef")
+
+    found = _spools().open("key", produce)
+    try:
+        client = await aiohttp_client(await _spool_app(found))
+        await _until(lambda: found.written == 10)
+        asked = asyncio.create_task(client.get("/clip", headers={"Range": "bytes=4-"}))
+        await asyncio.sleep(0.05)
+        assert not asked.done()
+        release.set()
+        answer = await asyncio.wait_for(asked, 2)
+        assert answer.status == 206
+        assert answer.headers["Content-Range"] == "bytes 4-15/16"
+        assert answer.headers["Content-Length"] == "12"
+        assert await answer.read() == b"456789abcdef"
+
+        # A range with an end that is made already comes at once.
+        part = await client.get("/clip", headers={"Range": "bytes=2-5"})
+        assert part.status == 206
+        assert await part.read() == b"2345"
+    finally:
+        found.close()
