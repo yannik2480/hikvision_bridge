@@ -1128,6 +1128,50 @@ async def test_download_held_open_ends_when_it_stalls(
     await sessions.manager(hass).stop_all()
 
 
+async def test_download_ending_just_before_its_span_ends_without_a_stall(
+    hass: HomeAssistant,
+    serve,
+    hass_ws_client,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#93: the last frame of a file can lie two seconds before the end the search lists.
+
+    The download held open then waited STALL_SECONDS for the rest, with the end of the
+    playlist held back, and fast playback hung at the last seconds of the clip.
+    """
+    _device, entry = await _setup(
+        hass, serve, overrides={"/ISAPI/ContentMgmt/download/capabilities": NO_DOWNLOAD_BY_TIME}
+    )
+    data = b"IMKH" + bytes(36)
+    for number in range(1451):  # 58 s at 25 fps of the minute the search lists
+        parameters = b"\x67\x42\x00\x1f\x00\x00\x00\x01\x65\x88" if number == 0 else b"\x41\x9a"
+        frame = b"\x00\x00\x00\x01" + parameters
+        data += PACK + _packets(frame + bytes(range(1, 200)), False, 3600 * number)
+    monkeypatch.setattr(recordings, "open_download", lambda _link, _uri: _held(data))
+    monkeypatch.setattr(sessions, "END_PATIENCE", 0.2)
+    monkeypatch.setattr(sessions, "STALL_SECONDS", 60)
+    # The fake ffmpeg writes its first segment only once the download ends.
+    monkeypatch.setattr(sessions, "FIRST_SEGMENT_TIMEOUT", 5)
+    _script(tmp_path, monkeypatch, HLS_PIPE)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/playback/start",
+            "entry_id": entry.entry_id,
+            "channel_id": "1",
+            "source": "auto",
+            "time": (START + timedelta(minutes=30)).isoformat(),
+        }
+    )
+    answer = await client.receive_json()
+    assert answer["success"], answer
+    session = sessions.manager(hass).sessions[answer["result"]["session_id"]]
+    assert session.end - session.start == timedelta(minutes=1)
+    assert (session.folder / "input").stat().st_size > 0
+    await sessions.manager(hass).stop_all()
+
+
 async def test_playback_start_replaced_while_starting(
     hass: HomeAssistant,
     serve,
