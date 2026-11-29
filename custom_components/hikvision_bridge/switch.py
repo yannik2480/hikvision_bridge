@@ -167,8 +167,11 @@ class AlarmOutputSwitch(PolledEntity, SwitchEntity):
         try:
             link = self.bridge.link
             port = Port(
-                PortKind.OUTPUT, int(self._port.port_id), self._port.name,
-                self._port.proxied, self._port.channel_id,
+                PortKind.OUTPUT,
+                int(self._port.port_id),
+                self._port.name,
+                self._port.proxied,
+                self._port.channel_id,
             )
             if self._port.proxied and self._port.channel_id:
                 link = self.bridge.route(self._port.channel_id)[0]

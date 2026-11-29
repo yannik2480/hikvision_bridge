@@ -26,9 +26,18 @@ PRESETS = (
 def test_ptz_capabilities() -> None:
     found = parse_ptz_capabilities(parse(CAPS), parse(PRESETS))
     assert found is not None
-    assert found.directions == ["pan_left", "pan_right", "tilt_up", "tilt_down", "zoom_in", "zoom_out"]
+    assert found.directions == [
+        "pan_left",
+        "pan_right",
+        "tilt_up",
+        "tilt_down",
+        "zoom_in",
+        "zoom_out",
+    ]
     assert [(preset.id, preset.name) for preset in found.presets] == [
-        (1, "Gate"), (2, "Gate"), (3, None)
+        (1, "Gate"),
+        (2, "Gate"),
+        (3, None),
     ]
 
 

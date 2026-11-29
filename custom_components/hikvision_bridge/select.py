@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from aiohikvision.services.media import Ptz
 from aiohikvision.services.settings.image import option_key
-from aiohikvision.services.settings.park import action_numbers
+from aiohikvision.services.settings.park import DEFAULT_NUMBER, action_numbers
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -80,8 +80,8 @@ class ParkNumberSelect(ImageSettingEntity, SelectEntity):
         channel = self.bridge.profile.channels.get(self.channel_id)
         presets = channel.ptz.presets if channel is not None and channel.ptz else {}
         span = (
-            self.capability.minimum or park.DEFAULT_NUMBER[0],
-            self.capability.maximum or park.DEFAULT_NUMBER[1],
+            self.capability.minimum or DEFAULT_NUMBER[0],
+            self.capability.maximum or DEFAULT_NUMBER[1],
         )
         return action_numbers(kind.value if kind else None, span, presets)
 

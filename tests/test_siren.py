@@ -72,7 +72,9 @@ def _siren_device(*, alert_id: int = 3) -> FakeDevice:
     return device
 
 
-def _capability(key: str, *, minimum: int | None = None, maximum: int | None = None) -> ImageCapability:
+def _capability(
+    key: str, *, minimum: int | None = None, maximum: int | None = None
+) -> ImageCapability:
     spec = SettingSpec(key, SettingKind.NUMBER, "AudioAlarm", "", (key,), source="siren")
     return ImageCapability.from_library(
         SettingCapability(key, minimum=minimum, maximum=maximum), spec

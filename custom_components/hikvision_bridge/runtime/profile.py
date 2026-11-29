@@ -211,6 +211,10 @@ class DeviceProfile:
 
     def trigger_for(self, kind: Kind, channel_id: str | None) -> TriggerLink | None:
         return next(
-            (trigger for trigger in self.triggers if trigger.kind == kind and trigger.channel_id == channel_id),
+            (
+                trigger
+                for trigger in self.triggers
+                if trigger.kind == kind and trigger.channel_id == channel_id
+            ),
             None,
         )

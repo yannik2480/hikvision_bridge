@@ -49,7 +49,14 @@ async def async_setup_entry(
             (channel.channel_id, f"ptz_{direction}")
             for channel in bridge.profile.channels.values()
             if channel.online is not False
-            for direction in ("pan_left", "pan_right", "tilt_up", "tilt_down", "zoom_in", "zoom_out")
+            for direction in (
+                "pan_left",
+                "pan_right",
+                "tilt_up",
+                "tilt_down",
+                "zoom_in",
+                "zoom_out",
+            )
             if channel.ptz is None or direction not in channel.ptz.directions
         ),
     )
@@ -101,8 +108,12 @@ class PtzButton(BridgeEntity, ButtonEntity):
     async def async_press(self) -> None:
         link, remote = self.bridge.route(self.channel_id)
         try:
-            pan = 50 if self.direction == "pan_right" else -50 if self.direction == "pan_left" else 0
-            tilt = 50 if self.direction == "tilt_up" else -50 if self.direction == "tilt_down" else 0
+            pan = (
+                50 if self.direction == "pan_right" else -50 if self.direction == "pan_left" else 0
+            )
+            tilt = (
+                50 if self.direction == "tilt_up" else -50 if self.direction == "tilt_down" else 0
+            )
             zoom = 50 if self.direction == "zoom_in" else -50 if self.direction == "zoom_out" else 0
             service = Ptz(link)
             await service.move(int(remote), pan=pan, tilt=tilt, zoom=zoom)

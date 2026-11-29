@@ -57,6 +57,7 @@ def _storage_units(disks: tuple[Disk, ...]) -> list[StorageUnit]:
         for disk in disks
     ]
 
+
 # Multiples of the base interval (30 s).
 DETECTION_EVERY = 2  # 60 s
 CHANNELS_EVERY = 4  # 120 s
@@ -250,9 +251,7 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
                 continue
             # The device the mask was found on at discovery, also for channels reached directly.
             link, remote = self._bridge.route(channel.channel_id)
-            ok, state = await self._try_read(
-                Privacy(link).read(int(remote)), channel.channel_id
-            )
+            ok, state = await self._try_read(Privacy(link).read(int(remote)), channel.channel_id)
             self._settle(
                 "privacy", snapshot.privacy, channel.channel_id, ok and state is not None, state
             )
@@ -388,8 +387,11 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
                 continue
             ok, units = await self._try_read(Storage(link).disks(), channel.channel_id)
             self._settle(
-                "storage", snapshot.channel_storage, channel.channel_id,
-                ok, _storage_units(units or ()) if ok else None,
+                "storage",
+                snapshot.channel_storage,
+                channel.channel_id,
+                ok,
+                _storage_units(units or ()) if ok else None,
             )
 
     async def _read_video_inputs(self, snapshot: Snapshot) -> None:
