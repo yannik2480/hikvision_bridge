@@ -9,10 +9,9 @@ import secrets
 from types import MappingProxyType
 from typing import Any
 
+from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
 from aiohikvision.models.identity import Identity
 from aiohikvision.services.system import System
-from .runtime import faults
-from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -90,6 +89,7 @@ from .const import (
     SUBENTRY_CHANNEL_LINK,
 )
 from .panel import PANEL_DEFAULTS, async_set_panel_settings, panel_settings
+from .runtime import faults
 from .runtime.identity import channel_name
 from .runtime.tls import device_context
 

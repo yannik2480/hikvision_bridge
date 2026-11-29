@@ -6,8 +6,6 @@ from datetime import datetime, timedelta
 
 from aiohikvision.behaviours import BehaviourPatch, SearchClock
 from aiohikvision.device import Device
-from aiohikvision.report import CapabilityReport
-from aiohikvision.services.system import System
 from aiohikvision.isapi.wire.faults import (
     AuthHiccup,
     BadCredentials,

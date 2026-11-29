@@ -2,22 +2,18 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections import defaultdict
-from enum import StrEnum
 
 from aiohikvision.device import Device
-from aiohikvision.patterns.hikvision import Hikvision
 from aiohikvision.models.io import PortKind
 from aiohikvision.models.system import Disk
-from aiohikvision.parsers.vocabulary import Kind
+from aiohikvision.parsers.vocabulary import Kind, canonical
+from aiohikvision.patterns.hikvision import Hikvision
 from aiohikvision.services.intercom.capabilities import read_capabilities
 from aiohikvision.services.intercom.talk import read as read_talk
 from aiohikvision.services.linkage import parse_triggers
-from aiohikvision.services.settings import Settings
-from aiohikvision.services.settings import park, signals
-from aiohikvision.services.system import System
 from aiohikvision.services.privacy import Privacy
+from aiohikvision.services.system import System
 
 from .profile import (
     BridgePort,
@@ -74,7 +70,9 @@ def _streams(hik: Hikvision) -> dict[str, list[StreamSpec]]:
             result[str(camera.channel)].append(
                 StreamSpec(
                     stream.id.isapi,
-                    _VIDEO_CODECS.get(video.codec.value, video.codec.value) if video is not None else None,
+                    _VIDEO_CODECS.get(video.codec.value, video.codec.value)
+                    if video is not None
+                    else None,
                     video.width if video is not None else None,
                     video.height if video is not None else None,
                     stream.audio is not None,
@@ -146,6 +144,13 @@ async def discover(device: Device, *, probe_switches: bool = True) -> DeviceProf
         channel.kinds = {
             trigger.kind for trigger in triggers if trigger.channel_id == channel.channel_id
         }
+    if device.events is not None:
+        for channel_id, event_types in (await device.events.channel_capabilities()).items():
+            if any(canonical(event_type) is Kind.ANPR for event_type in event_types):
+                local.setdefault(
+                    str(channel_id),
+                    ChannelProfile(str(channel_id), f"Camera {channel_id}", ChannelSource.PROXY),
+                ).kinds.add(Kind.ANPR)
 
     ports = await device.io.ports() if device.io is not None else ()
     inputs: dict[str, BridgePort] = {}

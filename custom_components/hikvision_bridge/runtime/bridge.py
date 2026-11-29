@@ -7,27 +7,23 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 
 from aiohikvision.device import Device
-from aiohikvision.models.detections import Detection
-from aiohikvision.models.capabilities import Domain
-from aiohikvision.models.media import Preset
-from aiohikvision.report import CapabilityReport
-from aiohikvision.models.system import Disk
-from aiohikvision.services.health import read_recording, read_status
-from aiohikvision.services.media import Ptz
-from aiohikvision.services.intercom.access_log import AccessLog
-from aiohikvision.services.intercom.capabilities import read_call_status, read_capabilities
-from aiohikvision.services.intercom.talk import read as read_talk
-from aiohikvision.services.io import IO
-from aiohikvision.services.settings import Setting, Settings, SOURCES
-from aiohikvision.services.settings import park
-from aiohikvision.services.storage import Storage
-from aiohikvision.services.detections import Detections
-from aiohikvision.services.system import System
-from aiohikvision.parsers.vocabulary import Kind
 from aiohikvision.isapi.wire.faults import BadCredentials, LockedOut, Unsupported
 from aiohikvision.isapi.wire.feed import AlarmFeed, stream_missing
 from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
 from aiohikvision.isapi.wire.scrub import scrubbed_logger
+from aiohikvision.models.detections import Detection
+from aiohikvision.models.system import Disk
+from aiohikvision.parsers.vocabulary import Kind
+from aiohikvision.report import CapabilityReport
+from aiohikvision.services.detections import Detections
+from aiohikvision.services.health import read_recording, read_status
+from aiohikvision.services.intercom.access_log import AccessLog
+from aiohikvision.services.intercom.capabilities import read_call_status
+from aiohikvision.services.io import IO
+from aiohikvision.services.media import Ptz
+from aiohikvision.services.settings import SOURCES
+from aiohikvision.services.storage import Storage
+from aiohikvision.services.system import System
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
@@ -61,10 +57,10 @@ from ..const import (
     SUBENTRY_CHANNEL_LINK,
 )
 from . import identity
+from .faults import BridgeFault
 from .hookin import webhook_wanted
 from .live import LiveRelay
 from .profile import CloudLinkState, DeviceProfile, ImageCapability, PtzProfile, StorageUnit
-from .faults import BridgeFault
 from .refresh import StatusRefresher
 from .router import EventRouter, Origin
 from .tls import device_context
@@ -80,7 +76,7 @@ class AuditFinding(StrEnum):
     DETECTION_OFF = "detection_off"
     RECORDER_TARGET_FILTER = "recorder_target_filter"
     STREAM_ENCRYPTED = "stream_encrypted"
-    DEFAULT_PASSWORD = "default_password"
+    DEFAULT_PASSWORD = "default_password"  # noqa: S105  # Audit finding key, not a credential.
     BASIC_OVER_HTTP = "basic_over_http"
     CLOCK_SKEW = "clock_skew"
 
@@ -524,7 +520,7 @@ class DeviceBridge:
         """Door stations keep tamper, door and access events in a log instead of pushing them."""
         if self.profile.intercom is None:
             return
-        self.access_log = acslog.AccessLog(self.link)
+        self.access_log = AccessLog(self.link)
         self.entry.async_create_task(self.hass, self.async_poll_access_log(), "access_log")
         seconds = float(self.entry.options.get(OPT_ACCESS_LOG_SECONDS, DEFAULT_ACCESS_LOG_SECONDS))
         self._access_log_unsub = async_track_time_interval(
@@ -694,7 +690,7 @@ class DeviceBridge:
         if route is None:
             return
         route.healthy = False
-        if isinstance(err, (BadCredentials, LockedOut)):
+        if isinstance(err, BadCredentials | LockedOut):
             self._issue(
                 f"channel_auth_{channel_id}",
                 "channel_link_auth",
