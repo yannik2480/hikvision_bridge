@@ -144,6 +144,7 @@ def kind_of(descriptor: str | None) -> str:
         "timing": "continuous",
         "time": "continuous",
         "cmr": "continuous",
+        "continuous": "continuous",
         "motion": "motion",
         "vmd": "motion",
         "alarm": "alarm",
@@ -158,6 +159,8 @@ def kind_of(descriptor: str | None) -> str:
         "fielddetection": "event",
         "regionentrance": "event",
         "regionexiting": "event",
+        "event": "event",
+        "other": "other",
     }.get(last, "other")
 
 
@@ -237,7 +240,7 @@ async def recent_search(
         track,
         start,
         end,
-        fresh,
+        fresh=fresh,
         full_search_seconds=FULL_SEARCH_SECONDS,
         searcher=search_for_cache,
     )
@@ -251,7 +254,7 @@ def note_event(link: IsapiLink, received: datetime) -> None:
 
 def fix_basis(link: IsapiLink, utc: bool | None) -> None:
     """Apply the integration's explicit recording clock option."""
-    _service(link).fix_basis(utc)
+    _service(link).fix_basis(utc=utc)
 
 
 async def learn_basis(link: IsapiLink, track: str) -> None:
