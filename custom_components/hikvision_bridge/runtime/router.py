@@ -75,7 +75,8 @@ class EventRouter:
         # Feeds whose device has no usable event stream: down, but not a reason for unavailable.
         self._feeds_unsupported: set[str] = set()
         self.recent: dict[str, deque[dict[str, Any]]] = {}
-        self.unknown_channels: dict[str, int] = {}
+        # Per unknown channel id: how many events, and the last one's type and channel name.
+        self.unknown_channels: dict[str, dict[str, Any]] = {}
         # Last plate notification per channel (ANPR), for the plate sensor.
         self.last_plate: dict[str, FeedFrame] = {}
         self.latency_ms: float | None = None
@@ -143,7 +144,7 @@ class EventRouter:
             scope = channel
             key = kind.value
             if channel not in self._bridge.profile.channels:
-                self._note_unknown(channel)
+                self._note_unknown(channel, frame)
                 known = False
 
         if frame.device_time is not None and origin.name != "access_log":
@@ -181,12 +182,18 @@ class EventRouter:
         channel of their own; they belong to the device."""
         return kind is Kind.OTHER and self._bridge.profile.intercom is not None
 
-    def _note_unknown(self, channel: str) -> None:
-        """Count an event of a channel the device never listed; the table stays small."""
-        counts = self.unknown_channels
-        if channel not in counts and len(counts) >= MAX_UNKNOWN_CHANNELS:
-            del counts[next(iter(counts))]
-        counts[channel] = counts.get(channel, 0) + 1
+    def _note_unknown(self, channel: str, frame: FeedFrame) -> None:
+        """Count an event of a channel the device never listed; the table stays small. The
+        type and channel name the device sent with it show which camera it meant (#87)."""
+        seen = self.unknown_channels
+        if channel not in seen and len(seen) >= MAX_UNKNOWN_CHANNELS:
+            del seen[next(iter(seen))]
+        count = seen[channel]["count"] if channel in seen else 0
+        seen[channel] = {
+            "count": count + 1,
+            "raw_type": frame.raw_type,
+            "channel_name": frame.channel_name,
+        }
 
     def _activate(self, slot: tuple[str, str]) -> None:
         self._active[slot] = time.monotonic() + self._hold
@@ -215,6 +222,10 @@ class EventRouter:
             {
                 "kind": kind.value,
                 "raw_type": frame.raw_type,
+                # As the device sent them: a recorder that numbers its event channels
+                # differently from its inputs shows here (#87).
+                "channel": frame.channel_id,
+                "channel_name": frame.channel_name,
                 "via": frame.extra.get("via"),
                 "state": frame.state,
                 "targets": list(frame.targets),
