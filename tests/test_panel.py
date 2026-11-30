@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import timedelta
+import logging
 from pathlib import Path
 import stat
 
@@ -426,6 +427,7 @@ async def test_playback_session(
     hass_client_no_auth,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     _, entry = await _setup(hass, serve)
     _script(tmp_path, monkeypatch, HLS)
@@ -460,6 +462,22 @@ async def test_playback_session(
     assert await segment.read() == b"x"
     assert (await web.get(started["url"].replace(sessions.PLAYLIST, "args"))).status == 404
     assert (await web.get(f"/api/{DOMAIN}/session/unknown/{sessions.PLAYLIST}")).status == 404
+
+    # Where the panel's video ended goes to the debug log (#91).
+    caplog.set_level(logging.DEBUG, logger="custom_components.hikvision_bridge.websocket")
+    ended = {
+        "type": f"{DOMAIN}/playback/ended",
+        "at": (START + timedelta(minutes=5, seconds=12)).isoformat(),
+        "time": 12.04,
+        "base": 0.1,
+        "buffered": "0.1-37.0",
+        "then": "next",
+    }
+    await client.send_json_auto_id({**ended, "session_id": started["session_id"]})
+    assert (await client.receive_json())["success"]
+    assert "(video at 12.0 s, starts at 0.1, buffered 0.1-37.0); then: next" in caplog.text
+    await client.send_json_auto_id({**ended, "session_id": "unknown"})
+    assert (await client.receive_json())["error"]["code"] == "not_found"
 
     # Seeking replaces the session; the camera plays one recording at a time.
     await client.send_json_auto_id(
