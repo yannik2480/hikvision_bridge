@@ -431,11 +431,11 @@
         }
       },
       "access_events": {
-        "name": "Access events",
+        "name": "Eventos de acesso",
         "state_attributes": {
           "event_type": {
             "state": {
-              "access": "Access"
+              "access": "Acesso"
             }
           }
         }
