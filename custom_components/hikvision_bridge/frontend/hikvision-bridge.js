@@ -1200,7 +1200,11 @@ class Player {
     if (!this.session) return null;
     const video = this.video;
     if (this.base == null && video.buffered.length) this.base = video.buffered.start(0);
-    return this.session.start + (video.currentTime - (this.base ?? 0)) * 1000;
+    const at = this.session.start + (video.currentTime - (this.base ?? 0)) * 1000;
+    // Broken time stamps in a recording can put the video hours past its end (#91). The time
+    // shown stays within the session: the playhead stays on the timeline, and another camera
+    // or the next recording carries on from there instead of a later day.
+    return Math.min(Math.max(at, this.session.start), this.session.end);
   }
 
   // Seek inside the running session if that part is prepared, else start a new one. The
