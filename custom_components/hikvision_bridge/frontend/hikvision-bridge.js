@@ -2198,18 +2198,24 @@ class Viewer {
     const video = this.video;
     const ranges = [];
     for (let i = 0; i < video.buffered.length; i += 1) ranges.push(`${video.buffered.start(i).toFixed(1)}-${video.buffered.end(i).toFixed(1)}`);
-    console.info(
-      "[hikvision-bridge] recording ended",
-      JSON.stringify({
-        at: position != null ? new Date(position).toISOString() : null,
-        session: [new Date(this.player.session.start).toISOString(), new Date(this.player.session.end).toISOString()],
-        time: Number(video.currentTime.toFixed(1)),
-        base: this.player.base,
-        buffered: ranges.join(" "),
-        stuck,
-      }),
-    );
+    const ended = {
+      at: position != null ? new Date(position).toISOString() : null,
+      time: Number(video.currentTime.toFixed(1)),
+      base: this.player.base,
+      buffered: ranges.join(" ").slice(0, 200),
+      stuck,
+    };
+    const session = this.player.session;
+    // Also in Home Assistant's debug log, next to how the file was read.
+    const report = (then) => {
+      console.info(
+        "[hikvision-bridge] recording ended",
+        JSON.stringify({ ...ended, session: [new Date(session.start).toISOString(), new Date(session.end).toISOString()], then }),
+      );
+      this.hass.callWS({ type: `${DOMAIN}/playback/ended`, session_id: session.session_id, ...ended, then }).catch(() => {});
+    };
     if (position != null && position < this.player.session.end - 5000 && !stuck) {
+      report("resume");
       this._brokeOff = position;
       this.player.play(this.camera, this.source, position, this.quality, position);
       return;
@@ -2222,6 +2228,7 @@ class Viewer {
     const next = [...this.data.recordings]
       .sort((a, b) => a.start - b.start)
       .find((r) => r !== current && r.end > from + 1000 && (!current || r.start > current.start));
+    report(next ? "next" : "none");
     if (!next) return;
     if (next.start >= from - 1000) this.player.play(this.camera, this.source, next.start, this.quality);
     else this.player.play(this.camera, this.source, from, this.quality, from);

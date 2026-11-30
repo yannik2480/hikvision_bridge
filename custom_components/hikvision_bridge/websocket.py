@@ -55,6 +55,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_days)
     websocket_api.async_register_command(hass, ws_playback_start)
     websocket_api.async_register_command(hass, ws_playback_stop)
+    websocket_api.async_register_command(hass, ws_playback_ended)
     websocket_api.async_register_command(hass, ws_live_sound)
     websocket_api.async_register_command(hass, ws_events_read)
     websocket_api.async_register_command(hass, ws_events_read_all)
@@ -441,6 +442,44 @@ async def ws_playback_stop(
         connection.send_error(msg["id"], "unauthorized", "Not your session")
         return
     await manager.stop(msg["session_id"])
+    connection.send_result(msg["id"], {})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/playback/ended",
+        vol.Required("session_id"): str,
+        vol.Optional("at"): vol.Any(None, vol.All(str, vol.Length(max=40))),
+        vol.Required("time"): vol.Coerce(float),
+        vol.Optional("base"): vol.Any(None, vol.Coerce(float)),
+        vol.Optional("buffered", default=""): vol.All(str, vol.Length(max=200)),
+        vol.Optional("stuck", default=False): bool,
+        vol.Required("then"): vol.In(("resume", "next", "none")),
+    }
+)
+@callback
+def ws_playback_ended(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    """The panel's video of a session ended: in the debug log next to how the file was read,
+    so a clip that stops early needs no browser console (#91)."""
+    manager = sessions.manager(hass)
+    session = manager.sessions.get(msg["session_id"])
+    if session is None or not _may_stop(manager, connection, msg["session_id"]):
+        connection.send_error(msg["id"], "not_found", "Unknown session")
+        return
+    _LOGGER.debug(
+        "Panel video of %s to %s ended at %s (video at %.1f s, starts at %s, buffered %s%s);"
+        " then: %s",
+        session.start.isoformat(),
+        session.end.isoformat(),
+        msg.get("at"),
+        msg["time"],
+        msg.get("base"),
+        msg["buffered"] or "nothing",
+        ", no further than the last restart" if msg["stuck"] else "",
+        msg["then"],
+    )
     connection.send_result(msg["id"], {})
 
 
