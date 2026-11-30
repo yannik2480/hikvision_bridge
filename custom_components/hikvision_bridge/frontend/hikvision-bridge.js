@@ -25,10 +25,10 @@ const TEXT = {
   quality: "Quality",
   speed: "Speed",
   auto: "Auto",
-  low: "Low (fast)",
+  low: "Low",
   high: "High",
   original: "Original",
-  compatible: "Compatible (H.264)",
+  compatible: "H.264",
   cameras: "Cameras",
   no_cameras: "No cameras found.",
   no_recordings: "No recordings on this day.",
@@ -294,6 +294,11 @@ const ICONS = {
 };
 const symbolIcon = (kind) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${eventSymbol(kind)}"/></svg>`;
 
+const VIEW_ICONS = {
+  timeline: icon("M3 14h3v4H3v-4m5-8h3v12H8V6m5 5h3v7h-3v-7m5-3h3v10h-3V8z"),
+  clips: icon("M4 5h6v6H4V5m10 0h6v6h-6V5M4 13h6v6H4v-6m10 0h6v6h-6v-6z"),
+};
+
 const STYLE = `
   :host {
     --hb-bg: var(--primary-background-color, #111);
@@ -334,80 +339,132 @@ const STYLE = `
   .badges { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; pointer-events: none; }
   .badge { background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 10px; letter-spacing: .02em; }
   .badge.live { background: #e5484d; }
-  .viewer { container-type: inline-size; }
-  .controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; padding: 4px 8px; }
-  .controls .group { display: flex; align-items: center; gap: 2px; min-width: 0; }
-  /* Live and the quality on the left, the sound, download, full screen and speed on the
-     right: both sides about as wide, so the playback buttons stay centred in one row (#95). */
-  .controls .start { justify-self: start; gap: 6px; flex-wrap: wrap; }
-  .controls .middle { justify-self: center; }
-  .controls .end { justify-self: end; justify-content: flex-end; flex-wrap: wrap; }
-  .controls .middle [data-action="toggle"] { width: 48px; height: 48px; }
-  .controls .middle [data-action="toggle"] svg { width: 30px; height: 30px; }
-  .controls select { min-width: 0; max-width: 100%; }
-  .controls .pickers, .controls .tools { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
-  .controls .volume { width: 72px; min-width: 0; margin: 0 6px 0 0; accent-color: var(--hb-accent); cursor: pointer; }
-  .controls .volume:disabled { opacity: .35; cursor: default; }
-  /* Touch devices set the volume with their own buttons (iOS ignores it in the page). */
-  @media (hover: none) { .controls .volume { display: none; } }
-  /* Narrower than one row needs: two rows, Live, the playback buttons and the speed above,
-     the quality and the sound, download and full screen buttons below. */
-  @container (max-width: 900px) {
-    .controls {
-      grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "live middle speed" "pickers pickers tools";
-      row-gap: 2px;
-    }
-    .controls .start, .controls .end { display: contents; }
-    .controls .live-button { grid-area: live; justify-self: start; }
-    .controls .middle { grid-area: middle; }
-    .controls .pickers { grid-area: pickers; justify-self: start; }
-    .controls .speed { grid-area: speed; justify-self: end; }
-    .controls .tools { grid-area: tools; justify-self: end; }
+  .viewer { container-type: inline-size; --hb-h: 28px; }
+  /* Live badges on the picture: shown for a moment when the stream changes, then faded out. */
+  .badges { opacity: 0; transition: opacity .5s; }
+  .badges.show { opacity: 1; transition-duration: .15s; }
+
+  /* Controls: five sub-panels in this order (also the order on narrow screens):
+     1 playback, 2 live / date / quality, 3 sound / download / full screen / speed,
+     4 view switch / timeline zoom / legend / unread, 5 timeline. Every control is --hb-h high.
+     The two side columns are equal when there is room, so the playback buttons are centred;
+     when one side needs more, it takes what it needs and the other gets the rest. When that
+     is still too little, less important controls drop out (volume slider, day arrows,
+     10 s buttons) before the narrow three-row layout takes over. */
+  .viewer .controls {
+    display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+    grid-template-areas: "source playback tools" "bar bar bar";
+    align-items: center; gap: 0 8px; padding: 2px 8px 0; border-top: 1px solid var(--hb-line);
   }
-  /* Phone widths: the same rows, smaller. */
-  @container (max-width: 640px) {
-    .controls { padding: 2px 4px; }
-    .controls .middle { gap: 0; }
-    .controls select { font-size: 13px; padding: 4px; min-height: 32px; }
-    .controls .icon-button { width: 34px; height: 34px; padding: 6px; }
-    .controls .volume { width: 56px; margin-right: 2px; }
-    .controls .middle [data-action="toggle"] { width: 42px; height: 42px; }
-    .controls .live-button { padding: 4px 10px 4px 6px; }
-    .day-bar .icon-button { width: 34px; height: 34px; padding: 6px; }
-    .legend { gap: 6px; padding: 2px 8px 4px; }
-  }
-  @container (max-width: 400px) {
-    .controls .live-button span { display: none; }
-    .controls .live-button { padding: 4px 8px; }
-  }
-  .controls .live-button { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--hb-line); background: none; border-radius: 18px; padding: 4px 12px 4px 8px; cursor: pointer; min-height: 34px; }
-  .controls .live-button svg { width: 18px; height: 18px; fill: #e5484d; }
+  .viewer .controls.clips-view { padding-bottom: 6px; border-bottom: 1px solid var(--hb-line); }
+  .viewer .controls .brk, .viewer .controls .grow { display: none; }
+  .viewer .controls .panel { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .viewer .controls .playback { grid-area: playback; justify-self: center; gap: 2px; }
+  .viewer .controls .source-bar { grid-area: source; justify-self: start; }
+  .viewer .controls .tools { grid-area: tools; justify-self: end; gap: 4px; }
+  .viewer .controls .day-bar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 0; margin-top: 6px; }
+  .viewer .controls .icon-button { width: var(--hb-h); height: var(--hb-h); padding: 4px; }
+  .viewer .controls .icon-button svg { width: 20px; height: 20px; }
+  .viewer .controls .playback [data-action="toggle"] { width: calc(var(--hb-h) + 6px); height: calc(var(--hb-h) + 6px); }
+  .viewer .controls .playback [data-action="toggle"] svg { width: 26px; height: 26px; }
+  .viewer .controls .live-button, .viewer .controls .date-button, .viewer .controls .today,
+  .viewer .controls .mark-read, .viewer .controls select { height: var(--hb-h); min-height: 0; box-sizing: border-box; }
+
+  .controls .live-button { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--hb-line); background: none; border-radius: 18px; cursor: pointer; }
+  .controls .live-button svg { fill: #e5484d; }
   .controls .live-button.active { background: #e5484d; color: #fff; border-color: #e5484d; }
   .controls .live-button.active svg { fill: #fff; }
+  .viewer .controls .live-button { padding: 0 12px 0 8px; flex: none; border-radius: calc(var(--hb-h) / 2); }
+  .viewer .controls .live-button svg { width: 16px; height: 16px; }
+
+  /* The date and its day arrows never wrap and follow the Live button. */
+  .viewer .controls .date-group { display: flex; align-items: center; gap: 2px; flex: none; white-space: nowrap; }
+  .viewer .controls .date-picker { flex: none; }
   .date-button {
-    display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 6px 4px 10px;
-    border: 1px solid var(--hb-line); border-radius: 18px; background: none; cursor: pointer;
+    display: inline-flex; align-items: center; border: 1px solid var(--hb-line); background: none; cursor: pointer;
     white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 0;
   }
   .date-button:hover { background: color-mix(in srgb, var(--hb-text) 8%, transparent); }
-  .date-button svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
-  .date-button svg:last-child { opacity: .6; }
   .date-button .short { display: none; }
   @container (max-width: 480px) {
     .date-button .long { display: none; }
     .date-button .short { display: inline; }
   }
-  /* Phone widths: the date, its arrows and the view switch share one row; the unread count
-     wraps below when it does not fit. */
-  @container (max-width: 560px) {
-    .day-bar { flex-wrap: wrap; row-gap: 4px; }
-    .day-bar .spacer { display: none; }
-    .day-bar .date-picker { flex: none; }
-    .day-bar .view-switch { margin-left: auto; }
-    .day-bar .today { padding: 4px 8px; margin-left: 0; }
-    .view-switch button { padding: 6px 10px; }
-    .day-bar .unread { order: 1; margin-left: 4px; }
-    .day-bar .mark-read { order: 1; }
+  .viewer .controls .date-button { padding: 0 12px; border-radius: calc(var(--hb-h) / 2); }
+  .viewer .controls .date-group .icon-button:disabled { opacity: .3; }
+  .viewer .controls .today { display: none; } /* "Today" is in the calendar */
+
+  /* Selects: pills without the native arrow, as narrow as the value they show. */
+  .viewer .controls select {
+    appearance: none; -webkit-appearance: none; field-sizing: content;
+    width: auto; min-width: 0; max-width: 100%; padding: 0 20px 0 10px; font-size: 14px; border-radius: calc(var(--hb-h) / 2);
+    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position: calc(100% - 11px) 55%, calc(100% - 7px) 55%; background-size: 4px 4px; background-repeat: no-repeat;
+  }
+  .viewer .controls .quality { min-width: 58px; }
+  .controls .volume { accent-color: var(--hb-accent); cursor: pointer; }
+  .controls .volume:disabled { opacity: .35; cursor: default; }
+  .viewer .controls .volume { width: 72px; min-width: 0; margin: 0 4px 0 0; }
+  /* Touch devices set the volume with their own buttons (iOS ignores it in the page). */
+  @media (hover: none) { .controls .volume { display: none; } }
+
+  /* Panel 4: view switch (icons on narrow screens), timeline zoom, legend, unread. */
+  .viewer .controls .segmented { border-radius: calc(var(--hb-h) / 2); flex: none; height: calc(var(--hb-h) - 2px); box-sizing: border-box; }
+  .viewer .controls .segmented button { height: calc(var(--hb-h) - 4px); min-height: 0; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; }
+  .viewer .controls .segmented svg { display: none; width: 18px; height: 18px; fill: currentColor; }
+  .viewer .controls .day-bar .zoom + .zoom { margin-left: -6px; }
+  .viewer .controls .day-bar .legend { flex: 1 1 140px; min-width: 0; padding: 0; gap: 2px 10px; background: none; font-size: 13px; align-content: center; align-items: center; min-height: var(--hb-h); }
+  .viewer .controls .day-bar .legend:empty { display: none; }
+  .viewer .controls .day-bar .legend span, .viewer .controls .day-bar .legend button.event { font-size: 13px; line-height: 1; }
+  .viewer .controls .day-bar .legend svg { width: 20px; height: 20px; }
+  .viewer .controls .day-bar .legend span::before { width: 20px; height: 20px; border-radius: 5px; }
+  .viewer .controls .day-bar .unread-box { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; white-space: nowrap; min-height: var(--hb-h); }
+  .viewer .controls .day-bar .unread { font-size: 13px; line-height: 1; margin: 0; }
+  .viewer .controls .day-bar .mark-read { font-size: 13px; padding: 0 12px; }
+
+  /* Getting tight: the volume slider goes first (the sound button stays), then the day
+     arrows (the calendar still picks a day). */
+  @container (max-width: 880px) {
+    .viewer .controls .volume { display: none; }
+  }
+  @container (max-width: 780px) {
+    .viewer .controls .date-group [data-action="day-prev"], .viewer .controls .date-group [data-action="day-next"] { display: none; }
+  }
+
+  /* Narrow: three rows. The panels dissolve into one wrapping line and each control is placed
+     with "order"; the two empty .brk elements end rows 1 and 2.
+     row 1: live, date, [prev play next], quality, speed, sound
+     row 2: view switch, zoom ........ source, download, full screen
+     row 3: legend (wraps) ........ [new, read all] */
+  @container (max-width: 700px) {
+    .viewer { --hb-h: 30px; }
+    .viewer .controls { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; row-gap: 0; padding: 2px 4px; }
+    .viewer .controls.clips-view { padding-bottom: 6px; }
+    .viewer .controls .source-bar, .viewer .controls .tools, .viewer .controls .day-bar { display: contents; }
+    .viewer .controls .brk { display: block; flex: 0 0 100%; height: 0; }
+    .viewer .controls .grow { display: block; flex: 1 1 0; }
+    .viewer .controls .seek, .viewer .controls .live-button span { display: none; }
+    .viewer .controls .live-button { padding: 0 8px; order: 10; }
+    .viewer .controls .date-group { order: 20; }
+    .viewer .controls .playback { display: flex; order: 30; flex: none; gap: 0; margin: 0 auto; }
+    .viewer .controls .quality { order: 40; min-width: 0; }
+    .viewer .controls .speed { order: 50; }
+    .viewer .controls [data-action="sound"] { order: 60; }
+    .viewer .controls .brk1 { order: 70; }
+    .viewer .controls .day-bar .view-switch { order: 80; }
+    .viewer .controls .day-bar .zoom { order: 90; }
+    .viewer .controls .grow { order: 100; }
+    .viewer .controls .source { order: 110; }
+    .viewer .controls [data-action="download"] { order: 120; }
+    .viewer .controls [data-action="fullscreen"] { order: 130; }
+    .viewer .controls .brk2 { order: 140; }
+    .viewer .controls .day-bar .view-switch, .viewer .controls .day-bar .zoom, .viewer .controls .source,
+    .viewer .controls [data-action="download"], .viewer .controls [data-action="fullscreen"] { margin-top: 4px; }
+    .viewer .controls .day-bar .legend { order: 150; flex: 1 1 0; margin-top: 4px; align-self: flex-start; }
+    .viewer .controls .day-bar .unread-box { order: 160; margin-top: 4px; align-self: flex-start; }
+    .viewer .controls .segmented button { padding: 0 10px; }
+    .viewer .controls .segmented svg { display: block; }
+    .viewer .controls .segmented .lbl { display: none; }
   }
   .calendar {
     position: fixed; inset: auto; margin: 0; width: min(296px, calc(100vw - 16px)); box-sizing: border-box;
@@ -634,9 +691,10 @@ class Timeline {
     const line = style.getPropertyValue("--hb-line").trim() || "rgba(127,127,127,.3)";
     const accent = style.getPropertyValue("--hb-accent").trim() || "#03a9f4";
     const x = (t) => ((t - this.viewStart) / this.span) * width;
-    const axisY = 22;
-    const recY = 30;
-    const recH = Math.max(18, height - recY - 8);
+    const labelH = 16; // time labels sit below the band
+    const recY = 8;
+    const recH = Math.max(18, height - recY - labelH);
+    const axisEnd = recY + recH + 3;
 
     // Hour ticks and labels.
     const steps = [5 * 60e3, 15 * 60e3, 30 * 60e3, HOUR, 2 * HOUR, 3 * HOUR, 6 * HOUR];
@@ -648,13 +706,13 @@ class Timeline {
       const px = Math.round(x(tick)) + 0.5;
       ctx.strokeStyle = line;
       ctx.beginPath();
-      ctx.moveTo(px, axisY - 6);
-      ctx.lineTo(px, height);
+      ctx.moveTo(px, recY - 4);
+      ctx.lineTo(px, axisEnd);
       ctx.stroke();
       ctx.fillStyle = muted;
       // Labels at the edges stay inside the canvas.
       ctx.textAlign = px < 16 ? "left" : px > width - 16 ? "right" : "center";
-      ctx.fillText(clock(new Date(tick), false), px, 12);
+      ctx.fillText(clock(new Date(tick), false), px, height - 3);
     }
 
     // Recordings, on whole pixels so that joined parts show no seams.
@@ -738,8 +796,8 @@ class Timeline {
       ctx.strokeStyle = muted;
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
-      ctx.moveTo(x(now), axisY - 6);
-      ctx.lineTo(x(now), height);
+      ctx.moveTo(x(now), 0);
+      ctx.lineTo(x(now), axisEnd);
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -749,15 +807,15 @@ class Timeline {
         ctx.strokeStyle = "#e5484d";
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(px, axisY - 4);
-        ctx.lineTo(px, height);
+        ctx.moveTo(px, 3);
+        ctx.lineTo(px, axisEnd);
         ctx.stroke();
         ctx.lineWidth = 1;
         ctx.fillStyle = "#e5484d";
         ctx.beginPath();
-        ctx.moveTo(px - 5, axisY - 8);
-        ctx.lineTo(px + 5, axisY - 8);
-        ctx.lineTo(px, axisY - 2);
+        ctx.moveTo(px - 5, 0);
+        ctx.lineTo(px + 5, 0);
+        ctx.lineTo(px, 7);
         ctx.fill();
       }
     }
@@ -1429,49 +1487,54 @@ class Viewer {
         </div>
         <div class="clip" hidden><span class="clip-at">0:00</span><input type="range" min="0" max="1" step="0.1" value="0"><span class="clip-length">0:00</span></div>
         <div class="controls">
-          <div class="group start">
-            <button class="live-button" data-action="live">${ICONS.live}<span></span></button>
-            <span class="pickers">
-              <select class="source" hidden></select>
-              <select class="quality"></select>
-            </span>
-          </div>
-          <div class="group middle">
+          <!-- 1. playback controls -->
+          <div class="panel playback">
             <button class="icon-button" data-action="prev">${ICONS.prev}</button>
-            <button class="icon-button" data-action="back">${ICONS.back}</button>
+            <button class="icon-button seek" data-action="back">${ICONS.back}</button>
             <button class="icon-button" data-action="toggle">${ICONS.pause}</button>
-            <button class="icon-button" data-action="forward">${ICONS.forward}</button>
+            <button class="icon-button seek" data-action="forward">${ICONS.forward}</button>
             <button class="icon-button" data-action="next">${ICONS.next}</button>
           </div>
-          <div class="group end">
-            <span class="tools">
-              <button class="icon-button" data-action="sound">${ICONS.soundOff}</button>
-              <input class="volume" type="range" min="0" max="1" step="0.05" value="0">
-              <button class="icon-button" data-action="download">${ICONS.download}</button>
-              <button class="icon-button" data-action="fullscreen">${ICONS.fullscreen}</button>
-            </span>
+          <!-- 2. live / date / quality -->
+          <div class="panel source-bar">
+            <button class="live-button" data-action="live">${ICONS.live}<span></span></button>
+            <div class="date-group">
+              <button class="icon-button" data-action="day-prev">${ICONS.left}</button>
+              <div class="date-picker">
+                <button class="date-button" data-action="calendar"><span class="long"></span><span class="short"></span></button>
+                <div class="calendar" role="dialog"></div>
+              </div>
+              <button class="icon-button" data-action="day-next">${ICONS.right}</button>
+            </div>
+            <select class="source" hidden></select>
+            <select class="quality"></select>
+            <button class="today" data-action="today"></button>
+          </div>
+          <!-- 3. sound / download / full screen (+ speed) -->
+          <div class="panel tools">
+            <button class="icon-button" data-action="sound">${ICONS.soundOff}</button>
+            <input class="volume" type="range" min="0" max="1" step="0.05" value="0">
+            <button class="icon-button" data-action="download">${ICONS.download}</button>
+            <button class="icon-button" data-action="fullscreen">${ICONS.fullscreen}</button>
             <select class="speed" hidden></select>
           </div>
-        </div>
-        <div class="day-bar">
-          <button class="icon-button" data-action="day-prev">${ICONS.left}</button>
-          <div class="date-picker">
-            <button class="date-button" data-action="calendar">${ICONS.calendar}<span class="long"></span><span class="short"></span>${ICONS.caret}</button>
-            <div class="calendar" role="dialog"></div>
+          <i class="brk brk1"></i><i class="grow"></i><i class="brk brk2"></i>
+          <!-- 4. view switch / timeline zoom / legend / unread -->
+          <div class="day-bar">
+            <div class="segmented view-switch">
+              <button data-action="view-timeline">${VIEW_ICONS.timeline}<span class="lbl"></span></button>
+              <button data-action="view-clips">${VIEW_ICONS.clips}<span class="lbl"></span></button>
+            </div>
+            <button class="icon-button zoom" data-action="zoom-in">${ICONS.plus}</button>
+            <button class="icon-button zoom" data-action="zoom-out">${ICONS.minus}</button>
+            <div class="legend"></div>
+            <div class="unread-box">
+              <span class="unread" hidden></span>
+              <button class="mark-read" data-action="mark-all-read" hidden></button>
+            </div>
           </div>
-          <button class="icon-button" data-action="day-next">${ICONS.right}</button>
-          <button class="today" data-action="today"></button>
-          <span class="spacer"></span>
-          <span class="unread" hidden></span>
-          <button class="mark-read" data-action="mark-all-read" hidden></button>
-          <div class="segmented view-switch">
-            <button data-action="view-timeline"></button>
-            <button data-action="view-clips"></button>
-          </div>
-          <button class="icon-button zoom" data-action="zoom-out">${ICONS.minus}</button>
-          <button class="icon-button zoom" data-action="zoom-in">${ICONS.plus}</button>
         </div>
-        <div class="legend"></div>
+        <!-- 5. timeline -->
         <div class="timeline"></div>
         <div class="clips" hidden></div>
         <div class="hint" hidden></div>
@@ -1507,7 +1570,6 @@ class Viewer {
       if (clip) this.seek(new Date(clip.start + Number(clipRange.value) * 1000));
     });
     root.querySelector(".volume").addEventListener("input", (e) => this.setVolume(Number(e.target.value)));
-    root.querySelector(".day-bar").addEventListener("click", (e) => this._click(e));
     root.querySelector(".clips").addEventListener("click", (e) => this._click(e));
     this.view = savedView();
     this._clips = [];
@@ -1753,8 +1815,12 @@ class Viewer {
     this.root.querySelector(".live-button").title = t("live");
     this._soundButton();
     this.root.querySelector(".today").textContent = t("today");
-    this.root.querySelector('[data-action="view-timeline"]').textContent = t("view_timeline");
-    this.root.querySelector('[data-action="view-clips"]').textContent = t("view_clips");
+    for (const view of ["timeline", "clips"]) {
+      const button = this.root.querySelector(`[data-action="view-${view}"]`);
+      button.querySelector(".lbl").textContent = t(`view_${view}`);
+      button.title = t(`view_${view}`);
+      button.setAttribute("aria-label", t(`view_${view}`));
+    }
     const picker = this.root.querySelector(".date-button");
     picker.title = t("pick_day");
     picker.setAttribute("aria-label", t("pick_day"));
@@ -1772,7 +1838,8 @@ class Viewer {
 
   _speedOptions() {
     const select = this.root.querySelector(".speed");
-    select.innerHTML = SPEEDS.map((s) => `<option value="${s}">${this.t.ui("speed")}: ${s}x</option>`).join("");
+    select.innerHTML = SPEEDS.map((s) => `<option value="${s}">${s}x</option>`).join("");
+    select.title = this.t.ui("speed");
     select.value = String(this.player.speed);
   }
 
@@ -1786,7 +1853,8 @@ class Viewer {
     const t = this.t.ui;
     const options = this.mode === "live" ? ["auto", "low", "high"] : ["auto", "original", "compatible"];
     if (!options.includes(this.quality)) this.quality = "auto";
-    select.innerHTML = options.map((o) => `<option value="${o}">${t("quality")}: ${t(o)}</option>`).join("");
+    select.innerHTML = options.map((o) => `<option value="${o}">${t(o)}</option>`).join("");
+    select.title = t("quality");
     select.value = this.quality;
   }
 
@@ -1854,7 +1922,8 @@ class Viewer {
     this.source = camera.sources.includes(this.source) ? this.source : camera.sources[0] || null;
     const select = this.root.querySelector(".source");
     select.hidden = camera.sources.length < 2;
-    select.innerHTML = camera.sources.map((s) => `<option value="${s}">${this.t.ui("source")}: ${this.t.source(s)}</option>`).join("");
+    select.innerHTML = camera.sources.map((s) => `<option value="${s}">${this.t.source(s)}</option>`).join("");
+    select.title = this.t.ui("source");
     if (this.source) select.value = this.source;
     this.data = { recordings: [], events: [] };
     this.loadTimeline();
@@ -1866,14 +1935,17 @@ class Viewer {
   _dateLabel() {
     const language = this.hass?.language || "en";
     const button = this.root.querySelector(".date-button");
-    button.querySelector(".long").textContent = this.day.toLocaleDateString(language, {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
+    const month = this.day.toLocaleDateString(language, { month: "short" }).replace(/\.$/, "");
+    button.querySelector(".long").textContent = `${this.day.getFullYear()}-${month}-${pad(this.day.getDate())}`;
     button.querySelector(".short").textContent = this.day.toLocaleDateString(language, { day: "numeric", month: "short" });
     this.calendar.selected = this.day;
+    this._dayButtons();
+  }
+
+  // There is no day after today.
+  _dayButtons() {
+    const next = this.root.querySelector('[data-action="day-next"]');
+    if (next) next.disabled = isoDay(this.day) >= isoDay(new Date());
   }
 
   _recordedDays(year, month) {
@@ -1958,7 +2030,7 @@ class Viewer {
     const count = this.data.events.filter((ev) => !ev.read).length;
     const badge = this.root.querySelector(".unread");
     const button = this.root.querySelector(".mark-read");
-    badge.textContent = `${this.t.ui("unread")} ${count}`;
+    badge.textContent = `${this.t.ui("unread")}: ${count}`;
     button.textContent = this.t.ui("mark_all_read");
     badge.hidden = button.hidden = count === 0;
     this._clipDots();
@@ -2030,6 +2102,7 @@ class Viewer {
 
   _applyView() {
     const clips = this.view === "clips";
+    this.root.querySelector(".controls").classList.toggle("clips-view", clips);
     this.root.querySelector(".timeline").hidden = clips;
     this.root.querySelector(".clips").hidden = !clips;
     for (const zoom of this.root.querySelectorAll(".zoom")) zoom.hidden = clips;
@@ -2151,7 +2224,7 @@ class Viewer {
     this._qualityOptions();
     this.clearMessage();
     if (isoDay(this.day) !== isoDay(new Date())) this.setDay(new Date());
-    await this.player.live(this.camera, this.quality);
+    await this._withBadges(this.player.live(this.camera, this.quality));
     this.update();
   }
 
@@ -2177,8 +2250,8 @@ class Viewer {
     this.timeline.playhead = target.time;
     this.timeline.draw();
     try {
-      if (wasLive || !this.player.session) await this.player.play(this.camera, this.source, target.time, this.quality);
-      else await this.player.seek(target.time);
+      if (wasLive || !this.player.session) await this._withBadges(this.player.play(this.camera, this.source, target.time, this.quality));
+      else await this._withBadges(this.player.seek(target.time));
     } finally {
       target.done = true;
     }
@@ -2189,8 +2262,8 @@ class Viewer {
   setQuality(quality) {
     this.quality = quality;
     if (!this.camera) return;
-    if (this.mode === "live") this.player.live(this.camera, quality);
-    else this.player.play(this.camera, this.source, this.player.position ?? Date.now(), quality);
+    if (this.mode === "live") this._withBadges(this.player.live(this.camera, quality));
+    else this._withBadges(this.player.play(this.camera, this.source, this.player.position ?? Date.now(), quality));
   }
 
   onEnded() {
@@ -2403,6 +2476,7 @@ class Viewer {
   }
 
   update() {
+    this._dayButtons();
     const live = this.mode === "live";
     const t = this.t.ui;
     this.root.querySelector(".live-button").classList.toggle("active", live);
@@ -2423,8 +2497,37 @@ class Viewer {
       const level = t(this.player.level === "low" ? "low" : this.player.level);
       badges.push(`<span class="badge">${this.quality === "auto" ? `${t("auto")} · ` : ""}${level}</span>`);
     }
-    this.root.querySelector(".badges").innerHTML = badges.join("");
+    const badgeHtml = badges.join("");
+    // While live/clip/quality is changing the badges wait, so they show once, with the new values.
+    if (!this._badgeHold && badgeHtml !== this._badgeHtml) {
+      this._badgeHtml = badgeHtml;
+      this.root.querySelector(".badges").innerHTML = badgeHtml;
+      this._flashBadges();
+    }
     this._hint();
+  }
+
+  // The live/quality badges on the picture show for a moment, then fade away.
+  _flashBadges() {
+    const box = this.root.querySelector(".badges");
+    box.classList.add("show");
+    clearTimeout(this._badgeTimer);
+    this._badgeTimer = setTimeout(() => box.classList.remove("show"), 3000);
+  }
+
+  // Holds the badges while `task` (a stream start) runs, then shows them once.
+  async _withBadges(task) {
+    const id = (this._holdId = (this._holdId || 0) + 1);
+    this._badgeHold = true;
+    try {
+      await task;
+    } finally {
+      if (id === this._holdId) {
+        this._badgeHold = false;
+        this._badgeHtml = null;
+        this.update();
+      }
+    }
   }
 
   // Seek bar of the clip playing now, with the position and length in it. A clip is the same as
@@ -2556,7 +2659,6 @@ class HikvisionBridgePanel extends HTMLElement {
         .controls, .day-bar { background: var(--hb-surface); }
         .controls { border-top: 1px solid var(--hb-line); }
         .day-bar { display: flex; align-items: center; gap: 4px; padding: 0 8px; }
-        .day-bar .spacer { flex: 1; }
         .today { background: none; border: 1px solid var(--hb-line); border-radius: 16px; padding: 4px 12px; cursor: pointer; margin-left: 4px; min-height: 32px; }
         .unread { font-size: 13px; color: var(--hb-muted); white-space: nowrap; font-variant-numeric: tabular-nums; margin-right: 4px; }
         .mark-read { background: none; border: 1px solid var(--hb-line); border-radius: 16px; padding: 4px 12px; cursor: pointer; min-height: 32px; color: inherit; font: inherit; font-size: 13px; }
@@ -2783,7 +2885,6 @@ class HikvisionBridgeCard extends HTMLElement {
         .stage { aspect-ratio: 16 / 9; flex: 1; }
         .stage.armed::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--hb-accent); pointer-events: none; }
         .day-bar { display: flex; align-items: center; gap: 2px; padding: 0 4px; }
-        .day-bar .spacer { flex: 1; }
         .today { background: none; border: 1px solid var(--hb-line); border-radius: 16px; padding: 2px 10px; cursor: pointer; }
         .unread { font-size: 12px; color: var(--hb-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
         .mark-read { background: none; border: 1px solid var(--hb-line); border-radius: 16px; padding: 2px 10px; cursor: pointer; color: inherit; font: inherit; font-size: 12px; }
