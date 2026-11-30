@@ -337,7 +337,9 @@ const STYLE = `
   .viewer { container-type: inline-size; }
   .controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; padding: 4px 8px; }
   .controls .group { display: flex; align-items: center; gap: 2px; min-width: 0; }
-  .controls .start { justify-self: start; }
+  /* Live and the quality on the left, the sound, download, full screen and speed on the
+     right: both sides about as wide, so the playback buttons stay centred in one row (#95). */
+  .controls .start { justify-self: start; gap: 6px; flex-wrap: wrap; }
   .controls .middle { justify-self: center; }
   .controls .end { justify-self: end; justify-content: flex-end; flex-wrap: wrap; }
   .controls .middle [data-action="toggle"] { width: 48px; height: 48px; }
@@ -348,19 +350,24 @@ const STYLE = `
   .controls .volume:disabled { opacity: .35; cursor: default; }
   /* Touch devices set the volume with their own buttons (iOS ignores it in the page). */
   @media (hover: none) { .controls .volume { display: none; } }
-  /* Phone widths: two rows, Live, the playback buttons and the speed above, the quality and
-     the sound, download and full screen buttons below. */
-  @container (max-width: 640px) {
+  /* Narrower than one row needs: two rows, Live, the playback buttons and the speed above,
+     the quality and the sound, download and full screen buttons below. */
+  @container (max-width: 900px) {
     .controls {
-      grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "start middle speed" "pickers pickers tools";
-      padding: 2px 4px; row-gap: 2px;
+      grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "live middle speed" "pickers pickers tools";
+      row-gap: 2px;
     }
-    .controls .start { grid-area: start; }
-    .controls .middle { grid-area: middle; gap: 0; }
-    .controls .end { display: contents; }
+    .controls .start, .controls .end { display: contents; }
+    .controls .live-button { grid-area: live; justify-self: start; }
+    .controls .middle { grid-area: middle; }
     .controls .pickers { grid-area: pickers; justify-self: start; }
     .controls .speed { grid-area: speed; justify-self: end; }
     .controls .tools { grid-area: tools; justify-self: end; }
+  }
+  /* Phone widths: the same rows, smaller. */
+  @container (max-width: 640px) {
+    .controls { padding: 2px 4px; }
+    .controls .middle { gap: 0; }
     .controls select { font-size: 13px; padding: 4px; min-height: 32px; }
     .controls .icon-button { width: 34px; height: 34px; padding: 6px; }
     .controls .volume { width: 56px; margin-right: 2px; }
@@ -1420,6 +1427,10 @@ class Viewer {
         <div class="controls">
           <div class="group start">
             <button class="live-button" data-action="live">${ICONS.live}<span></span></button>
+            <span class="pickers">
+              <select class="source" hidden></select>
+              <select class="quality"></select>
+            </span>
           </div>
           <div class="group middle">
             <button class="icon-button" data-action="prev">${ICONS.prev}</button>
@@ -1429,17 +1440,13 @@ class Viewer {
             <button class="icon-button" data-action="next">${ICONS.next}</button>
           </div>
           <div class="group end">
-            <span class="pickers">
-              <select class="source" hidden></select>
-              <select class="quality"></select>
-            </span>
-            <select class="speed" hidden></select>
             <span class="tools">
               <button class="icon-button" data-action="sound">${ICONS.soundOff}</button>
               <input class="volume" type="range" min="0" max="1" step="0.05" value="0">
               <button class="icon-button" data-action="download">${ICONS.download}</button>
               <button class="icon-button" data-action="fullscreen">${ICONS.fullscreen}</button>
             </span>
+            <select class="speed" hidden></select>
           </div>
         </div>
         <div class="day-bar">
