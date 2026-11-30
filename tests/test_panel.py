@@ -35,6 +35,9 @@ HLS = (
     'printf x > "$(dirname "$last")/seg0.m4s"\n'
     "printf '#EXTM3U\\n#EXTINF:2.0,\\nseg0.m4s\\n' > \"$last\"\nexec sleep 30\n"
 )
+PANEL_SCRIPT = (
+    Path(__file__).parent.parent / "custom_components" / "hikvision_bridge" / "frontend"
+) / "hikvision-bridge.js"
 BUSY = '#!/bin/sh\necho "method PLAY failed: 453 Not Enough Bandwidth" >&2\nexit 1\n'
 # Keeps what arrives on stdin, then writes one segment.
 HLS_PIPE = (
@@ -1332,3 +1335,22 @@ async def test_playback_busy(
     )
     assert (await client.receive_json())["error"]["code"] == "playback_busy"
     assert not sessions.manager(hass).sessions
+
+
+def test_controls_split_evenly_around_the_playback_buttons() -> None:
+    """Live and the quality left, sound, volume, download, full screen and speed right (#95).
+
+    With the quality, speed and all tools on the right, that side outgrew its column and wrapped
+    into extra rows on desktop widths. Narrower widths use the two-row layout instead.
+    """
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    markup = script[script.index('<div class="controls">') : script.index('<div class="day-bar">')]
+    start = markup[markup.index('class="group start"') : markup.index('class="group middle"')]
+    end = markup[markup.index('class="group end"') :]
+    assert 'data-action="live"' in start
+    assert 'class="quality"' in start
+    assert 'class="source"' in start
+    for part in ("sound", "volume", "fullscreen", "speed"):
+        assert part in end
+    rows = script[script.index("@container (max-width: 900px)") :]
+    assert '"live middle speed" "pickers pickers tools"' in rows[: rows.index("\n  }")]
