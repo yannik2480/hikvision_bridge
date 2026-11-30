@@ -1354,3 +1354,15 @@ def test_controls_split_evenly_around_the_playback_buttons() -> None:
         assert part in end
     rows = script[script.index("@container (max-width: 900px)") :]
     assert '"live middle speed" "pickers pickers tools"' in rows[: rows.index("\n  }")]
+
+
+def test_recorded_time_shown_stays_within_the_session() -> None:
+    """Video hours past the end of its recording still shows a time within the session (#91).
+
+    Broken time stamps put a clip's video about 13 hours further; the playhead left the
+    timeline and switching cameras carried on at the next day.
+    """
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    getter = script[script.index("  get position() {") :]
+    getter = getter[: getter.index("\n  }\n")]
+    assert "Math.min(Math.max(at, this.session.start), this.session.end)" in getter
