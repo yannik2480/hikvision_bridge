@@ -81,7 +81,9 @@ class TimedStream(ProgramStream):
     and a download read only up to the end of its span stopped right there, mid-clip, every
     time that file played. Here only steps of normal size add up; a jump starts a new count
     from where it landed. ``jumps`` counts those jumps, ``gaps`` the steps over a second that
-    did count (no frame for that long), for the debug log (#91).
+    did count (no frame for that long), ``backs`` the frames up to a second behind the latest
+    one (frame order in streams with B-frames, a clock stepping back otherwise) and ``back`` the
+    furthest of those, in seconds, for the debug log (#91).
     """
 
     def __init__(self, key: bytes | None = None, codec: str | None = None) -> None:
@@ -89,6 +91,8 @@ class TimedStream(ProgramStream):
         self._played = 0
         self.jumps = 0
         self.gaps = 0
+        self.backs = 0
+        self.back = 0.0
         super().__init__(key, codec)
 
     @property
@@ -111,6 +115,9 @@ class TimedStream(ProgramStream):
         elif scrambling.PTS_WRAP - step > PTS_REORDER:
             self._latest = value
             self.jumps += 1
+        else:
+            self.backs += 1
+            self.back = max(self.back, (scrambling.PTS_WRAP - step) / 90000)
 
     @property
     def seconds(self) -> float:

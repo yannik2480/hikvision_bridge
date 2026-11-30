@@ -625,6 +625,13 @@ def test_time_stamp_jumps_and_gaps_are_counted() -> None:
     stream = _timed([0, 3600, 3 * second, 3 * second + 3600, 3600, 7200, 7200 + 3600 * second])
     assert stream.gaps == 1
     assert stream.jumps == 2
-    # Reordered frames are neither.
+    # Reordered frames are neither; they count as steps back, with the longest one.
     reordered = _timed([0, 7200, 3600, 10800])
     assert (reordered.jumps, reordered.gaps) == (0, 0)
+    assert reordered.backs == 1
+    assert abs(reordered.back - 3600 / second) < 1e-6
+    assert (plain.backs, plain.back) == (0, 0.0)
+    # A clock stepping back half a second: each frame behind the latest one counts.
+    clock = _timed([second + n for n in (0, 3600, 7200, 7200 - second // 2, 10800 - second // 2)])
+    assert (clock.backs, clock.jumps) == (2, 0)
+    assert abs(clock.back - 0.5) < 1e-6
