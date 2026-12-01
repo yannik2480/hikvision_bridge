@@ -109,6 +109,8 @@ async def async_get_config_entry_diagnostics(
     result["events"] = {
         "recent": {scope: list(items) for scope, items in bridge.router.recent.items()},
         "unknown_channels": bridge.router.unknown_channels,
+        # The last notification per channel and type as the device sent it, masked (#87).
+        "raw": bridge.router.raw,
         "latency_ms": bridge.router.latency_ms,
     }
     result["audit"] = [asdict(item) for item in bridge.audit_items]

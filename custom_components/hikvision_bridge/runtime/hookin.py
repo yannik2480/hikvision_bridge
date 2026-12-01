@@ -9,7 +9,6 @@ from aiohikvision.isapi.wire.feed import (
     MultipartSplitter,
     Part,
     boundary_of,
-    frame_from_part,
 )
 from aiohikvision.isapi.wire.scrub import scrubbed_logger
 from aiohttp import web
@@ -18,6 +17,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 
 from ..const import DOMAIN, EVENT_PATH_BOTH, EVENT_PATH_WEBHOOK, OPT_EVENT_PATH, OPT_WEBHOOK_ID
+from .raw_events import frame_from_part
 from .router import Origin
 
 _LOGGER = scrubbed_logger(__name__)

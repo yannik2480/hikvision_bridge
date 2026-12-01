@@ -56,7 +56,7 @@ from ..const import (
     STREAM_SOURCE_RECORDER,
     SUBENTRY_CHANNEL_LINK,
 )
-from . import identity
+from . import identity, raw_events
 from .faults import BridgeFault
 from .hookin import webhook_wanted
 from .live import LiveRelay
@@ -382,6 +382,7 @@ class DeviceBridge:
         # from the call status polling and stays available when the stream drops.
         if not self._wants_stream() or not self.profile.has_alert_stream:
             return
+        raw_events.install()
         camera_channels = frozenset(
             cid for cid, route in self.routes.items() if route.events_from_camera and route.healthy
         )

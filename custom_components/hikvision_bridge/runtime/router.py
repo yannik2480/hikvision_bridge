@@ -22,6 +22,7 @@ from homeassistant.helpers.event import async_call_later
 from ..const import BUS_EVENT, DOMAIN, GRACE_BEFORE_UNAVAILABLE
 from . import recordings
 from .faults import BridgeFault
+from .raw_events import RAW_KEY
 
 if TYPE_CHECKING:
     from .bridge import DeviceBridge
@@ -75,6 +76,8 @@ class EventRouter:
         # Feeds whose device has no usable event stream: down, but not a reason for unavailable.
         self._feeds_unsupported: set[str] = set()
         self.recent: dict[str, deque[dict[str, Any]]] = {}
+        # Per scope and event type: the masked text of the last notification as sent (#87).
+        self.raw: dict[str, dict[str, str]] = {}
         # Per unknown channel id: how many events, and the last one's type and channel name.
         self.unknown_channels: dict[str, dict[str, Any]] = {}
         # Last plate notification per channel (ANPR), for the plate sensor.
@@ -194,6 +197,8 @@ class EventRouter:
             "raw_type": frame.raw_type,
             "channel_name": frame.channel_name,
         }
+        if raw := frame.extra.get(RAW_KEY):
+            seen[channel]["raw"] = raw
 
     def _activate(self, slot: tuple[str, str]) -> None:
         self._active[slot] = time.monotonic() + self._hold
@@ -235,6 +240,8 @@ class EventRouter:
                 "received": frame.received.isoformat(),
             }
         )
+        if raw := frame.extra.get(RAW_KEY):
+            self.raw.setdefault(scope, {})[frame.raw_type] = raw
 
     def _fire_bus_event(self, scope: str, kind: Kind, frame: FeedFrame) -> None:
         device_id = self._bridge.ha_device_id(None if scope == DEVICE_SCOPE else scope)
