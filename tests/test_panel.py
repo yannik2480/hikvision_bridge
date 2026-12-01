@@ -1338,22 +1338,48 @@ async def test_playback_busy(
 
 
 def test_controls_split_evenly_around_the_playback_buttons() -> None:
-    """Live and the quality left, sound, volume, download, full screen and speed right (#95).
+    """Live, the date and the quality left, sound, volume, download, full screen and speed
+    right, the playback buttons centred between them (#95, #96).
 
-    With the quality, speed and all tools on the right, that side outgrew its column and wrapped
-    into extra rows on desktop widths. Narrower widths use the two-row layout instead.
+    The view switch, zoom, legend and unread count follow in a second row inside the controls;
+    narrow widths dissolve the panels into three rows that keep this order.
     """
     script = PANEL_SCRIPT.read_text(encoding="utf-8")
-    markup = script[script.index('<div class="controls">') : script.index('<div class="day-bar">')]
-    start = markup[markup.index('class="group start"') : markup.index('class="group middle"')]
-    end = markup[markup.index('class="group end"') :]
-    assert 'data-action="live"' in start
-    assert 'class="quality"' in start
-    assert 'class="source"' in start
-    for part in ("sound", "volume", "fullscreen", "speed"):
-        assert part in end
-    rows = script[script.index("@container (max-width: 900px)") :]
-    assert '"live middle speed" "pickers pickers tools"' in rows[: rows.index("\n  }")]
+    markup = script[script.index('<div class="controls">') : script.index('<div class="timeline">')]
+    playback = markup[
+        markup.index('class="panel playback"') : markup.index('class="panel source-bar"')
+    ]
+    source = markup[markup.index('class="panel source-bar"') : markup.index('class="panel tools"')]
+    tools = markup[markup.index('class="panel tools"') : markup.index('class="day-bar"')]
+    bar = markup[markup.index('class="day-bar"') :]
+    for action in ("prev", "back", "toggle", "forward", "next"):
+        assert f'data-action="{action}"' in playback
+    for part in (
+        'data-action="live"',
+        'data-action="calendar"',
+        'class="quality"',
+        'class="source"',
+    ):
+        assert part in source
+    for part in ("sound", "volume", "download", "fullscreen", "speed"):
+        assert part in tools
+    for part in ("view-switch", "zoom-in", 'class="legend"', 'class="unread"'):
+        assert part in bar
+    assert '"source playback tools" "bar bar bar"' in script
+    narrow = script[script.index("@container (max-width: 700px)") :]
+    assert ".day-bar { display: contents; }" in narrow[: narrow.index("\n  }\n")]
+
+
+def test_no_day_after_today() -> None:
+    """The next-day arrow is off on today and checked again on every update (#96)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    buttons = script[script.index("  _dayButtons() {") :]
+    assert (
+        "next.disabled = isoDay(this.day) >= isoDay(new Date())"
+        in buttons[: buttons.index("\n  }\n")]
+    )
+    update = script[script.index("  update() {") :]
+    assert "this._dayButtons();" in update[: update.index("\n  }\n")]
 
 
 def test_recorded_time_shown_stays_within_the_session() -> None:
