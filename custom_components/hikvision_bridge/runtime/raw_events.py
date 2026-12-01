@@ -1,0 +1,102 @@
+"""Keeps the text of event notifications as the device sent them, for the diagnostics (#87).
+
+The event stream of aiohikvision hands over only the parsed frame. A recorder that puts its
+own channel number into the notification (or a second one beside ``channelID``) cant be
+told apart from a wrong mapping that way, so the masked text of each event part goes into
+the frame's ``extra`` and the router keeps the latest one per channel and event type.
+
+Notifications carry plates, card numbers, names and addresses, so only the structure and
+the values of known event fields stay; every other value is masked unless it is a short
+number (channel and port ids) or a flag.
+"""
+
+from __future__ import annotations
+
+import re
+
+from aiohikvision.isapi.wire import feed
+from aiohikvision.isapi.wire.feed import FeedFrame, Part
+from aiohikvision.isapi.wire.scrub import MASK
+from aiohikvision.isapi.wire.xmlview import decode
+
+RAW_KEY = "raw"
+MAX_RAW = 4096
+SHOWN_FIELDS = frozenset(
+    name.lower()
+    for name in (
+        "eventType",
+        "eventState",
+        "eventDescription",
+        "channelID",
+        "dynChannelID",
+        "channelName",
+        "dateTime",
+        "activePostCount",
+        "inputIOPortID",
+        "dynInputIOPortID",
+        "IOPortID",
+        "regionID",
+        "detectionTarget",
+        "targetType",
+        "TargetType",
+        "relationEvent",
+        "majorEventType",
+        "subEventType",
+        "picNum",
+        "protocol",
+        "protocolType",
+    )
+)
+_SHORT = re.compile(r"-?\d{1,3}|true|false", re.IGNORECASE)
+_ELEMENT = re.compile(r"<(?P<tag>[A-Za-z_][\w.:-]*)(?P<attrs>[^<>]*?)>(?P<val>[^<]+)</(?P=tag)>")
+_JSON_TEXT = re.compile(r'"(?P<key>[A-Za-z_][\w-]*)"(?P<sep>\s*:\s*)"(?P<val>[^"]*)"')
+_JSON_NUMBER = re.compile(r'"(?P<key>[A-Za-z_][\w-]*)"(?P<sep>\s*:\s*)(?P<val>-?\d[\d.]*)')
+_IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+_MAC = re.compile(r"\b[0-9a-fA-F]{2}(?:[:-][0-9a-fA-F]{2}){5}\b")
+
+_parse_part = feed.frame_from_part
+
+
+def _shown(name: str, value: str) -> bool:
+    value = value.strip()
+    return (
+        not value
+        or name.rsplit(":", 1)[-1].lower() in SHOWN_FIELDS
+        or _SHORT.fullmatch(value) is not None
+    )
+
+
+def _element(match: re.Match[str]) -> str:
+    if _shown(match["tag"], match["val"]):
+        return match[0]
+    return f"<{match['tag']}{match['attrs']}>{MASK}</{match['tag']}>"
+
+
+def _json_pair(match: re.Match[str]) -> str:
+    if _shown(match["key"], match["val"]):
+        return match[0]
+    return f'"{match["key"]}"{match["sep"]}"{MASK}"'
+
+
+def masked(body: bytes) -> str:
+    """The part's text with every value but known event fields and short numbers masked."""
+    text = decode(body).strip()
+    text = _ELEMENT.sub(_element, text)
+    text = _JSON_TEXT.sub(_json_pair, text)
+    text = _JSON_NUMBER.sub(_json_pair, text)
+    text = _MAC.sub(MASK, _IPV4.sub(MASK, text))
+    return text if len(text) <= MAX_RAW else f"{text[:MAX_RAW]}..."
+
+
+def frame_from_part(part: Part) -> FeedFrame | bytes | None:
+    """``feed.frame_from_part`` that also keeps the masked text of event parts."""
+    item = _parse_part(part)
+    if isinstance(item, FeedFrame) and not item.heartbeat:
+        item.extra[RAW_KEY] = masked(part.body)
+    return item
+
+
+def install() -> None:
+    """Let the event stream reader use :func:`frame_from_part`; it looks the name up per part."""
+    # Recheck when bumping aiohikvision: the reader must still call the module function.
+    feed.frame_from_part = frame_from_part
