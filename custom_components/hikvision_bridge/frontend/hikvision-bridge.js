@@ -8,7 +8,15 @@ const DOMAIN = "hikvision_bridge";
 const BASE = new URL(".", import.meta.url).pathname;
 const HOUR = 3600e3;
 const DAY = 24 * HOUR;
-const ZOOMS = [DAY, 12 * HOUR, 6 * HOUR, 2 * HOUR, HOUR, 15 * 60e3];
+// Each step below 15 minutes halves the view: 7.5, 3.75 and 1.875 minutes (8x deeper than before).
+const ZOOMS = [DAY, 12 * HOUR, 6 * HOUR, 2 * HOUR, HOUR, 15 * 60e3, 7.5 * 60e3, 3.75 * 60e3, 1.875 * 60e3];
+
+// A timeline scrolled by hand and a clip list scrolled by hand follow the playhead again after
+// this long without use.
+const FOLLOW_RESUME = 15e3;
+
+// Two fingers on the timeline zoom one step each time their distance changes by this factor.
+const PINCH_STEP = 1.5;
 const HEVC = 'video/mp4; codecs="hvc1.1.6.L153.B0"';
 // Playback speeds of recordings, as the Hik-Connect app offers them.
 const SPEEDS = [0.5, 1, 2, 4, 8];
@@ -294,6 +302,16 @@ const ICONS = {
 };
 const symbolIcon = (kind) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${eventSymbol(kind)}"/></svg>`;
 
+// A gap between two buffered ranges longer than this (seconds) is a break in the time stamps
+// of the video, not a missing piece of it (see Player._jumps).
+const TIMESTAMP_JUMP = 60;
+
+// A clip that stalls at its very end (see Player.endStall): with at most STALL_NEAR_END ms of the
+// recording left, the player waits STALL_WAIT ms before it goes on to the next clip. The wait is
+// long on purpose: the loading animation shows that the clip did not play to its end.
+const STALL_NEAR_END = 3000;
+const STALL_WAIT = 4000;
+
 const VIEW_ICONS = {
   timeline: icon("M3 14h3v4H3v-4m5-8h3v12H8V6m5 5h3v7h-3v-7m5-3h3v10h-3V8z"),
   clips: icon("M4 5h6v6H4V5m10 0h6v6h-6V5M4 13h6v6H4v-6m10 0h6v6h-6v-6z"),
@@ -328,6 +346,7 @@ const STYLE = `
   .segmented button.active { background: var(--hb-accent); color: var(--text-primary-color, #fff); }
   .stage { position: relative; background: #000; display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden; }
   .stage video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+  .stage .freeze { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; pointer-events: none; }
   .stage.armed { touch-action: none; }
   .stage.zoomable video { transform-origin: 0 0; }
   .stage.armed.zoomed { cursor: grab; }
@@ -526,6 +545,7 @@ const STYLE = `
   .legend button.event.off svg { background: var(--hb-muted); }
   .clip { display: flex; align-items: center; gap: 8px; padding: 4px 12px 0; font-size: 12px; color: var(--hb-muted); font-variant-numeric: tabular-nums; }
   .clip[hidden] { display: none; }
+  .clip .clip-at, .clip .clip-length { white-space: nowrap; }
   .clip input { flex: 1; min-width: 0; margin: 0; accent-color: var(--hb-accent); }
   .hint { font-size: 12px; color: var(--hb-muted); padding: 0 12px 4px; }
   .view-switch { flex: none; }
@@ -574,6 +594,13 @@ class Timeline {
     this.playhead = null;
     // While zoomed in, the view follows the playhead until the user pans or zooms by hand.
     this.followPlayhead = true;
+    // When the user last used the timeline by hand (see FOLLOW_RESUME).
+    this.touched = 0;
+    // The time of the playhead in a label under it (during playback).
+    this.showTime = false;
+    // The round badges of narrow events as drawn, for clicks on them.
+    this._badges = [];
+    this.onEvent = null;
     this.colors = {};
     this.kindName = (k) => k;
     this.eventName = (k) => k;
@@ -605,14 +632,20 @@ class Timeline {
     const index = ZOOMS.indexOf(this.span);
     const next = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (index < 0 ? 0 : index) + direction))];
     if (next === this.span) return;
-    // The buttons zoom around the playhead and follow it again; the wheel passes a pointer position.
-    if (at === undefined) this.followPlayhead = true;
-    const anchor = at ?? this.playhead ?? this.viewStart + this.span / 2;
+    // The wheel and the fingers pass a position. The buttons zoom around the playhead while the
+    // view follows it, but around the middle of the view once it was scrolled by hand: a view
+    // moved away from the playhead stays where it is until FOLLOW_RESUME has passed without use.
+    this.touched = performance.now();
+    const anchor = at ?? (this.followPlayhead || this.span >= DAY ? this.playhead : null) ?? this.viewStart + this.span / 2;
     const ratio = (anchor - this.viewStart) / this.span;
     this.span = next;
     this.viewStart = anchor - ratio * next;
     this.center(this.viewStart + next / 2);
     this.draw();
+  }
+
+  _badgeAt(x, y) {
+    return this._badges.find((b) => (x - b.cx) ** 2 + (y - b.cy) ** 2 <= (b.r + 2) ** 2) || null;
   }
 
   timeAt(x) {
@@ -623,12 +656,45 @@ class Timeline {
   _bind() {
     let drag = null;
     const point = (e) => e.clientX - this.canvas.getBoundingClientRect().left;
+    const pointY = (e) => e.clientY - this.canvas.getBoundingClientRect().top;
+    // Fingers on the timeline: two of them zoom (pinch), one scrolls or seeks.
+    const fingers = new Map();
+    let pinch = null;
+    const spread = () => {
+      const [a, b] = [...fingers.values()];
+      return { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid: (a.x + b.x) / 2 };
+    };
     this.canvas.addEventListener("pointerdown", (e) => {
+      this.touched = performance.now();
       this.canvas.setPointerCapture(e.pointerId);
+      fingers.set(e.pointerId, { x: point(e), y: pointY(e) });
+      if (fingers.size === 2) {
+        // The second finger turns the touch into a pinch: no scrolling and no seek from it.
+        drag = null;
+        pinch = { dist: spread().dist };
+        return;
+      }
+      if (fingers.size > 2) return;
       drag = { x: point(e), start: this.viewStart, moved: false };
     });
     this.canvas.addEventListener("pointermove", (e) => {
       const x = point(e);
+      this.touched = performance.now();
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x, y: pointY(e) });
+      if (pinch && fingers.size === 2) {
+        // Spreading zooms in, pinching zooms out: one level for each PINCH_STEP of change, around the fingers.
+        const now = spread();
+        this.followPlayhead = false;
+        while (now.dist / pinch.dist >= PINCH_STEP) {
+          this.zoom(1, this.timeAt(now.mid));
+          pinch.dist *= PINCH_STEP;
+        }
+        while (now.dist / pinch.dist <= 1 / PINCH_STEP) {
+          this.zoom(-1, this.timeAt(now.mid));
+          pinch.dist /= PINCH_STEP;
+        }
+        return;
+      }
       if (drag) {
         const dx = x - drag.x;
         if (Math.abs(dx) > 4) drag.moved = true;
@@ -641,15 +707,31 @@ class Timeline {
       }
       const time = this.timeAt(x);
       const slack = (6 / (this.canvas.clientWidth || 1)) * this.span;
-      const seen = this.events
-        .filter((ev) => ev.start - slack <= time && ev.end + slack >= time)
-        .sort((a, b) => eventRank(b.kind) - eventRank(a.kind))[0];
+      // Over a round badge the tip names its event, the same one a click on it plays.
+      const seen =
+        this._badgeAt(x, pointY(e))?.ev ||
+        this.events
+          .filter((ev) => ev.start - slack <= time && ev.end + slack >= time)
+          .sort((a, b) => eventRank(b.kind) - eventRank(a.kind))[0];
       this.tip.hidden = false;
       this.tip.style.left = `${Math.max(60, Math.min(this.canvas.clientWidth - 60, x))}px`;
       this.tip.textContent = clock(new Date(time), this.span <= 2 * HOUR) + (seen ? ` · ${this.eventName(seen.kind)}` : "");
     });
     this.canvas.addEventListener("pointerup", (e) => {
-      if (drag && !drag.moved) this.onSeek(new Date(this.timeAt(point(e))));
+      fingers.delete(e.pointerId);
+      if (fingers.size < 2) pinch = null;
+      if (drag && !drag.moved) {
+        // A click on a round badge plays its event, though the badge sits beside it. Anywhere
+        // else, also inside the bars of wide events, the click seeks to the clicked time.
+        const badge = this._badgeAt(point(e), pointY(e));
+        if (badge && this.onEvent) this.onEvent(badge.ev);
+        else this.onSeek(new Date(this.timeAt(point(e))));
+      }
+      drag = null;
+    });
+    this.canvas.addEventListener("pointercancel", (e) => {
+      fingers.delete(e.pointerId);
+      if (fingers.size < 2) pinch = null;
       drag = null;
     });
     this.canvas.addEventListener("pointerleave", () => {
@@ -660,11 +742,16 @@ class Timeline {
       (e) => {
         e.preventDefault();
         this.followPlayhead = false;
+        this.touched = performance.now();
         if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && this.span < DAY) {
           this.viewStart += (e.deltaX / this.canvas.clientWidth) * this.span;
           this.center(this.viewStart + this.span / 2);
           this.draw();
         } else {
+          // One step per turn of the wheel: a trackpad sends many events and would run through all levels.
+          const now = performance.now();
+          if (now - (this._wheelZoomAt || 0) < 120) return;
+          this._wheelZoomAt = now;
           this.zoom(e.deltaY < 0 ? 1 : -1, this.timeAt(point(e)));
         }
       },
@@ -697,7 +784,7 @@ class Timeline {
     const axisEnd = recY + recH + 3;
 
     // Hour ticks and labels.
-    const steps = [5 * 60e3, 15 * 60e3, 30 * 60e3, HOUR, 2 * HOUR, 3 * HOUR, 6 * HOUR];
+    const steps = [5e3, 10e3, 15e3, 30e3, 60e3, 2 * 60e3, 5 * 60e3, 15 * 60e3, 30 * 60e3, HOUR, 2 * HOUR, 3 * HOUR, 6 * HOUR];
     const step = steps.find((s) => (s / this.span) * width >= 70) || 6 * HOUR;
     const tzOffset = new Date(this.viewStart).getTimezoneOffset() * 60e3;
     let tick = Math.ceil((this.viewStart - tzOffset) / step) * step + tzOffset;
@@ -712,7 +799,7 @@ class Timeline {
       ctx.fillStyle = muted;
       // Labels at the edges stay inside the canvas.
       ctx.textAlign = px < 16 ? "left" : px > width - 16 ? "right" : "center";
-      ctx.fillText(clock(new Date(tick), false), px, height - 3);
+      ctx.fillText(clock(new Date(tick), step < 60e3), px, height - 3);
     }
 
     // Recordings, on whole pixels so that joined parts show no seams.
@@ -738,16 +825,46 @@ class Timeline {
       .filter((ev) => x(ev.end) >= 0 && x(ev.start) <= width)
       .sort((a, b) => eventRank(a.kind) - eventRank(b.kind));
     for (const ev of events) {
-      const a = Math.floor(x(ev.start));
-      const b = Math.ceil(x(ev.end));
-      ctx.fillStyle = EVENT_COLORS[ev.kind] || accent;
-      ctx.fillRect(a, recY, Math.max(3, b - a), recH);
+      const color = EVENT_COLORS[ev.kind] || accent;
+      // An event can reach past its recording (the recorder kept no video of the rest). The part
+      // with video is solid; the rest is faded with a thin outline: event only, no video to watch.
+      const recs = joinRecordings(this.recordings).filter((r) => r.start < ev.end && r.end > ev.start);
+      let cursor = ev.start;
+      const solid = (from, to) => {
+        const a = Math.floor(x(from));
+        const b = Math.ceil(x(to));
+        if (b - a < 1) return;
+        ctx.fillStyle = color;
+        ctx.fillRect(a, recY, Math.max(3, b - a), recH);
+      };
+      const faded = (from, to) => {
+        const a = Math.floor(x(from));
+        const b = Math.ceil(x(to));
+        if (b - a < 2) return;
+        ctx.save();
+        ctx.globalAlpha = 0.25;
+        ctx.fillStyle = color;
+        ctx.fillRect(a, recY, b - a, recH);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(a + 0.5, recY + 0.5, b - a - 1, recH - 1);
+        ctx.restore();
+      };
+      for (const rec of recs) {
+        if (rec.start > cursor) faded(cursor, Math.min(rec.start, ev.end));
+        const to = Math.min(ev.end, rec.end);
+        if (to > cursor) solid(Math.max(cursor, rec.start), to);
+        cursor = Math.max(cursor, to);
+      }
+      if (cursor < ev.end) faded(cursor, ev.end);
     }
     // Their symbol on that colour where there is room, the most specific kinds first; a
     // part too narrow for it carries a round badge of its colour instead.
     const size = Math.max(12, Math.min(18, Math.floor(recH * 0.6)));
     const cy = recY + recH / 2;
     const placed = [];
+    this._badges = [];
     for (const ev of [...events].reverse()) {
       const a = x(ev.start);
       const b = x(ev.end);
@@ -764,6 +881,7 @@ class Timeline {
         ctx.strokeStyle = "rgba(0,0,0,.35)";
         ctx.stroke();
         ctx.lineWidth = 1;
+        this._badges.push({ cx, cy, r: radius, ev });
       }
       const glyph = size * 0.8;
       ctx.save();
@@ -817,6 +935,20 @@ class Timeline {
         ctx.lineTo(px + 5, 0);
         ctx.lineTo(px, 7);
         ctx.fill();
+        if (this.showTime) {
+          const label = clock(new Date(this.playhead), true);
+          ctx.font = "11px sans-serif";
+          const w = Math.ceil(ctx.measureText(label).width) + 10;
+          const lx = Math.max(w / 2, Math.min(width - w / 2, px));
+          ctx.fillStyle = "#e5484d";
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(lx - w / 2, height - 15, w, 14, 4);
+          else ctx.rect(lx - w / 2, height - 15, w, 14);
+          ctx.fill();
+          ctx.fillStyle = "#fff";
+          ctx.textAlign = "center";
+          ctx.fillText(label, lx, height - 4);
+        }
       }
     }
     ctx.fillStyle = text;
@@ -844,9 +976,18 @@ class Player {
     this.stalls = [];
     this.token = 0;
     this.video.addEventListener("waiting", () => this._stalled());
-    this.video.addEventListener("playing", () => this._smooth());
+    this.video.addEventListener("playing", () => {
+      this._smooth();
+      this.host.onPlaying?.();
+    });
     this.starting = null; // token of the playback start still running
     this.video.addEventListener("ended", () => this.host.onEnded());
+    // The picture kept from the last clip goes once the new one shows its first frame.
+    this.video.addEventListener("playing", () => {
+      this._shownKey = this._key();
+      if (this.video.requestVideoFrameCallback) this.video.requestVideoFrameCallback(() => this._unfreeze());
+      else this._unfreeze();
+    });
     this._upgradeTimer = null;
     this._keepAlive = null;
   }
@@ -859,7 +1000,45 @@ class Player {
     );
   }
 
+  // Which picture the video shows: recordings of one camera.
+  _key() {
+    return this.camera ? `${this.mode}:${this.camera.entry_id}:${this.camera.channel_id}` : null;
+  }
+
+  // A recording that goes on with the next one (or a seek into another session) keeps the last
+  // frame of the video on screen, with the loading animation, until the new picture plays,
+  // instead of a black screen. Only for the same camera: a picture of another one would mislead.
+  _freeze() {
+    const video = this.video;
+    if (this.mode !== "playback" || !this._shownKey || this._shownKey !== this._key() || video.readyState < 2 || !video.videoWidth) return;
+    try {
+      if (!this._freezeCanvas) {
+        this._freezeCanvas = document.createElement("canvas");
+        this._freezeCanvas.className = "freeze";
+      }
+      const canvas = this._freezeCanvas;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      // It sits as the video does: the digital zoom of the panel applies to it too.
+      canvas.style.transform = video.style.transform;
+      canvas.style.transformOrigin = getComputedStyle(video).transformOrigin;
+      video.after(canvas);
+      clearTimeout(this._freezeTimer);
+      // Never longer than a start can take: a picture that does not start must not keep the old one.
+      this._freezeTimer = setTimeout(() => this._unfreeze(), 10e3);
+    } catch (_err) {
+      /* no picture to keep */
+    }
+  }
+
+  _unfreeze() {
+    clearTimeout(this._freezeTimer);
+    this._freezeCanvas?.remove();
+  }
+
   async _attach(url, token) {
+    this._freeze();
     this._detach();
     const video = this.video;
     const nativeHls = video.canPlayType("application/vnd.apple.mpegurl");
@@ -965,10 +1144,13 @@ class Player {
 
   async stop() {
     this.token += 1;
+    this._unfreeze();
     this._detach();
     clearInterval(this._keepAlive);
     const session = this.session;
     this.session = null;
+    this._breaks = [];
+    this._stall = null;
     const sound = this.liveSound;
     this.liveSound = null;
     for (const id of [session && session.session_id, sound]) {
@@ -1225,6 +1407,8 @@ class Player {
         return;
       }
       this.session = { ...session, start: new Date(session.start).getTime(), end: new Date(session.end).getTime() };
+      this._breaks = [];
+      this._stall = null;
       this.level = level;
       this.base = null;
       clearInterval(this._keepAlive);
@@ -1258,11 +1442,80 @@ class Player {
     if (!this.session) return null;
     const video = this.video;
     if (this.base == null && video.buffered.length) this.base = video.buffered.start(0);
-    const at = this.session.start + (video.currentTime - (this.base ?? 0)) * 1000;
+    // Media time without the timestamp breaks before the playhead (each one is compared with the
+    // playhead itself, not with the time already corrected for the breaks before it).
+    let media = video.currentTime;
+    for (const jump of this._jumps()) if (video.currentTime >= jump.to - 0.05) media -= jump.gap;
+    const at = this.session.start + (media - (this.base ?? 0)) * 1000;
     // Broken time stamps in a recording can put the video hours past its end (#91). The time
     // shown stays within the session: the playhead stays on the timeline, and another camera
     // or the next recording carries on from there instead of a later day.
     return Math.min(Math.max(at, this.session.start), this.session.end);
+  }
+
+  // Breaks in the time stamps of the video. Some recordings jump forward by one 32-bit wrap of
+  // the RTP clock (2^32 / 8000 s for sound, 2^32 / 90000 s = 47722 s for video), once or several
+  // times: the video plays 0-12 s, then goes on days or hours later in media time, which the
+  // buffered ranges show. The time shown must not count those jumps, or the clip seems to end
+  // there. A break is remembered for the session: once the playhead is past it, hls.js drops the
+  // video behind and the hole is gone from the buffer.
+  _jumps() {
+    if (!this._breaks) this._breaks = [];
+    const buffered = this.video.buffered;
+    for (let i = 1; i < buffered.length; i += 1) {
+      const gap = buffered.start(i) - buffered.end(i - 1);
+      if (gap <= TIMESTAMP_JUMP) continue;
+      const known = this._breaks.find((b) => Math.abs(b.to - buffered.start(i)) < 1);
+      // The part before the break may still grow: the gap is measured from where it ends.
+      if (known) Object.assign(known, { from: buffered.end(i - 1), gap });
+      else this._breaks.push({ from: buffered.end(i - 1), to: buffered.start(i), gap });
+    }
+    return this._breaks.sort((a, b) => a.to - b.to);
+  }
+
+  // At the end of a buffered range with another one ahead, play on from the next one (hls.js
+  // does this for the first break, not always for the next ones).
+  hopGap() {
+    const video = this.video;
+    if (video.seeking || video.ended) return;
+    const buffered = video.buffered;
+    for (let i = 0; i + 1 < buffered.length; i += 1) {
+      if (video.currentTime >= buffered.end(i) - 0.3 && video.currentTime < buffered.start(i + 1)) {
+        video.currentTime = buffered.start(i + 1) + 0.05;
+        return;
+      }
+    }
+  }
+
+  // A clip that stalls at its very end. The last, tiny piece of a recording (a fraction of a
+  // second) sometimes fails to be added to the video (hls.js: bufferAppendNoProgress). The video
+  // then never learns that the stream is over: it waits at the end of what it has, with the
+  // loading animation, and neither "ended" nor the clock reaches its end, so the clip never
+  // goes on to the next one. Seen at 2x and 4x. The clip counts as ended when the video does not
+  // move for STALL_WAIT, the playhead is at the end of what is buffered, and the recording is
+  // almost over. The wait is long so that the stall is noticed: the clip was not played to its
+  // end. Returns true then; `position` is the time of the playhead.
+  endStall(position) {
+    const video = this.video;
+    const session = this.session;
+    if (!session || position == null || video.paused || video.seeking || video.ended || this.starting != null || video.readyState >= 3 || video.currentTime < 0.5) {
+      this._stall = null;
+      return false;
+    }
+    const now = performance.now();
+    if (!this._stall || this._stall.ct !== video.currentTime) {
+      this._stall = { ct: video.currentTime, since: now };
+      return false;
+    }
+    if (session.end - position > STALL_NEAR_END) return false;
+    // Only when nothing more is coming: the playhead is at the end of its buffered range.
+    let ahead = null;
+    const buffered = video.buffered;
+    for (let i = 0; i < buffered.length; i += 1) {
+      if (video.currentTime >= buffered.start(i) - 0.05 && video.currentTime <= buffered.end(i) + 0.05) ahead = buffered.end(i) - video.currentTime;
+    }
+    if (ahead == null || ahead > 1) return false;
+    return now - this._stall.since >= STALL_WAIT;
   }
 
   // Seek inside the running session if that part is prepared, else start a new one. The
@@ -1271,7 +1524,9 @@ class Player {
     // While a start is running the server has already ended the session still shown.
     if (this.mode === "playback" && this.session && this.base != null && this.starting == null) {
       const video = this.video;
-      const offset = (time - this.session.start) / 1000 + this.base;
+      // Wanted time to media time: the breaks are applied in order, each one in the time already moved by the ones before.
+      let offset = (time - this.session.start) / 1000 + this.base;
+      for (const jump of this._jumps()) if (offset >= jump.from) offset += jump.gap;
       for (let i = 0; i < video.seekable.length; i += 1) {
         if (offset >= video.seekable.start(i) && offset <= video.seekable.end(i) - 0.5) {
           video.currentTime = offset;
@@ -1546,6 +1801,11 @@ class Viewer {
     this._zoomable(root.querySelector(".stage"));
     this.player = new Player(this);
     this.timeline = new Timeline(root.querySelector(".timeline"), (date) => this.seek(date));
+    // A click on the round badge of an event plays that event (or the recording around it).
+    this.timeline.onEvent = (ev) => this._jumpTo(ev, this.player.position ?? Date.now());
+    // Events of a clip count as seen once it has actually played for a second: not while it is
+    // only loading, and not when the list is scrolled to it with previous or next.
+    this._readTimer = null;
     root.querySelector(".controls").addEventListener("click", (e) => this._click(e));
     // Event kinds switched off in the legend leave the timeline and the previous/next buttons.
     this.hiddenEvents = new Set();
@@ -1562,7 +1822,11 @@ class Viewer {
     const clipRange = root.querySelector(".clip input");
     clipRange.addEventListener("input", () => {
       this._clipDrag = true;
-      root.querySelector(".clip-at").textContent = duration(Number(clipRange.value) * 1000);
+      const shown = this._clip;
+      const wanted = Number(clipRange.value) * 1000;
+      // The time of day is shown here only in the clip list; the timeline carries it at its playhead.
+      const dayTime = shown && this.view === "clips" ? ` · ${clock(new Date(shown.start + wanted))}` : "";
+      root.querySelector(".clip-at").textContent = duration(wanted) + dayTime;
     });
     clipRange.addEventListener("change", () => {
       this._clipDrag = false;
@@ -1571,6 +1835,10 @@ class Viewer {
     });
     root.querySelector(".volume").addEventListener("input", (e) => this.setVolume(Number(e.target.value)));
     root.querySelector(".clips").addEventListener("click", (e) => this._click(e));
+    // Scrolling the clip list by hand (not the list scrolling itself) holds back its following.
+    for (const type of ["wheel", "touchstart", "touchmove", "pointerdown"]) {
+      root.querySelector(".clips").addEventListener(type, () => (this._clipsTouched = performance.now()), { passive: true });
+    }
     this.view = savedView();
     this._clips = [];
     this._clipSignature = null;
@@ -2036,6 +2304,20 @@ class Viewer {
     this._clipDots();
   }
 
+  // A clip counts as seen once it has played for a second. The timer is set when the video
+  // starts; if it is paused or seeking again by then, nothing is marked.
+  onPlaying() {
+    clearTimeout(this._readTimer);
+    this._readTimer = setTimeout(() => {
+      if (this.view !== "clips" || this.mode !== "playback" || this.video.paused || this.video.seeking) return;
+      const position = this.player.position;
+      const clip = position == null ? null : this._clips.find((c) => c.start <= position && position < c.end);
+      if (!clip) return;
+      const unread = this.data.events.filter((ev) => !ev.read && ev.start < clip.end && ev.end >= clip.start);
+      if (unread.length) this._markRead(unread);
+    }, 1000);
+  }
+
   // Opening a clip reads the events it shows: the ones around the moment played from.
   _opened(time) {
     const opened = this.data.events.filter((ev) => !ev.read && ev.start <= time && time <= ev.end);
@@ -2109,7 +2391,11 @@ class Viewer {
     for (const button of this.root.querySelectorAll("[data-action^='view-']")) {
       button.classList.toggle("active", button.dataset.action === `view-${this.view}`);
     }
-    if (clips) this._renderClips(true);
+    if (clips) {
+      this._renderClips(true);
+      // The clip playing is shown at once, not after the list was left alone for FOLLOW_RESUME.
+      this._markClip(this.player.position ?? this.timeline.playhead, true);
+    }
   }
 
   _renderClips(force = false) {
@@ -2197,13 +2483,30 @@ class Viewer {
   }
 
   // Highlights the clip the playhead is in.
-  _markClip(position) {
+  _markClip(position, force = false) {
     const index = position == null ? -1 : this._clips.findIndex((c) => c.start <= position && position < c.end);
-    if (index === this._activeClip) return;
-    this._activeClip = index;
     const box = this.root.querySelector(".clips");
-    box.querySelector(".clip-card.active")?.classList.remove("active");
-    box.querySelector(`.clip-card[data-index="${index}"]`)?.classList.add("active");
+    if (index !== this._activeClip || force) {
+      this._activeClip = index;
+      box.querySelector(".clip-card.active")?.classList.remove("active");
+      box.querySelector(`.clip-card[data-index="${index}"]`)?.classList.add("active");
+    }
+    // The list follows the clip playing, at once when the view is opened, else after the user
+    // has left it alone for FOLLOW_RESUME.
+    this._followClip(box, force);
+  }
+
+  // The list scrolls to show the whole picture of the clip playing, unless the user scrolled it
+  // by hand less than FOLLOW_RESUME ago: then it waits, as the timeline does, and catches up
+  // once the list was left alone for that long.
+  _followClip(box, force = false) {
+    const card = box.querySelector(".clip-card.active");
+    if (!card || box.hidden) return;
+    if (!force && performance.now() - (this._clipsTouched || 0) < FOLLOW_RESUME) return;
+    const outer = box.getBoundingClientRect();
+    const inner = card.getBoundingClientRect();
+    if (inner.top < outer.top) box.scrollTo({ top: box.scrollTop + inner.top - outer.top - 4, behavior: "smooth" });
+    else if (inner.bottom > outer.bottom) box.scrollTo({ top: box.scrollTop + inner.bottom - outer.bottom + 4, behavior: "smooth" });
   }
 
   _hint() {
@@ -2236,19 +2539,33 @@ class Viewer {
     this._eventCursor = null;
     this._brokeOff = null;
     this._readUpTo = null;
+    // A moment without a recording (a gap, or an event the recorder kept no video of) goes on
+    // to the next recording of the day, as the clips of the day show it. After the last one the
+    // device is asked as before.
+    const requested = date.getTime();
+    let time = requested;
+    const dayStart = this.day.getTime();
+    if (time >= dayStart && time < dayStart + DAY && !this._recordingAt(time)) {
+      const next = [...this.data.recordings].sort((a, b) => a.start - b.start).find((r) => r.start > time);
+      if (next) time = next.start;
+    }
     const wasLive = this.mode === "live";
+    // Until the video shows the chosen moment, the playhead stays there: the player still
+    // reports live time or the previous session meanwhile. This has to be set before the live
+    // picture is stopped: until then the live time moved the view to now.
+    const target = { time, done: false };
+    this._target = target;
+    this.timeline.playhead = time;
+    // A moment out of sight is shown at once, so the view moves once and not twice.
+    const view = this.timeline;
+    if (view.span < DAY && (time < view.viewStart || time > view.viewStart + view.span * 0.9)) view.center(time);
+    view.draw();
     this.mode = "playback";
     if (wasLive) {
       await this.player.stop();
       this._qualityOptions();
     }
     this.clearMessage();
-    // Until the video shows the chosen moment, the playhead stays there: the player still
-    // reports live time or the previous session meanwhile.
-    const target = { time: date.getTime(), done: false };
-    this._target = target;
-    this.timeline.playhead = target.time;
-    this.timeline.draw();
     try {
       if (wasLive || !this.player.session) await this._withBadges(this.player.play(this.camera, this.source, target.time, this.quality));
       else await this._withBadges(this.player.seek(target.time));
@@ -2256,6 +2573,7 @@ class Viewer {
       target.done = true;
     }
     this._opened(target.time);
+    if (requested !== target.time) this._opened(requested);
     this.update();
   }
 
@@ -2314,6 +2632,11 @@ class Viewer {
       .find((r) => r !== current && r.end > from + 1000 && (!current || r.start > current.start));
     report(next ? "next" : "none");
     if (!next) return;
+    // Events in the gap before the next recording have no video to watch: they count as seen.
+    const skipped = this.data.events.filter(
+      (ev) => !ev.read && ev.end >= from && ev.start < next.start && !this.data.recordings.some((r) => r.start < ev.end && r.end > ev.start),
+    );
+    if (skipped.length) this._markRead(skipped);
     if (next.start >= from - 1000) this.player.play(this.camera, this.source, next.start, this.quality);
     else this.player.play(this.camera, this.source, from, this.quality, from);
   }
@@ -2364,11 +2687,22 @@ class Viewer {
         this.seek(new Date(position + 10e3));
         break;
       case "prev": {
+        if (this.view === "clips") {
+          // In the clip list the buttons go by clip: a clip played more than 2 s starts over first.
+          const prevClip = [...this._clips].sort((a, b) => b.start - a.start).find((c) => c.start < position - 2000);
+          if (prevClip) this.seek(new Date(prevClip.start));
+          break;
+        }
         const prev = [...events].reverse().find((ev) => ev.start < from - 2000);
         if (prev) this._jumpTo(prev, position);
         break;
       }
       case "next": {
+        if (this.view === "clips") {
+          const nextClip = [...this._clips].sort((a, b) => a.start - b.start).find((c) => c.start > position + 1000);
+          if (nextClip) this.seek(new Date(nextClip.start));
+          break;
+        }
         const next = events.find((ev) => ev.start > from + 1000);
         if (next) this._jumpTo(next, position);
         break;
@@ -2548,16 +2882,23 @@ class Viewer {
     const length = (clip.end - clip.start) / 1000;
     if (range.max !== String(length)) range.max = String(length);
     range.value = String(Math.min(length, Math.max(0, (position - clip.start) / 1000)));
-    bar.querySelector(".clip-at").textContent = duration(position - clip.start);
+    // The place in the recording; in the clip list also the time of day of this moment (the timeline shows it at its playhead).
+    bar.querySelector(".clip-at").textContent = duration(position - clip.start) + (this.view === "clips" ? ` · ${clock(new Date(position))}` : "");
     bar.querySelector(".clip-length").textContent = duration(clip.end - clip.start);
   }
 
   _frame() {
+    this.timeline.showTime = this.mode === "playback";
+    // A timeline scrolled by hand goes back to following the playhead after a while without use.
+    if (!this.timeline.followPlayhead && this.timeline.span < DAY && performance.now() - this.timeline.touched > FOLLOW_RESUME) {
+      this.timeline.followPlayhead = true;
+    }
     if (this.view === "clips") this._markClip(this.player.position ?? this.timeline.playhead);
     const target = this._target;
     // Reading the position also sets the player's base, which a pending seek waits for.
     // Without this read, a seek from a timeline click never finished and the playhead stuck.
     const position = this.player.position;
+    if (this.mode === "playback" && this.player.session) this.player.hopGap();
     if (target && (!target.done || this.player.base == null || this.video.seeking)) {
       this.timeline.playhead = target.time;
       this.timeline.draw();
@@ -2577,6 +2918,10 @@ class Viewer {
       }
       if (this.mode === "playback" && this.player.session) this._playedThrough(position);
       if (this.mode === "playback" && this.player.session && position >= this.player.session.end - 500 && !this.video.paused) {
+        this.video.pause();
+        this.onEnded();
+      } else if (this.mode === "playback" && this.player.session && this.player.endStall(position)) {
+        // The video is stuck at the end of the recording: go on as if it had ended.
         this.video.pause();
         this.onEnded();
       }
