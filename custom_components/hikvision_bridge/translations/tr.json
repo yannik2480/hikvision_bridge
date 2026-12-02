@@ -983,6 +983,8 @@
         "no_cameras": "Kamera bulunamadı.",
         "no_recordings": "Bu günde kayıt yok.",
         "no_recording": "Bu andan itibaren kayıt yok.",
+        "decode_skipped": "Kaydın hasarlı bir bölümü atlandı.",
+        "decode_failed": "Kaydın bu bölümü oynatılamıyor.",
         "playback_encrypted": "Kayıt şifreli ve doğrulama kodu uymuyor. Kodu entegrasyon seçeneklerine girin.",
         "playback_unreadable": "Kameranın videosu okunamadı; bu genellikle zayıf bir bağlantıdan (örneğin Wi-Fi) kaynaklanır. Tekrar deneyin veya daha düşük bir kalite seçin. Kayıtlar şifreliyse entegrasyon seçeneklerindeki doğrulama kodunu kontrol edin.",
         "live_encrypted": "Canlı yayın şifreli (Hik-Connect akış şifrelemesi) ve burada oynatılamaz.",

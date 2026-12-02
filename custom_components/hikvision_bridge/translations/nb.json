@@ -983,6 +983,8 @@
         "no_cameras": "Fant ingen kameraer.",
         "no_recordings": "Ingen opptak denne dagen.",
         "no_recording": "Det finnes ikke noe opptak fra dette tidspunktet.",
+        "decode_skipped": "En skadet del av opptaket ble hoppet over.",
+        "decode_failed": "Denne delen av opptaket kan ikke spilles av.",
         "playback_encrypted": "Opptaket er kryptert, og verifiseringskoden passer ikke. Skriv den inn i integrasjonens alternativer.",
         "playback_unreadable": "Videoen fra kameraet kunne ikke leses, ofte på grunn av en svak tilkobling (for eksempel Wi-Fi). Prøv igjen eller velg lavere kvalitet. Hvis opptakene er kryptert, kontroller bekreftelseskoden i integrasjonens alternativer.",
         "live_encrypted": "Direktestrømmen er kryptert (Hik-Connect-strømkryptering) og kan ikke spilles av her.",
