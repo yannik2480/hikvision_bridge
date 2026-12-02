@@ -42,6 +42,8 @@ const TEXT = {
   no_recordings: "No recordings on this day.",
   loading: "Loading recordings...",
   no_recording: "No recording from this time on.",
+  decode_skipped: "A damaged part of the recording was skipped.",
+  decode_failed: "This part of the recording cannot be played.",
   playback_encrypted: "The recording is encrypted and the verification code does not fit. Enter it in the integration options.",
   playback_unreadable: "The video from the camera could not be read, often because of a weak connection (for example Wi-Fi). Try again or choose a lower quality. If the recordings are encrypted, check the verification code in the integration options.",
   live_encrypted: "The live stream is encrypted (Hik-Connect stream encryption) and cannot be played here.",
@@ -310,6 +312,17 @@ const TIMESTAMP_JUMP = 60;
 // long on purpose: the loading animation shows that the clip did not play to its end.
 const STALL_NEAR_END = 3000;
 const STALL_WAIT = 4000;
+
+// A recording the video cannot decode (Chrome's hardware decoder stops on some damaged stretches
+// that other players play through with a glitch). The video either reports an error or just
+// stops with picture buffered ahead of it. The clip then starts again this many ms past that
+// point; if it stops again within 30 s, the next, longer skip is used; after the last one the
+// rest of the recording is given up (see Panel.onDecodeError).
+const DECODE_SKIPS = [4000, 8000];
+// A video that does not move for DECODE_STUCK_WAIT ms while at least DECODE_STUCK_AHEAD seconds
+// are buffered ahead of it is stuck on something it cannot decode, not waiting for data.
+const DECODE_STUCK_WAIT = 4000;
+const DECODE_STUCK_AHEAD = 3;
 
 const VIEW_ICONS = {
   timeline: icon("M3 14h3v4H3v-4m5-8h3v12H8V6m5 5h3v7h-3v-7m5-3h3v10h-3V8z"),
@@ -974,6 +987,7 @@ class Player {
     this.level = null; // quality actually playing: low/high (live), original/compatible (recordings)
     this.stalls = [];
     this.token = 0;
+    this.video.addEventListener("error", () => this._mediaError());
     this.video.addEventListener("waiting", () => this._stalled());
     this.video.addEventListener("playing", () => {
       this._smooth();
@@ -1002,6 +1016,38 @@ class Player {
   // Which picture the video shows: recordings of one camera.
   _key() {
     return this.camera ? `${this.mode}:${this.camera.entry_id}:${this.camera.channel_id}` : null;
+  }
+
+  // The video reports an error (Chrome: "video decode error"). The element stays dead until it is
+  // loaded again: the panel starts the recording again beyond the damaged part (onDecodeError).
+  _mediaError() {
+    const error = this.video.error;
+    // Code 1 is a load that was cancelled on purpose.
+    if (!error || error.code === 1 || this.mode !== "playback" || !this.session || this.starting != null) return;
+    this.host.onDecodeError?.(error);
+  }
+
+  // Whether the recording playing has stopped on something the video cannot decode: it reports
+  // an error (also when its event was missed), or it has not moved for DECODE_STUCK_WAIT ms while
+  // picture is buffered ahead of it. Checked by the panel on every frame it draws.
+  decodeProblem() {
+    const video = this.video;
+    if (this.mode !== "playback" || !this.session || this.starting != null) return false;
+    if (video.error && video.error.code !== 1) return true;
+    if (video.paused || video.seeking || video.ended) {
+      this._stuck = null;
+      return false;
+    }
+    let ahead = 0;
+    for (let i = 0; i < video.buffered.length; i += 1) {
+      if (video.currentTime >= video.buffered.start(i) - 0.05 && video.currentTime <= video.buffered.end(i) + 0.05) ahead = video.buffered.end(i) - video.currentTime;
+    }
+    const now = performance.now();
+    if (ahead < DECODE_STUCK_AHEAD || !this._stuck || this._stuck.ct !== video.currentTime) {
+      this._stuck = ahead < DECODE_STUCK_AHEAD ? null : { ct: video.currentTime, since: now };
+      return false;
+    }
+    return now - this._stuck.since >= DECODE_STUCK_WAIT;
   }
 
   // A recording that goes on with the next one (or a seek into another session) keeps the last
@@ -2317,7 +2363,8 @@ class Viewer {
     }, 1000);
   }
 
-  // Opening a clip reads the events it shows: the ones around the moment played from.
+  // A moment without a recording (an event the recorder kept no video of) is seen once it is
+  // chosen: its events are read at once.
   _opened(time) {
     const opened = this.data.events.filter((ev) => !ev.read && ev.start <= time && time <= ev.end);
     if (opened.length) this._markRead(opened);
@@ -2570,7 +2617,8 @@ class Viewer {
     } finally {
       target.done = true;
     }
-    this._opened(target.time);
+    // The events at the moment played from are read once the video plays them (_playedThrough),
+    // not when the jump is made. A moment without recording has no video to wait for.
     if (requested !== target.time) this._opened(requested);
     this.update();
   }
@@ -2580,6 +2628,55 @@ class Viewer {
     if (!this.camera) return;
     if (this.mode === "live") this._withBadges(this.player.live(this.camera, quality));
     else this._withBadges(this.player.play(this.camera, this.source, this.player.position ?? Date.now(), quality));
+  }
+
+  // The video stopped on something it cannot decode (see Player.decodeProblem). The clip starts
+  // again past the damaged part: DECODE_SKIPS[0] after the stop; if it stops again within 30 s,
+  // the next, longer skip. After the last skip, or near the end of the recording, the rest of it
+  // is given up and the next recording plays. The last picture stays on screen meanwhile (see
+  // Player._freeze).
+  onDecodeError(error) {
+    if (this.mode !== "playback" || !this.player.session || this.player.starting != null) return;
+    const position = this.player.position;
+    if (position == null) return;
+    this.player._stuck = null;
+    const session = this.player.session;
+    // Given up on this recording already: the stopped video stays as it is (no next recording).
+    if (this._decodeGaveUp === session.session_id) return;
+    const now = Date.now();
+    const last = this._decodeFail;
+    const level = last && last.camera === this.camera && now - last.time < 30e3 ? last.level + 1 : 0;
+    const step = DECODE_SKIPS[level];
+    const target = step == null ? null : position + step;
+    console.info(
+      "[hikvision-bridge] playback stopped on something it cannot decode",
+      JSON.stringify({
+        at: new Date(position).toISOString(),
+        time: Number(this.video.currentTime.toFixed(2)),
+        error: error ? `${error.code} ${error.message || ""}`.trim() : "stuck with picture buffered ahead",
+        step: level + 1,
+        then: target == null || target >= session.end - 500 ? "give up" : `restart at ${new Date(target).toISOString()}`,
+      }),
+    );
+    const notice = (text) => {
+      this.showMessage(text);
+      setTimeout(() => {
+        if (this._message === text) this.clearMessage();
+      }, 4000);
+    };
+    if (target == null || target >= session.end - 500) {
+      // Nothing playable left in this recording: on to the next one.
+      this._decodeFail = null;
+      this._decodeGaveUp = session.session_id;
+      notice(this.t.ui("decode_failed"));
+      this._brokeOff = position;
+      this.onEnded();
+      return;
+    }
+    this._decodeFail = { time: now, level, camera: this.camera, target };
+    this._brokeOff = null;
+    notice(this.t.ui("decode_skipped"));
+    this.player.play(this.camera, this.source, target, this.quality, target);
   }
 
   onEnded() {
@@ -2910,6 +3007,7 @@ class Viewer {
     // Without this read, a seek from a timeline click never finished and the playhead stuck.
     const position = this.player.position;
     if (this.mode === "playback" && this.player.session) this.player.hopGap();
+    if (this.player.decodeProblem()) this.onDecodeError(this.video.error);
     if (target && (!target.done || this.player.base == null || this.video.seeking)) {
       this.timeline.playhead = target.time;
       this.timeline.draw();
@@ -2927,7 +3025,9 @@ class Viewer {
         }
         this.timeline.draw();
       }
-      if (this.mode === "playback" && this.player.session) this._playedThrough(position);
+      // Events are read as the video plays through them, not while it still loads or is paused
+      // at the moment jumped to.
+      if (this.mode === "playback" && this.player.session && !this.video.paused && this.video.readyState >= 3) this._playedThrough(position);
       if (this.mode === "playback" && this.player.session && position >= this.player.session.end - 500 && !this.video.paused) {
         this.video.pause();
         this.onEnded();
