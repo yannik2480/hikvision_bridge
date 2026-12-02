@@ -1481,3 +1481,61 @@ def test_timeline_zoom_levels() -> None:
     zooms = zooms[: zooms.index("];")]
     assert zooms.endswith("15 * 60e3, 7.5 * 60e3, 3.75 * 60e3, 1.875 * 60e3")
     assert zooms.startswith("const ZOOMS = [DAY,")
+
+
+def test_previous_next_step_through_clip_and_event_starts() -> None:
+    """Previous/next visit the same stops both ways: clip starts and events with video (#100).
+
+    An event the recorder kept no video of is no stop, so previous no longer gets stuck in
+    front of it, and a jump still under way counts as the playhead.
+    """
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    step = _method(script, "  _stepTarget(direction, position) {")
+    assert "clipsOf(this.data.recordings).map((c) => c.start)" in step
+    assert "if (this._recordingAt(ev.start)) stops.push(ev.start);" in step
+    assert "stops.find((t) => t > position + 1000)" in step
+    assert "find((t) => t <= position - 2000)" in step
+    # The viewer's click handler, not the one of the day picker before it.
+    click = _method(script[script.index("  _stepTarget(") :], "  _click(e) {")
+    assert "const position = this._target?.time ?? this.player.position ?? Date.now();" in click
+    assert 'this._stepTarget("prev", position)' in click
+    assert 'this._stepTarget("next", position)' in click
+    assert "_eventCursor" not in script
+
+
+def test_events_read_while_the_video_plays_them() -> None:
+    """A jump no longer marks the events at the landing moment as read before they play (#100)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    frame = _method(script, "  _frame() {")
+    assert (
+        "!this.video.paused && this.video.readyState >= 3) this._playedThrough(position);" in frame
+    )
+    seek = _method(script, "  async seek(date) {")
+    assert "this._opened(target.time);" not in seek
+    assert "if (requested !== target.time) this._opened(requested);" in seek
+
+
+def test_undecodable_part_of_a_recording_is_skipped() -> None:
+    """A recording the video cannot decode starts again past the damage, then gives up (#91, #100)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    assert "const DECODE_SKIPS = [4000, 8000];" in script
+    assert "const DECODE_STUCK_WAIT = 4000;" in script
+    assert "const DECODE_STUCK_AHEAD = 3;" in script
+    # Errors and a stop with picture buffered ahead count; a cancelled load (code 1) does not.
+    error = _method(script, "  _mediaError() {")
+    assert "error.code === 1" in error
+    assert "this.host.onDecodeError?.(error);" in error
+    problem = _method(script, "  decodeProblem() {")
+    assert "if (video.error && video.error.code !== 1) return true;" in problem
+    assert "if (video.paused || video.seeking || video.ended) {" in problem
+    assert "return now - this._stuck.since >= DECODE_STUCK_WAIT;" in problem
+    # Each stop within 30 s takes the next, longer skip; after the last or near the end the
+    # rest of the recording is given up and the next one plays.
+    handler = _method(script, "  onDecodeError(error) {")
+    assert "now - last.time < 30e3 ? last.level + 1 : 0" in handler
+    assert "target >= session.end - 500" in handler
+    assert "this.onEnded();" in handler
+    assert "this.player.play(this.camera, this.source, target, this.quality, target);" in handler
+    assert "if (this.player.decodeProblem()) this.onDecodeError(this.video.error);" in _method(
+        script, "  _frame() {"
+    )
