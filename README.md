@@ -190,8 +190,10 @@ picture in the middle and a timeline of the day at the bottom. The timeline show
 kind and the detections of the event sensors (from Home Assistant's history). Click or drag on it to
 jump in time, scroll or pinch with two fingers to zoom from 24 hours down to about 2 minutes. After
 scrolling or zooming by hand the view stays where it is and follows the playhead again after 15 seconds.
-Events the recorder kept no video of are drawn faded. The buttons step from event to event (in the clip
-list from clip to clip) or 10 seconds back and forward. *Live* returns to the live picture. The download button saves the
+Events the recorder kept no video of are drawn faded. The buttons step through the starts of the clips
+and of the events with video, the same stops forwards and backwards (in the clip list from clip to clip),
+or 10 seconds back and forward. Events count as seen once the video plays them. When a recording stops
+on a part the browser cannot decode, the viewer skips a few seconds past it and plays on. *Live* returns to the live picture. The download button saves the
 recording that is playing. The speaker button turns the sound of the camera on and off, and the slider
 next to it sets the volume (the browser remembers it; phones and tablets use their own volume buttons);
 the viewer starts muted, because browsers only play sound after a click on the page.
