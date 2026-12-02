@@ -188,8 +188,10 @@ The media browser's separate *Stream from the device* mode is unchanged.
 The sidebar entry **Hikvision** opens a viewer for all cameras: the camera list on the left, the
 picture in the middle and a timeline of the day at the bottom. The timeline shows recordings coloured by
 kind and the detections of the event sensors (from Home Assistant's history). Click or drag on it to
-jump in time, scroll to zoom from 24 hours down to 15 minutes; the buttons step from event to event or
-10 seconds back and forward. *Live* returns to the live picture. The download button saves the
+jump in time, scroll or pinch with two fingers to zoom from 24 hours down to about 2 minutes. After
+scrolling or zooming by hand the view stays where it is and follows the playhead again after 15 seconds.
+Events the recorder kept no video of are drawn faded. The buttons step from event to event (in the clip
+list from clip to clip) or 10 seconds back and forward. *Live* returns to the live picture. The download button saves the
 recording that is playing. The speaker button turns the sound of the camera on and off, and the slider
 next to it sets the volume (the browser remembers it; phones and tablets use their own volume buttons);
 the viewer starts muted, because browsers only play sound after a click on the page.
