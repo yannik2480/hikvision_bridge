@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 import logging
 from pathlib import Path
+import re
 import stat
 
 from aiohikvision.isapi.wire.xmlview import parse
@@ -1392,3 +1393,32 @@ def test_recorded_time_shown_stays_within_the_session() -> None:
     getter = script[script.index("  get position() {") :]
     getter = getter[: getter.index("\n  }\n")]
     assert "Math.min(Math.max(at, this.session.start), this.session.end)" in getter
+
+
+@pytest.mark.parametrize(
+    ("codec", "converted"),
+    [
+        ("G.711ulaw", True),
+        ("G.711alaw", True),
+        ("G.722.1", True),
+        ("G.726", True),
+        ("G.729a", True),
+        ("PCM", True),
+        ("ADPCM", True),
+        ("MP2L2", True),
+        ("AAC", False),
+        ("MP3", False),
+        ("OPUS", False),
+        ("UNKOWN", False),
+        ("UNKNOWN", False),
+    ],
+)
+def test_live_sound_conversion_by_codec(codec: str, converted: bool) -> None:
+    """Only codecs Home Assistant drops skip WebRTC; "UNKOWN" (old recorders' AAC) tries it."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    check = script[script.index("function needsSoundConversion(") :]
+    pattern = check[check.index("&& /") + 4 : check.index("/i.test(codec)")]
+    assert bool(re.search(pattern, codec, re.IGNORECASE)) is converted
+    live = script[script.index("  async _live(camera, level, hlsOnly = false) {") :]
+    live = live[: live.index("\n  }\n")]
+    assert "if (this.host.hasAudio === false) this._liveSound(token);" in live

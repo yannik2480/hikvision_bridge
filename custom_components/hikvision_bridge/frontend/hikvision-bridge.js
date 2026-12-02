@@ -211,11 +211,10 @@ function hasAudioTrack(data) {
   return Boolean(data.audiovideo && /mp4a|ac-3|ec-3|opus|mp3|flac/.test(data.audiovideo.codec || ""));
 }
 
-// Whether the device sends a sound format that Home Assistant's live HLS drops (anything but
-// AAC or MP3), so the picture needs the integration's converted session from the start.
+// Sound Home Assistant's live stream drops; other names (old recorders say "UNKOWN" for AAC) try WebRTC first.
 function needsSoundConversion(camera, level) {
   const codec = camera.audio_codec && camera.audio_codec[level === "low" ? 2 : 1];
-  return Boolean(codec) && !/aac|mp3|mp4a/i.test(codec);
+  return Boolean(codec) && /g\.?7\d\d|pcm|mp2/i.test(codec);
 }
 
 let hlsLoader;
