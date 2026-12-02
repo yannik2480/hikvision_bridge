@@ -983,6 +983,8 @@
         "no_cameras": "Nenhuma câmara encontrada.",
         "no_recordings": "Sem gravações neste dia.",
         "no_recording": "Não há gravação a partir deste momento.",
+        "decode_skipped": "Uma parte danificada da gravação foi ignorada.",
+        "decode_failed": "Esta parte da gravação não pode ser reproduzida.",
         "playback_encrypted": "A gravação está encriptada e o código de verificação não corresponde. Introduza-o nas opções da integração.",
         "playback_unreadable": "Não foi possível ler o vídeo da câmara, muitas vezes devido a uma ligação fraca (por exemplo, Wi-Fi). Tente novamente ou escolha uma qualidade inferior. Se as gravações estiverem encriptadas, verifique o código de verificação nas opções da integração.",
         "live_encrypted": "A transmissão em direto está encriptada (encriptação de fluxo Hik-Connect) e não pode ser reproduzida aqui.",

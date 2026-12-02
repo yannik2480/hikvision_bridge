@@ -983,6 +983,8 @@
         "no_cameras": "Nessuna telecamera trovata.",
         "no_recordings": "Nessuna registrazione in questo giorno.",
         "no_recording": "Nessuna registrazione da questo momento.",
+        "decode_skipped": "Una parte danneggiata della registrazione è stata saltata.",
+        "decode_failed": "Questa parte della registrazione non può essere riprodotta.",
         "playback_encrypted": "La registrazione è cifrata e il codice di verifica non corrisponde. Inseriscilo nelle opzioni dell'integrazione.",
         "playback_unreadable": "Impossibile leggere il video della telecamera, spesso a causa di una connessione debole (ad esempio Wi-Fi). Riprova o scegli una qualità inferiore. Se le registrazioni sono crittografate, controlla il codice di verifica nelle opzioni dell'integrazione.",
         "live_encrypted": "Il flusso live è cifrato (crittografia del flusso Hik-Connect) e non può essere riprodotto qui.",
