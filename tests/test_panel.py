@@ -1422,3 +1422,62 @@ def test_live_sound_conversion_by_codec(codec: str, converted: bool) -> None:
     live = script[script.index("  async _live(camera, level, hlsOnly = false) {") :]
     live = live[: live.index("\n  }\n")]
     assert "if (this.host.hasAudio === false) this._liveSound(token);" in live
+
+
+def _method(script: str, head: str) -> str:
+    body = script[script.index(head) :]
+    return body[: body.index("\n  }\n")]
+
+
+def test_timestamp_breaks_left_out_of_the_recorded_time() -> None:
+    """Breaks of a 32-bit clock wrap neither count as played time nor stop the clip (#91, #97).
+
+    The video of some recordings goes on hours later in media time after 12 s; the time
+    shown leaves the breaks out, a seek adds them back in, and the player hops over them.
+    """
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    assert "const TIMESTAMP_JUMP = 60;" in script
+    position = _method(script, "  get position() {")
+    assert "for (const jump of this._jumps())" in position
+    assert "media -= jump.gap" in position
+    seek = _method(script, "  async seek(time) {")
+    assert "if (offset >= jump.from) offset += jump.gap;" in seek
+    jumps = _method(script, "  _jumps() {")
+    assert "if (gap <= TIMESTAMP_JUMP) continue;" in jumps
+    frame = _method(script, "  _frame() {")
+    assert "this.player.hopGap();" in frame
+    # A new session or a stop forgets the breaks of the one before.
+    for head in ("  async stop() {", "  async _play("):
+        assert "this._breaks = [];" in _method(script, head)
+
+
+def test_clip_stuck_at_its_end_goes_on() -> None:
+    """A clip whose last piece never reaches the video counts as ended near its end (#97)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    assert "const STALL_NEAR_END = 3000;" in script
+    stall = _method(script, "  endStall(position) {")
+    assert "if (session.end - position > STALL_NEAR_END) return false;" in stall
+    assert "if (ahead == null || ahead > 1) return false;" in stall
+    assert "return now - this._stall.since >= STALL_WAIT;" in stall
+    frame = _method(script, "  _frame() {")
+    assert "this.player.endStall(position)" in frame
+
+
+def test_last_frame_kept_only_for_the_same_camera() -> None:
+    """The picture kept between two recordings never shows another camera (#97)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    freeze = _method(script, "  _freeze() {")
+    assert 'this.mode !== "playback"' in freeze
+    assert "this._shownKey !== this._key()" in freeze
+    assert "setTimeout(() => this._unfreeze(), 10e3)" in freeze
+    assert "this._unfreeze();" in _method(script, "  async stop() {")
+    assert "this._freeze();" in _method(script, "  async _attach(url, token) {")
+
+
+def test_timeline_zoom_levels() -> None:
+    """The timeline zooms in below 15 minutes, down to 1.875 minutes (#97)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    zooms = script[script.index("const ZOOMS = [") :]
+    zooms = zooms[: zooms.index("];")]
+    assert zooms.endswith("15 * 60e3, 7.5 * 60e3, 3.75 * 60e3, 1.875 * 60e3")
+    assert zooms.startswith("const ZOOMS = [DAY,")
