@@ -135,7 +135,7 @@ const JOIN_GAP = 10e3;
 // Event kinds the viewer switched off in the legend, kept in this browser.
 const HIDDEN_EVENTS_KEY = "hikvision-bridge.hidden-events";
 const VOLUME_KEY = "hikvision-bridge.volume";
-// Previous/next start an event's recording file from its beginning when the event comes at
+// A click on an event badge starts the event's recording file from its beginning when the event comes at
 // most this long after it (the pre-record time of event recordings); else at the event.
 const EVENT_LEAD_MAX = 60e3;
 
@@ -2535,7 +2535,6 @@ class Viewer {
     if (date.getTime() > Date.now()) return this.goLive();
     // A chosen moment brings the view back to the playhead.
     this.timeline.followPlayhead = true;
-    this._eventCursor = null;
     this._brokeOff = null;
     this._readUpTo = null;
     // A moment without a recording (a gap, or an event the recorder kept no video of) goes on
@@ -2641,7 +2640,7 @@ class Viewer {
   }
 
   /*
-   * Previous/next event: an event in another recording file plays that file from its start,
+   * Click on an event badge: an event in another recording file plays that file from its start,
    * so the moments recorded before the event are seen too. Inside the file playing now, the
    * jump goes to the event itself.
    */
@@ -2654,20 +2653,33 @@ class Viewer {
       return;
     }
     this.seek(new Date(clip.start));
-    this._eventCursor = { time: ev.start, clip };
+  }
+
+  /*
+   * Where previous/next go from a moment (timeline view). The stops are the starts of the clips
+   * and the starts of the events that have video, in time order: clip 1, its events, clip 2, its
+   * events, and so on. Next goes to the first stop more than 1 s ahead, previous to the last
+   * stop at least 2 s behind: pressed again within 2 s of a stop, previous goes on to the stop
+   * before it, not back to the one that just started. In live view the playhead is now.
+   * An event the recorder kept no video of starts outside every recording and is no stop (a jump
+   * to it would land on the next recording, where the player already is). Returns a time (ms),
+   * or null when there is nowhere to go.
+   */
+  _stepTarget(direction, position) {
+    const stops = clipsOf(this.data.recordings).map((c) => c.start);
+    for (const ev of this._shownEvents()) if (this._recordingAt(ev.start)) stops.push(ev.start);
+    stops.sort((a, b) => a - b);
+    if (direction === "next") return stops.find((t) => t > position + 1000) ?? null;
+    return [...stops].reverse().find((t) => t <= position - 2000) ?? null;
   }
 
   _click(e) {
     const action = e.target.closest("[data-action]")?.dataset.action;
     if (!action) return;
-    const position = this.player.position ?? Date.now();
-    // Without events to show (none, or all kinds switched off), previous/next go by recording.
-    const shown = this._shownEvents();
-    const events = shown.length ? shown : this.data.recordings;
-    // After a jump to the start of an event's recording, the next jump counts from that event,
-    // not from the earlier start of its recording.
-    const cursor = this._eventCursor;
-    const from = cursor && position >= cursor.clip.start && position < cursor.time + 1000 ? cursor.time : position;
+    // A jump still under way (the video has not started at the new moment yet) counts as the
+    // playhead: previous/next work before the video plays, and quick presses go on from where the
+    // jump lands, not from the old video or from the same stop again.
+    const position = this._target?.time ?? this.player.position ?? Date.now();
     switch (action) {
       case "toggle":
         if (this.video.paused) this.player.resume();
@@ -2692,8 +2704,8 @@ class Viewer {
           if (prevClip) this.seek(new Date(prevClip.start));
           break;
         }
-        const prev = [...events].reverse().find((ev) => ev.start < from - 2000);
-        if (prev) this._jumpTo(prev, position);
+        const previous = this._stepTarget("prev", position);
+        if (previous != null) this.seek(new Date(previous));
         break;
       }
       case "next": {
@@ -2702,8 +2714,8 @@ class Viewer {
           if (nextClip) this.seek(new Date(nextClip.start));
           break;
         }
-        const next = events.find((ev) => ev.start > from + 1000);
-        if (next) this._jumpTo(next, position);
+        const following = this._stepTarget("next", position);
+        if (following != null) this.seek(new Date(following));
         break;
       }
       case "view-timeline":
