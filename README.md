@@ -513,6 +513,10 @@ Other ISAPI devices should work; please report models that do or do not.
   choose *Convert to H.264* in the options. Converting needs Home Assistant's ffmpeg.
 * **Recordings off by the time zone**: the timeline shows recordings hours away from when they were made,
   or a click plays a different time. Set *Recording times* in the options to the other clock.
+* **Motion on the wrong camera of a DVR**: some hybrid DVRs send the motion of analog input N
+  as channel 32 + N (and sometimes once more with a wrong channel number). The integration
+  puts channel 32 + N on input N; *events.recent* and *events.unknown_channels* in the
+  diagnostics show the numbers the DVR really sent.
 * **Events late**: compare the *Event delay* sensor; large values usually mean a wrong device clock.
 * **A setting is unavailable**: it belongs to a mode that is not active (see image settings).
 * **Diagnostics**: *Download diagnostics* on the entry. Passwords, usernames, serial numbers, MAC

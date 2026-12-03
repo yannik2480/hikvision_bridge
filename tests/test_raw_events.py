@@ -145,3 +145,30 @@ async def test_diagnostics_show_the_notification_as_sent(hass: HomeAssistant, se
 
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+def test_frames_named_only_by_dyn_channel_id_are_marked() -> None:
+    """The router moves such a frame to the analog input the hybrid DVR means (#87)."""
+    dyn_only, empty_channel, both, plain, json_dyn, json_both = _parts(
+        xml_part(
+            event_xml("VMD", channel=None).replace(
+                "<channelID/>", "<dynChannelID>33</dynChannelID>"
+            )
+        ),
+        xml_part(event_xml("VMD", channel=None, extra="<dynChannelID>34</dynChannelID>\n")),
+        xml_part(event_xml("VMD", channel="3", extra=GATE)),
+        xml_part(event_xml("VMD", channel="3")),
+        xml_part('{"eventType": "VMD", "dynChannelID": 33}', "application/json"),
+        xml_part('{"eventType": "VMD", "channelID": 3, "dynChannelID": 33}', "application/json"),
+    )
+    for part, channel in ((dyn_only, "33"), (empty_channel, "34")):
+        frame = raw_events.frame_from_part(part)
+        assert isinstance(frame, FeedFrame)
+        assert frame.channel_id == channel
+        assert frame.extra[raw_events.DYN_KEY] is True
+    for part in (both, plain):
+        frame = raw_events.frame_from_part(part)
+        assert isinstance(frame, FeedFrame)
+        assert raw_events.DYN_KEY not in frame.extra
+    assert raw_events.only_dyn_channel(json_dyn.body)
+    assert not raw_events.only_dyn_channel(json_both.body)

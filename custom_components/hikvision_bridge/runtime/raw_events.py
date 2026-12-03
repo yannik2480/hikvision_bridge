@@ -8,6 +8,9 @@ the frame's ``extra`` and the router keeps the latest one per channel and event 
 Notifications carry plates, card numbers, names and addresses, so only the structure and
 the values of known event fields stay; every other value is masked unless it is a short
 number (channel and port ids) or a flag.
+
+It also marks a frame whose channel came from ``dynChannelID`` alone, without a
+``channelID``: a hybrid DVR numbers its analog inputs there with an offset (#87).
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ from aiohikvision.isapi.wire.scrub import MASK
 from aiohikvision.isapi.wire.xmlview import decode
 
 RAW_KEY = "raw"
+DYN_KEY = "dyn_channel"
 MAX_RAW = 4096
 SHOWN_FIELDS = frozenset(
     name.lower()
@@ -53,6 +57,9 @@ _JSON_TEXT = re.compile(r'"(?P<key>[A-Za-z_][\w-]*)"(?P<sep>\s*:\s*)"(?P<val>[^"
 _JSON_NUMBER = re.compile(r'"(?P<key>[A-Za-z_][\w-]*)"(?P<sep>\s*:\s*)(?P<val>-?\d[\d.]*)')
 _IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 _MAC = re.compile(r"\b[0-9a-fA-F]{2}(?:[:-][0-9a-fA-F]{2}){5}\b")
+# A channelID element or key with a value; an empty <channelID/> does not count.
+_CHANNEL_ID = re.compile(r'<(?:\w+:)?channelID>\s*[^<\s]|"channelID"\s*:\s*"?[^",}\s]')
+_DYN_CHANNEL_ID = re.compile(r'<(?:\w+:)?dynChannelID>|"dynChannelID"\s*:')
 
 _parse_part = feed.frame_from_part
 
@@ -88,11 +95,19 @@ def masked(body: bytes) -> str:
     return text if len(text) <= MAX_RAW else f"{text[:MAX_RAW]}..."
 
 
+def only_dyn_channel(body: bytes) -> bool:
+    """True if the part names its channel by ``dynChannelID`` and has no ``channelID`` value."""
+    text = decode(body)
+    return _DYN_CHANNEL_ID.search(text) is not None and _CHANNEL_ID.search(text) is None
+
+
 def frame_from_part(part: Part) -> FeedFrame | bytes | None:
     """``feed.frame_from_part`` that also keeps the masked text of event parts."""
     item = _parse_part(part)
     if isinstance(item, FeedFrame) and not item.heartbeat:
         item.extra[RAW_KEY] = masked(part.body)
+        if item.channel_id is not None and only_dyn_channel(part.body):
+            item.extra[DYN_KEY] = True
     return item
 
 

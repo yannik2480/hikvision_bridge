@@ -22,13 +22,16 @@ from homeassistant.helpers.event import async_call_later
 from ..const import BUS_EVENT, DOMAIN, GRACE_BEFORE_UNAVAILABLE
 from . import recordings
 from .faults import BridgeFault
-from .raw_events import RAW_KEY
+from .profile import ChannelSource
+from .raw_events import DYN_KEY, RAW_KEY
 
 if TYPE_CHECKING:
     from .bridge import DeviceBridge
 
 RECENT_PER_CHANNEL = 10
 MAX_UNKNOWN_CHANNELS = 32
+# A hybrid DVR sends the motion of analog input N again as dynChannelID 32 + N (#87).
+DYN_ANALOG_OFFSET = 32
 DEVICE_SCOPE = "device"
 
 
@@ -135,6 +138,8 @@ class EventRouter:
         kind = canonical(frame.raw_type)
         known = True
         channel = origin.place(frame)
+        if channel is not None and origin.channel_map is None:
+            channel = self._analog_input(channel, frame) or channel
         if channel is not None and channel in origin.exclusive_channels:
             return  # another feed (direct camera link) owns this channel's events
         if kind == Kind.IO:
@@ -179,6 +184,24 @@ class EventRouter:
             self._bridge.refresher.request_full()
         self._fire_bus_event(scope, kind, frame)
         async_dispatcher_send(self.hass, signal_state(self._bridge.entry.entry_id), (scope, key))
+
+    def _analog_input(self, channel: str, frame: FeedFrame) -> str | None:
+        """The analog input a hybrid DVR means by a ``dynChannelID`` above 32 (#87).
+
+        An iDS-7216HQHI-M2/S sent the motion of A1 as dynChannelID 33 and of A2 as 34, while
+        its inputs are 1-16 and its IP cameras sit at 17 and up. Only an id the device never
+        listed, sent without a ``channelID``, whose input minus 32 is a local channel, moves.
+        """
+        channels = self._bridge.profile.channels
+        if channel in channels or not frame.extra.get(DYN_KEY) or not channel.isdigit():
+            return None
+        number = int(channel) - DYN_ANALOG_OFFSET
+        if number < 1:
+            return None
+        target = channels.get(str(number))
+        if getattr(target, "source", None) != ChannelSource.LOCAL:
+            return None
+        return str(number)
 
     def _door_access(self, kind: Kind) -> bool:
         """Door stations report access events (AccessControllerEvent, log entries) without a
