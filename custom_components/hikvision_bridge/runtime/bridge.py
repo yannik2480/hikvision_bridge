@@ -335,7 +335,7 @@ class DeviceBridge:
         registry = dr.async_get(self.hass)
         main = registry.async_get_or_create(
             config_entry_id=self.entry.entry_id,
-            **identity.main_device_info(self.profile, self.link.endpoint.base),
+            **identity.main_device_fields(self.profile, self.link.endpoint.base),
         )
         self.device_ids[None] = main.id
         if not identity.uses_channel_devices(self.profile):
@@ -345,7 +345,7 @@ class DeviceBridge:
         for channel in self.profile.channels.values():
             route = self.routes.get(channel.channel_id)
             subentry_id = route.subentry_id if route else None
-            info = identity.channel_device_info(self.profile, channel, main.id)
+            info = identity.channel_device_fields(self.profile, channel, main.id)
             if route is not None:
                 info["configuration_url"] = route.link.endpoint.base
             # A channel with a direct camera link belongs to that link; move it explicitly

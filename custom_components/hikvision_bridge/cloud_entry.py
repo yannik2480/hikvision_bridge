@@ -159,16 +159,17 @@ class CloudEntity(CoordinatorEntity[CloudRefresher]):
         self.bridge = bridge
         self.device_key = device.key
         self._attr_unique_id = f"{CLOUD_PREFIX}{device.key}_{feature}"
-        info = DeviceInfo(
-            identifiers={(DOMAIN, f"{CLOUD_PREFIX}{device.key}")},
-            manufacturer=VENDOR,
-            model=device.model or None,
-            name=f"{device.name} (Hik-Connect)",
-            sw_version=device.firmware,
-        )
+        fields: dict[str, Any] = {
+            "identifiers": {(DOMAIN, f"{CLOUD_PREFIX}{device.key}")},
+            "manufacturer": VENDOR,
+            "model": device.model or None,
+            "name": f"{device.name} (Hik-Connect)",
+            "sw_version": device.firmware,
+        }
         if parent := local_device_id(bridge.refresher.hass, device):
-            info["via_device_id"] = parent
-        self._attr_device_info = info
+            fields["via_device_id"] = parent
+        # Built in one go: DeviceInfo is a dataclass since HA 2026.12, item writes are deprecated.
+        self._attr_device_info = DeviceInfo(**fields)
 
     @property
     def device(self) -> CloudDevice | None:

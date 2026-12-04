@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from homeassistant.helpers.device_registry import DeviceInfo
 
 from ..const import DOMAIN
 from .profile import ChannelProfile, DeviceProfile
@@ -44,34 +44,40 @@ def entity_uid(profile: DeviceProfile, channel_id: str | None, feature: str) -> 
     return f"{device_key(profile)}_{scope}_{safe_key(feature)}"
 
 
-def main_device_info(profile: DeviceProfile, base_url: str) -> DeviceInfo:
+def main_device_fields(profile: DeviceProfile, base_url: str) -> dict[str, Any]:
+    """Registry fields of the entry device.
+
+    A plain dict for ``async_get_or_create``: since HA 2026.12 ``DeviceInfo`` is a dataclass,
+    and setting or reading its keys like a dict is deprecated (#102).
+    """
     identity = profile.identity
-    info = DeviceInfo(
-        identifiers={(DOMAIN, device_key(profile))},
-        manufacturer=VENDOR,
-        model=identity.model,
-        name=identity.name,
-        serial_number=identity.serial or None,
-        sw_version=str(identity.firmware),
-        hw_version=identity.hardware,
-        configuration_url=base_url,
-    )
+    fields: dict[str, Any] = {
+        "identifiers": {(DOMAIN, device_key(profile))},
+        "manufacturer": VENDOR,
+        "model": identity.model,
+        "name": identity.name,
+        "serial_number": identity.serial or None,
+        "sw_version": str(identity.firmware),
+        "hw_version": identity.hardware,
+        "configuration_url": base_url,
+    }
     if identity.mac:
-        info["connections"] = {("mac", identity.mac.lower())}
-    return info
+        fields["connections"] = {("mac", identity.mac.lower())}
+    return fields
 
 
-def channel_device_info(
+def channel_device_fields(
     profile: DeviceProfile, channel: ChannelProfile, parent_device_id: str
-) -> DeviceInfo:
-    return DeviceInfo(
-        identifiers={(DOMAIN, channel_key(profile, channel.channel_id))},
-        manufacturer=VENDOR,
-        model=channel.camera_model or "Video channel",
-        name=channel.name,
-        sw_version=channel.camera_firmware,
-        via_device_id=parent_device_id,
-    )
+) -> dict[str, Any]:
+    """Registry fields of a channel device, a plain dict like ``main_device_fields``."""
+    return {
+        "identifiers": {(DOMAIN, channel_key(profile, channel.channel_id))},
+        "manufacturer": VENDOR,
+        "model": channel.camera_model or "Video channel",
+        "name": channel.name,
+        "sw_version": channel.camera_firmware,
+        "via_device_id": parent_device_id,
+    }
 
 
 def entity_device_identifier(profile: DeviceProfile, channel_id: str | None) -> tuple[str, str]:
