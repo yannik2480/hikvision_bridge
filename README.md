@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/custom_components/hikvision_bridge/brand/icon.png" alt="Hikvision Bridge logo" width="128">
+  <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/custom_components/hikvision_bridge/brand/icon.png?v=2" alt="Hikvision Bridge logo" width="128">
 </p>
 
 <h1 align="center">Hikvision Bridge</h1>
