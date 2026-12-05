@@ -20,6 +20,7 @@ from .const import (
     OPT_STREAM_KEY,
     OPT_WEBHOOK_ID,
 )
+from .runtime.faults import BridgeFault
 
 TO_REDACT = {
     CONF_PASSWORD,
@@ -50,6 +51,32 @@ def _deep_scrub(value: Any) -> Any:
     if isinstance(value, str):
         return scrub_text(value)
     return value
+
+
+def _secrets(entry: ConfigEntry) -> set[str]:
+    """The addresses and accounts of the entry and its channel links, masked in the report.
+
+    The report masks IPv4 addresses and the names people give; a host name is neither.
+    """
+    return {
+        str(value)
+        for data in (entry.data, *(s.data for s in entry.subentries.values()))
+        for key in (CONF_HOST, CONF_USERNAME)
+        if (value := data.get(key))
+    }
+
+
+async def _capability_report(entry: ConfigEntry, bridge: Any) -> dict[str, Any]:
+    """The device's documents, anonymized: read when diagnostics are asked for, GET only.
+
+    Not kept from the audit: some 40 documents a day would load the device for a file
+    that is seldom downloaded.
+    """
+    try:
+        report = await bridge.device.report(secrets=_secrets(entry))
+    except BridgeFault as err:
+        return {"error": type(err).__name__}
+    return report.as_dict()
 
 
 async def async_get_config_entry_diagnostics(
@@ -114,7 +141,7 @@ async def async_get_config_entry_diagnostics(
         "latency_ms": bridge.router.latency_ms,
     }
     result["audit"] = [asdict(item) for item in bridge.audit_items]
-    result["capability_report"] = bridge.report.as_dict() if bridge.report is not None else None
+    result["capability_report"] = await _capability_report(entry, bridge)
     data = bridge.refresher.data
     result["state"] = (
         {

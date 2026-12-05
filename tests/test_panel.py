@@ -12,6 +12,7 @@ import re
 import stat
 
 from aiohikvision.isapi.wire.xmlview import parse
+from aiohikvision.parsers.media import DAYS, DOWNLOAD
 from aiohikvision.services.scrambling import ProgramStream
 from aiohttp import web
 from homeassistant.const import Platform
@@ -27,7 +28,7 @@ from custom_components.hikvision_bridge.runtime import identity, playback, recor
 from custom_components.hikvision_bridge.runtime.discovery import CLOUD_PATH
 from tests.conftest import device_entry
 from tests.fakedevice import FakeDevice
-from tests.model.test_recordings import CLIPS as MODEL_CLIPS, T0, result
+from tests.model.test_recordings import CLIPS as MODEL_CLIPS, T0, parse_results, result
 from tests.model.test_scrambling import CODE, PACK, VPS, _packets, recording
 from tests.test_playback import START, ezviz, recorded
 
@@ -56,7 +57,7 @@ def _script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> None:
 
 
 def _found() -> list[recordings.Recording]:
-    return recordings.parse_results(parse(result(MODEL_CLIPS, "OK")), "101")[0]
+    return parse_results(parse(result(MODEL_CLIPS, "OK")))[0]
 
 
 def test_stretches_join_adjacent_recordings() -> None:
@@ -385,7 +386,7 @@ async def test_hidden_cameras_leave_the_panel_list(
 async def test_recorded_days_while_device_busy(hass: HomeAssistant, serve, hass_ws_client) -> None:
     """An error 500 leaves the calendar out this time only; a refusal for good."""
     device, entry = await _setup(hass, serve)
-    path = recordings.DAYS_PATH.format(track="101")
+    path = DAYS.format(track="101")
     answers = [500, 200, 400, 200]
 
     def days(_method: str, _body: str) -> web.Response:
@@ -551,7 +552,7 @@ async def test_playback_session_from_download(
     assert "hvc1" in args
     fed = await hass.async_add_executor_job((session.folder / "input").read_bytes)
     assert fed == recordings.for_ffmpeg(recording(encrypted=False))
-    download = [w for w in device.writes if w[1] == recordings.DOWNLOAD_PATH][-1]
+    download = [w for w in device.writes if w[1] == DOWNLOAD][-1]
     assert "starttime=" in download[2]
     assert "name=" not in download[2]
 
@@ -587,7 +588,7 @@ async def test_playback_session_from_recorded_file(
             content_type="application/xml",
         )
 
-    device.responders[recordings.DOWNLOAD_PATH] = download
+    device.responders[DOWNLOAD] = download
     monkeypatch.setattr(sessions, "BUSY_PAUSE", 0)
     _script(tmp_path, monkeypatch, HLS_PIPE)
     client = await hass_ws_client(hass)
@@ -615,7 +616,7 @@ async def test_playback_session_from_recorded_file(
     assert "-ss" not in args
     fed = await hass.async_add_executor_job((session.folder / "input").read_bytes)
     assert fed == data[:40] + data[40 + len(PACK) :]
-    downloads = [w[2] for w in device.writes if w[1] == recordings.DOWNLOAD_PATH]
+    downloads = [w[2] for w in device.writes if w[1] == DOWNLOAD]
     # The span (asked twice: an error 500 may be a device still busy), the file's start to
     # compare with, then the file asked from the time on: this device sent it from its
     # start anyway.
@@ -630,7 +631,7 @@ async def test_playback_session_from_recorded_file(
     # The device is known now: the next playback asks for the file straight away.
     started = await play(START + timedelta(minutes=30))
     assert started["end"] == (START + timedelta(minutes=31)).isoformat()
-    downloads = [w[2] for w in device.writes if w[1] == recordings.DOWNLOAD_PATH]
+    downloads = [w[2] for w in device.writes if w[1] == DOWNLOAD]
     assert len(downloads) == 5
     assert "name=b" in downloads[4]
     await sessions.manager(hass).stop_all()
@@ -659,7 +660,7 @@ async def test_playback_while_device_still_busy(
             )
         return web.Response(body=data, content_type="application/binary")
 
-    device.responders[recordings.DOWNLOAD_PATH] = download
+    device.responders[DOWNLOAD] = download
     monkeypatch.setattr(sessions, "BUSY_PAUSE", 0)
     _script(tmp_path, monkeypatch, HLS_PIPE)
     client = await hass_ws_client(hass)
@@ -681,7 +682,7 @@ async def test_playback_while_device_still_busy(
 
     # The span plays from the second try, and the device keeps its way of playing.
     assert "pipe:0" in await play()
-    downloads = [w[2] for w in device.writes if w[1] == recordings.DOWNLOAD_PATH]
+    downloads = [w[2] for w in device.writes if w[1] == DOWNLOAD]
     assert len(downloads) == 2
     assert all("name=" not in d for d in downloads)
     manager = sessions.manager(hass)
@@ -689,7 +690,7 @@ async def test_playback_while_device_still_busy(
     assert not manager._rtsp_only
     busy = 1
     assert "pipe:0" in await play()
-    assert len([w for w in device.writes if w[1] == recordings.DOWNLOAD_PATH]) == 4
+    assert len([w for w in device.writes if w[1] == DOWNLOAD]) == 4
     assert not manager._by_file
     await manager.stop_all()
 
@@ -717,7 +718,7 @@ async def test_playback_session_from_later_in_recorded_file(
         whole = f"starttime={recordings.compact(START)}" in body
         return web.Response(body=data if whole else later, content_type="application/binary")
 
-    device.responders[recordings.DOWNLOAD_PATH] = download
+    device.responders[DOWNLOAD] = download
     _script(tmp_path, monkeypatch, HLS_PIPE)
     client = await hass_ws_client(hass)
     await client.send_json_auto_id(
@@ -760,7 +761,7 @@ async def test_playback_beyond_reach_of_recorded_file(
             )
         return web.Response(body=data, content_type="application/binary")
 
-    device.responders[recordings.DOWNLOAD_PATH] = download
+    device.responders[DOWNLOAD] = download
     _script(tmp_path, monkeypatch, HLS_PIPE)
     client = await hass_ws_client(hass)
 
@@ -813,11 +814,11 @@ async def test_playback_beyond_reach_of_recorded_file(
     started, args = await play(START + timedelta(minutes=7))
     assert started["start"] == (START + timedelta(seconds=12)).isoformat()
     assert "pipe:0" in args
-    downloads = len([w for w in device.writes if w[1] == recordings.DOWNLOAD_PATH])
+    downloads = len([w for w in device.writes if w[1] == DOWNLOAD])
     _script(tmp_path, monkeypatch, HLS)
     started, args = await play(START + timedelta(minutes=8))
     assert "pipe:0" in args
-    assert len([w for w in device.writes if w[1] == recordings.DOWNLOAD_PATH]) > downloads
+    assert len([w for w in device.writes if w[1] == DOWNLOAD]) > downloads
     await sessions.manager(hass).stop_all()
 
 
@@ -911,7 +912,7 @@ async def test_slow_recorded_file_plays_over_rtsp_from_the_first_seek(
         # Every request gets the file from its start: the recorder ignores the asked time.
         return web.Response(body=data, content_type="application/binary")
 
-    device.responders[recordings.DOWNLOAD_PATH] = download
+    device.responders[DOWNLOAD] = download
     # The recorder reads of this file are slow: a few seconds of clock per reading.
     monkeypatch.setattr(sessions, "time", _Clock(step=3.0))
     _script(tmp_path, monkeypatch, HLS_PIPE)
@@ -938,13 +939,13 @@ async def test_slow_recorded_file_plays_over_rtsp_from_the_first_seek(
     assert started["start"] == (START + timedelta(minutes=5)).isoformat()
     assert "/Streaming/tracks/101/?starttime=" in args
     # The span, the head of the file and the file asked from the time; the rest is not read.
-    downloads = [w[2] for w in device.writes if w[1] == recordings.DOWNLOAD_PATH]
+    downloads = [w[2] for w in device.writes if w[1] == DOWNLOAD]
     assert len(downloads) == 3
     assert manager._reach
     await manager.stop_all()
 
     def download_count() -> int:
-        return len([w for w in device.writes if w[1] == recordings.DOWNLOAD_PATH])
+        return len([w for w in device.writes if w[1] == DOWNLOAD])
 
     # Beyond the reach in READ_SECONDS: straight to RTSP, the file is not asked for.
     link = next(iter(manager._reach))
@@ -1022,7 +1023,7 @@ async def test_device_without_download_by_time_reads_files_first(
         hass, serve, overrides={"/ISAPI/ContentMgmt/download/capabilities": NO_DOWNLOAD_BY_TIME}
     )
     data, _keys = _keyed(b"\x67\x42\x00\x1f", b"\x65\x88", b"\x41\x9a")
-    device.responders[recordings.DOWNLOAD_PATH] = lambda _m, _b: web.Response(
+    device.responders[DOWNLOAD] = lambda _m, _b: web.Response(
         body=data, content_type="application/binary"
     )
     _script(tmp_path, monkeypatch, HLS_PIPE)
@@ -1045,19 +1046,19 @@ async def test_device_without_download_by_time_reads_files_first(
         return answer["result"], args
 
     def download_count() -> int:
-        return len([w for w in device.writes if w[1] == recordings.DOWNLOAD_PATH])
+        return len([w for w in device.writes if w[1] == DOWNLOAD])
 
     manager = sessions.manager(hass)
     # Five minutes into the clip: the file, from its start; no span is asked for.
     _started, args = await play(START + timedelta(minutes=5))
     assert "pipe:0" in args
-    downloads = [w[2] for w in device.writes if w[1] == recordings.DOWNLOAD_PATH]
+    downloads = [w[2] for w in device.writes if w[1] == DOWNLOAD]
     assert downloads
     assert all("name=" in body for body in downloads)
     await manager.stop_all()
 
     # A device that refuses its files plays over RTSP instead ...
-    device.responders[recordings.DOWNLOAD_PATH] = lambda _m, _b: web.Response(
+    device.responders[DOWNLOAD] = lambda _m, _b: web.Response(
         status=400,
         text="<ResponseStatus><statusCode>4</statusCode><statusString>Invalid XML Content</statusString></ResponseStatus>",
         content_type="application/xml",

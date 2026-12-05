@@ -108,16 +108,7 @@ class PtzButton(BridgeEntity, ButtonEntity):
     async def async_press(self) -> None:
         link, remote = self.bridge.route(self.channel_id)
         try:
-            pan = (
-                50 if self.direction == "pan_right" else -50 if self.direction == "pan_left" else 0
-            )
-            tilt = (
-                50 if self.direction == "tilt_up" else -50 if self.direction == "tilt_down" else 0
-            )
-            zoom = 50 if self.direction == "zoom_in" else -50 if self.direction == "zoom_out" else 0
-            service = Ptz(link)
-            await service.move(int(remote), pan=pan, tilt=tilt, zoom=zoom)
-            await service.stop(int(remote))
+            await Ptz(link).step(self.direction, int(remote))
         except BridgeFault as err:
             raise _fail(err) from err
 

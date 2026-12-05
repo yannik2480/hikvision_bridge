@@ -99,13 +99,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def _async_setup_device(hass: HomeAssistant, entry: BridgeConfigEntry) -> bool:
     link = build_link(hass, dict(entry.data))
     # Recording times on the device's clock or in real UTC, if set; learned otherwise.
-    search_clock = {
-        RECORDING_CLOCK_DEVICE: SearchClock.WALL_CLOCK,
-        RECORDING_CLOCK_UTC: SearchClock.UTC,
-    }.get(entry.options.get(OPT_RECORDING_CLOCK))
+    utc_basis = {RECORDING_CLOCK_DEVICE: False, RECORDING_CLOCK_UTC: True}.get(
+        entry.options.get(OPT_RECORDING_CLOCK)
+    )
+    search_clock = SearchClock.UTC if utc_basis else None
     try:
         device = await Device.from_link(link, overrides=BehaviourPatch(search_clock=search_clock))
         recordings.configure(link, device.behaviours)
+        recordings.fix_basis(link, utc_basis)
         profile = await discover(device)
     except (BadCredentials, AuthHiccup) as err:
         # A refusal during setup is not retried: setup retries would each cost logins.

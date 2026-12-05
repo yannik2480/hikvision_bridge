@@ -13,8 +13,8 @@ from aiohikvision.isapi.wire.scrub import scrubbed_logger
 from aiohikvision.models.detections import Detection, DetectionState
 from aiohikvision.models.io import Port, PortKind
 from aiohikvision.models.settings import SettingValue
-from aiohikvision.models.system import Disk
 from aiohikvision.parsers.ids import numeric_id
+from aiohikvision.parsers.io import SYSTEM_IO, parse_state, parse_states, port_path
 from aiohikvision.parsers.vocabulary import Kind
 from aiohikvision.services.detections import Detections
 from aiohikvision.services.health import DeviceHealth, read_recording, read_status
@@ -35,27 +35,14 @@ from ..const import (
 )
 from .discovery import CLOUD_PATH, cloud_state
 from .faults import BridgeFault
-from .profile import StorageUnit
+from .profile import StorageUnit, storage_units
 
 if TYPE_CHECKING:
+    from aiohikvision.isapi.wire.link import IsapiLink
+
     from .bridge import DeviceBridge
 
 _LOGGER = scrubbed_logger(__name__)
-
-
-def _storage_units(disks: tuple[Disk, ...]) -> list[StorageUnit]:
-    return [
-        StorageUnit(
-            str(disk.id),
-            disk.name or f"Disk {disk.id}",
-            "nas" if disk.nas else "local",
-            disk.status or "unknown",
-            disk.capacity_mb,
-            disk.free_mb,
-            disk.nas,
-        )
-        for disk in disks
-    ]
 
 
 # Multiples of the base interval (30 s).
@@ -200,22 +187,40 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
             )
             for port in ports
         ]
-        found = await IO(link).states(tuple(library_ports))
-        results = [found.get(port) for port in library_ports]
+        results = await self._port_states(link, library_ports)
         for port, result in zip(ports, results, strict=True):
             target = snapshot.outputs if port.output else snapshot.inputs
-            if isinstance(result, (BadCredentials, LockedOut)):
+            if isinstance(result, (BadCredentials, LockedOut, Unreachable)):
                 raise result
-            if isinstance(result, Unreachable) or (
-                isinstance(result, BaseException) and not isinstance(result, BridgeFault)
-            ):
+            if isinstance(result, BaseException) and not isinstance(result, BridgeFault):
                 raise result
             key = ("io", port.port_id)
-            if not isinstance(result, BaseException):
+            if isinstance(result, bool):
                 self._misses.pop(key, None)
                 target[port.port_id] = result
             elif self._missed(key):
                 target[port.port_id] = None
+
+    @staticmethod
+    async def _port_states(link: IsapiLink, ports: list[Port]) -> list[bool | BaseException | None]:
+        """The state of each port: from one request when the device lists them all.
+
+        Otherwise each port is read on its own, as before 0.2: a port that fails or stops
+        answering keeps its last state for a few reads, and the others are not failed with it.
+        """
+        try:
+            listed = parse_states(await link.read_xml(f"{SYSTEM_IO}/status", optional=True))
+        except (BadCredentials, LockedOut, Unreachable):
+            raise
+        except BridgeFault:
+            listed = {}
+        if listed:
+            return [listed.get((port.kind, port.id)) for port in ports]
+
+        async def read(port: Port) -> bool | None:
+            return parse_state(await link.read_xml(f"{port_path(port)}/status", optional=True))
+
+        return await asyncio.gather(*(read(port) for port in ports), return_exceptions=True)
 
     async def _read_detections(self, snapshot: Snapshot) -> None:
         jobs = []
@@ -250,8 +255,9 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
             if not channel.privacy_mask:
                 continue
             # The device the mask was found on at discovery, also for channels reached directly.
-            link, remote = self._bridge.route(channel.channel_id)
-            ok, state = await self._try_read(Privacy(link).read(int(remote)), channel.channel_id)
+            ok, state = await self._try_read(
+                Privacy(self._bridge.link).read(int(channel.channel_id)), channel.channel_id
+            )
             self._settle(
                 "privacy", snapshot.privacy, channel.channel_id, ok and state is not None, state
             )
@@ -375,7 +381,7 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
         ok, units = await self._try_read(Storage(self._bridge.link).disks())
         if ok:
             self._misses.pop(("storage", None), None)
-            snapshot.storage = _storage_units(units or ())
+            snapshot.storage = storage_units(units or ())
         elif self._missed(("storage", None)):
             snapshot.storage = []
 
@@ -391,7 +397,7 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
                 snapshot.channel_storage,
                 channel.channel_id,
                 ok,
-                _storage_units(units or ()) if ok else None,
+                storage_units(units or ()) if ok else None,
             )
 
     async def _read_video_inputs(self, snapshot: Snapshot) -> None:

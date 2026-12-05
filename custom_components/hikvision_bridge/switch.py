@@ -87,8 +87,8 @@ class PrivacyMaskSwitch(PolledEntity, SwitchEntity):
 
     async def _apply(self, on: bool) -> None:
         try:
-            link, remote = self.bridge.route(self.channel_id)
-            state = await Privacy(link).switch(int(remote), on=on)
+            # The device the mask was found on at discovery, also for channels reached directly.
+            state = await Privacy(self.bridge.link).switch(int(self.channel_id), on=on)
         except BridgeFault as err:
             _raise_write_error(err)
             return
@@ -136,7 +136,12 @@ class DetectionSwitch(PolledEntity, SwitchEntity):
             await Detections(link).switch(Detection(self._kind.value), int(remote), on=on)
             state = await Detections(link).read(Detection(self._kind.value), int(remote))
             if state is None:
-                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="write_failed")
+                # The change could not be read back: told like a write that did not take.
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="write_failed",
+                    translation_placeholders={"reason": "VerifyMismatch"},
+                )
         except BridgeFault as err:
             _raise_write_error(err)
             return
@@ -239,9 +244,17 @@ class InputArmSwitch(PolledEntity, SwitchEntity):
         try:
             port = Port(PortKind.INPUT, int(self._port_id))
             await IO(link).arm(port, on=on)
+            armed = await IO(link).armed()
         except BridgeFault as err:
             _raise_write_error(err)
             return
+        if (armed or {}).get(self._port_id) is not on:
+            # Read back as before 0.2: a device that keeps its value has not taken the change.
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="write_failed",
+                translation_placeholders={"reason": "VerifyMismatch"},
+            )
         self.coordinator.data.armed[self._key] = on
         self.async_write_ha_state()
 

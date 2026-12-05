@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections import defaultdict
 
 from aiohikvision.device import Device
+from aiohikvision.models.detections import Detection
 from aiohikvision.models.io import PortKind
-from aiohikvision.models.system import Disk
-from aiohikvision.parsers.vocabulary import Kind, canonical
+from aiohikvision.models.streaming import Stream
+from aiohikvision.parsers.streaming import parse_streams
+from aiohikvision.parsers.vocabulary import SWITCHABLE, Kind, canonical
 from aiohikvision.patterns.hikvision import Hikvision
 from aiohikvision.services.intercom.capabilities import read_capabilities
 from aiohikvision.services.intercom.talk import read as read_talk
 from aiohikvision.services.linkage import parse_triggers
 from aiohikvision.services.privacy import Privacy
+from aiohikvision.services.streaming import STREAMING_PROXY
 from aiohikvision.services.system import System
 
 from .profile import (
@@ -22,12 +26,13 @@ from .profile import (
     CloudLinkState,
     DeviceProfile,
     DeviceShape,
-    StorageUnit,
     StreamSpec,
+    storage_units,
 )
 
 _RECORDER_TYPES = {"nvr", "dvr", "hvr", "dvs", "hybridnvr", "netvideorecorder"}
 CLOUD_PATH = "/ISAPI/System/Network/EZVIZ"
+PROXY_STATUS = "/ISAPI/ContentMgmt/InputProxy/channels/status"
 _VIDEO_CODECS = {"h264": "H.264", "h265": "H.265", "mjpeg": "MJPEG"}
 
 
@@ -62,39 +67,48 @@ def cloud_state(document) -> CloudLinkState | None:
     )
 
 
+def _stream_spec(stream: Stream) -> StreamSpec:
+    video = stream.video
+    return StreamSpec(
+        stream.id.isapi,
+        _VIDEO_CODECS.get(video.codec.value, video.codec.value) if video is not None else None,
+        video.width if video is not None else None,
+        video.height if video is not None else None,
+        stream.audio is not None,
+        stream.audio.value if stream.audio is not None else None,
+    )
+
+
 def _streams(hik: Hikvision) -> dict[str, list[StreamSpec]]:
     result: dict[str, list[StreamSpec]] = defaultdict(list)
     for camera in hik.cameras:
-        for stream in camera.streams:
-            video = stream.video
-            result[str(camera.channel)].append(
-                StreamSpec(
-                    stream.id.isapi,
-                    _VIDEO_CODECS.get(video.codec.value, video.codec.value)
-                    if video is not None
-                    else None,
-                    video.width if video is not None else None,
-                    video.height if video is not None else None,
-                    stream.audio is not None,
-                    stream.audio.value if stream.audio is not None else None,
-                )
-            )
+        result[str(camera.channel)].extend(_stream_spec(stream) for stream in camera.streams)
     return result
 
 
-def _storage(disks: tuple[Disk, ...]) -> list[StorageUnit]:
-    return [
-        StorageUnit(
-            str(disk.id),
-            disk.name or f"Disk {disk.id}",
-            "nas" if disk.nas else "local",
-            disk.status or "unknown",
-            disk.capacity_mb,
-            disk.free_mb,
-            disk.nas,
-        )
-        for disk in disks
-    ]
+async def _add_relayed_streams(
+    device: Device, proxy_ids: list[str], stream_map: dict[str, list[StreamSpec]]
+) -> None:
+    """Older recorder firmware lists the streams of its IP cameras only through the proxy."""
+    if all(len(stream_map.get(channel_id, [])) >= 2 for channel_id in proxy_ids):
+        return
+    relayed = parse_streams(await device.link.read_xml(STREAMING_PROXY, optional=True))
+    for stream in relayed:
+        channel_id = str(stream.id.channel)
+        known = {spec.stream_id for spec in stream_map.get(channel_id, [])}
+        if channel_id in proxy_ids and len(known) < 2 and stream.id.isapi not in known:
+            stream_map.setdefault(channel_id, []).append(_stream_spec(stream))
+
+
+async def _read_proxy_online(device: Device, local: dict[str, ChannelProfile]) -> None:
+    """Whether each camera of a recorder is connected: offline ones are not probed."""
+    status = await device.link.read_xml(PROXY_STATUS, optional=True)
+    if status is None:
+        return
+    for node in status.children("InputProxyChannelStatus"):
+        channel = local.get(node.text("id") or "")
+        if channel is not None and channel.source is ChannelSource.PROXY:
+            channel.online = node.flag("online")
 
 
 async def discover(device: Device, *, probe_switches: bool = True) -> DeviceProfile:
@@ -127,6 +141,12 @@ async def discover(device: Device, *, probe_switches: bool = True) -> DeviceProf
         channel.camera_model = proxy.model
         channel.camera_serial = proxy.serial
         channel.camera_firmware = proxy.firmware
+    proxy_ids = [str(proxy.id) for proxy in proxy_channels]
+    if proxy_ids:
+        await _read_proxy_online(device, local)
+        await _add_relayed_streams(device, proxy_ids, stream_map)
+        for channel_id in proxy_ids:
+            local[channel_id].streams = stream_map.get(channel_id, [])
     if not local and shape in (DeviceShape.CAMERA, DeviceShape.INTERCOM):
         local["1"] = ChannelProfile(
             "1",
@@ -157,7 +177,11 @@ async def discover(device: Device, *, probe_switches: bool = True) -> DeviceProf
     outputs: dict[str, BridgePort] = {}
     for port in ports:
         found = BridgePort(
-            str(port.id), port.kind is PortKind.OUTPUT, port.name, proxied=port.proxy
+            str(port.id),
+            port.kind is PortKind.OUTPUT,
+            port.name,
+            channel_id=port.channel,
+            proxied=port.proxy,
         )
         (outputs if found.output else inputs)[found.port_id] = found
 
@@ -180,7 +204,7 @@ async def discover(device: Device, *, probe_switches: bool = True) -> DeviceProf
         channels=local,
         inputs=inputs,
         outputs=outputs,
-        storage=_storage(await device.storage.disks()),
+        storage=storage_units(await device.storage.disks()),
         triggers=triggers,
         cloud=cloud,
         rtsp_port=rtsp_port,
@@ -202,19 +226,39 @@ async def discover(device: Device, *, probe_switches: bool = True) -> DeviceProf
 
 
 async def _probe_switches(device: Device, profile: DeviceProfile) -> None:
-    for channel in profile.channels.values():
-        if channel.online is False or not channel.channel_id.isdigit():
-            continue
-        states = await device.detections.states(int(channel.channel_id))
-        channel.switchable = {
-            Kind(state.value) for state in states if state.value in Kind._value2member_map_
-        }
+    """Find which detections each channel can switch, all channels at once.
+
+    Only the kinds a channel's triggers name are asked (motion when it names none), as
+    before 0.2: asking every kind of every camera costs a large recorder many requests.
+    """
+
+    async def check(channel: ChannelProfile, kind: Kind) -> None:
+        state = await device.detections.read(Detection(kind.value), int(channel.channel_id))
+        if state is not None:
+            channel.switchable.add(kind)
+
+    jobs = []
+    for channel in _probed(profile):
+        channel.switchable = set()
+        wanted = [kind for kind in SWITCHABLE if kind in channel.kinds] or [Kind.MOTION]
+        jobs.extend(check(channel, kind) for kind in wanted)
+    await asyncio.gather(*jobs)
 
 
 async def _probe_privacy(device: Device, profile: DeviceProfile) -> None:
     """Expose a switch only when the device has a full-frame mask."""
-    for channel in profile.channels.values():
-        if channel.online is False or not channel.channel_id.isdigit():
-            continue
+
+    async def check(channel: ChannelProfile) -> None:
         state = await Privacy(device.link).read(int(channel.channel_id))
         channel.privacy_mask = state is not None and state.full_frame
+
+    await asyncio.gather(*(check(channel) for channel in _probed(profile)))
+
+
+def _probed(profile: DeviceProfile) -> list[ChannelProfile]:
+    """The channels worth asking: those not known to be offline."""
+    return [
+        channel
+        for channel in profile.channels.values()
+        if channel.online is not False and channel.channel_id.isdigit()
+    ]

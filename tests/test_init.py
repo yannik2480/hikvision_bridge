@@ -13,9 +13,15 @@ from homeassistant.helpers import (
     entity_registry as er,
     issue_registry as ir,
 )
+import pytest
 
-from custom_components.hikvision_bridge.const import DOMAIN, OPT_TRY_ENCRYPTED_STREAM
+from custom_components.hikvision_bridge.const import (
+    DOMAIN,
+    OPT_RECORDING_CLOCK,
+    OPT_TRY_ENCRYPTED_STREAM,
+)
 from custom_components.hikvision_bridge.diagnostics import async_get_config_entry_diagnostics
+from custom_components.hikvision_bridge.runtime import recordings
 from custom_components.hikvision_bridge.runtime.discovery import CLOUD_PATH
 from tests.conftest import device_entry
 from tests.fakedevice import FIXTURES, FakeDevice
@@ -240,3 +246,43 @@ async def test_unreachable_device_retries_later(hass: HomeAssistant, serve) -> N
     await _set_up_entry(hass, entry)
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+@pytest.mark.parametrize(("clock", "utc"), [("device", False), ("utc", True), ("auto", None)])
+async def test_the_recording_clock_option(hass: HomeAssistant, serve, clock: str, utc) -> None:
+    """The device clock or real UTC is fixed when set, and learned otherwise."""
+    device = FakeDevice("camera_g3")
+    server = await serve(device)
+    entry = device_entry(server, device, options={OPT_RECORDING_CLOCK: clock})
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    link = entry.runtime_data.link
+    assert recordings._service(link)._fixed_basis is utc
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert link not in recordings._services  # a reload does not keep the old link
+
+
+async def test_a_recorder_knows_its_offline_cameras(hass: HomeAssistant, serve) -> None:
+    """An offline camera of a recorder is known at discovery, and not probed."""
+    device = FakeDevice("nvr")
+    status_path = "/ISAPI/ContentMgmt/InputProxy/channels/status"
+    status = (FIXTURES / "nvr" / "ISAPI_ContentMgmt_InputProxy_channels_status.xml").read_text()
+    device.documents[status_path] = status.replace(
+        "<online>true</online>", "<online>false</online>", 1
+    )
+    server = await serve(device)
+    entry = device_entry(server, device)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    channels = entry.runtime_data.profile.channels
+    assert channels["1"].online is False
+    assert channels["2"].online is True
+    assert not any("/channels/1/" in path for _, path in device.requests if "Smart" in path)
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

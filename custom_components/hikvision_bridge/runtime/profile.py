@@ -11,6 +11,7 @@ from aiohikvision.models.settings import SettingCapability, SettingKind, Setting
 from aiohikvision.parsers.vocabulary import Kind
 
 if TYPE_CHECKING:
+    from aiohikvision.models.system import Disk
     from aiohikvision.services.intercom.capabilities import IntercomCapabilities
     from aiohikvision.services.intercom.talk import TalkChannel
 
@@ -165,6 +166,29 @@ class StorageUnit:
     capacity_mb: int | None
     free_mb: int | None
     network: bool = False
+    healthy: bool = True
+    """Whether the disk works (aiohikvision's ``Disk.healthy``): idle and sleeping disks too."""
+
+
+def storage_units(disks: tuple[Disk, ...]) -> list[StorageUnit]:
+    """The disks of a device as the bridge keys them.
+
+    A NAS is ``nas<id>``, a local disk its id: the two lists number from 1, and their unit ids
+    are in the unique ids of the storage sensors.
+    """
+    return [
+        StorageUnit(
+            f"nas{disk.id}" if disk.nas else str(disk.id),
+            disk.name or (f"nas{disk.id}" if disk.nas else f"hdd{disk.id}"),
+            "nas" if disk.nas else "local",
+            disk.status or "unknown",
+            disk.capacity_mb,
+            disk.free_mb,
+            disk.nas,
+            disk.healthy,
+        )
+        for disk in disks
+    ]
 
 
 @dataclass(slots=True)

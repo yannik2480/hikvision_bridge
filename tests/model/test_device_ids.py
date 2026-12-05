@@ -10,7 +10,6 @@ from aiohikvision.models.io import PortKind
 from aiohikvision.parsers.ids import seg
 from aiohikvision.parsers.io import parse_armed, parse_ports
 from aiohikvision.services.linkage import parse_triggers
-import pytest
 
 from custom_components.hikvision_bridge.runtime.hookin import WEBHOOK_TOLERANCE, FreshnessGate
 
@@ -50,7 +49,6 @@ def test_trigger_ids_are_tokens() -> None:
     assert [t.trigger_id for t in parse_triggers(doc)] == ["VMD-1"]
 
 
-@pytest.mark.asyncio
 def test_ids_are_percent_encoded_in_paths() -> None:
     assert seg("1/../2") == "1%2F..%2F2"
     assert seg("3#") == "3%23"

@@ -10,6 +10,7 @@ import struct
 from types import MappingProxyType
 
 from aiohikvision.isapi.wire.xmlview import parse
+from aiohikvision.parsers.media import DOWNLOAD, SEARCH
 from aiohttp import web
 from homeassistant.components import media_source
 from homeassistant.components.media_player import BrowseError
@@ -38,7 +39,7 @@ from custom_components.hikvision_bridge.runtime.discovery import CLOUD_PATH
 from custom_components.hikvision_bridge.views import decode_token, recording_url
 from tests.conftest import device_entry
 from tests.fakedevice import FakeDevice
-from tests.model.test_recordings import match, program_stream, result, searcher
+from tests.model.test_recordings import match, parse_results, program_stream, result, searcher
 from tests.model.test_scrambling import CODE, PACK, _packets, recording
 
 # Noon in the US/Pacific test time zone, so recordings two hours earlier are still "today".
@@ -54,9 +55,12 @@ def frozen_clock(freezer) -> None:
 
 
 def recorded(device: FakeDevice, data: bytes) -> None:
-    device.responders[recordings.SEARCH_PATH] = searcher(CLIPS, 10)
-    device.responders[recordings.DOWNLOAD_PATH] = lambda _m, _b: web.Response(
-        body=data, content_type="application/binary"
+    device.responders[SEARCH] = searcher(CLIPS, 10)
+    # Devices download a recording on GET with its body; some refuse a POST.
+    device.responders[DOWNLOAD] = lambda method, _b: (
+        web.Response(body=data, content_type="application/binary")
+        if method == "GET"
+        else web.Response(status=405)
     )
     device.responders["/ISAPI/ContentMgmt/record/tracks/101/dailyDistribution"] = days
 
@@ -157,7 +161,7 @@ async def test_browse_and_play(hass: HomeAssistant, serve, hass_client, fake_ffm
     assert await converted.read() == recordings.for_ffmpeg(program_stream())
     original = await client.get(path.replace("/mp4/", "/original/"))
     assert await original.read() == program_stream()
-    download = next(w for w in device.writes if w[1] == recordings.DOWNLOAD_PATH)
+    download = next(w for w in device.writes if w[1] == DOWNLOAD)
     assert "<downloadRequest><playbackURI>rtsp://" in download[2]
     assert "&amp;name=b&amp;" in download[2]
     assert (await client.get(path.replace("/mp4/", "/bogus/"))).status == 404
@@ -202,7 +206,7 @@ async def test_files_past_midnight(hass: HomeAssistant, serve) -> None:
         spans.append(end - start)
         return respond(method, body)
 
-    device.responders[recordings.SEARCH_PATH] = search
+    device.responders[SEARCH] = search
     days = f"{_channel_media(entry)}/card"
     yesterday = await media_source.async_browse_media(
         hass, f"{days}/{(midnight - timedelta(days=1)).date()}"
@@ -251,7 +255,7 @@ async def test_encrypted_recording(hass: HomeAssistant, serve, hass_client, tmp_
         blocking=True,
         return_response=True,
     )
-    uri = recordings.parse_results(parse(result(CLIPS, "OK")), "101")[0][0].playback_uri
+    uri = parse_results(parse(result(CLIPS, "OK")))[0][0].playback_uri
     client = await hass_client()
     answer = await client.get(recording_url(entry.entry_id, "1", "card", "original", uri))
     assert answer.status == 409
@@ -286,7 +290,7 @@ async def test_encrypted_recording_is_decrypted(
 ) -> None:
     device, entry = await _setup(hass, serve, recording(encrypted=True), **options)
     device.responders[CLOUD_PATH] = ezviz(device_code)
-    uri = recordings.parse_results(parse(result(CLIPS, "OK")), "101")[0][0].playback_uri
+    uri = parse_results(parse(result(CLIPS, "OK")))[0][0].playback_uri
     client = await hass_client()
     answer = await client.get(recording_url(entry.entry_id, "1", "card", "mp4", uri))
     assert answer.status == status
@@ -365,7 +369,7 @@ async def test_files_over_the_period_ends(
         searches.append((start, end))
         return respond(method, body)
 
-    device.responders[recordings.SEARCH_PATH] = search
+    device.responders[SEARCH] = search
     start, end = START + timedelta(minutes=10), START + timedelta(hours=1)
     expected_searches = [
         (start, end),
@@ -460,7 +464,7 @@ async def test_recorder_or_memory_card(hass: HomeAssistant, serve) -> None:
     recorded(recorder, program_stream())
     camera = FakeDevice("camera_g3", password="camera-own-pass")
     camera_clips = [match(START + timedelta(minutes=40), 1, "motion", "card1")]
-    camera.responders[recordings.SEARCH_PATH] = searcher(camera_clips, 10)
+    camera.responders[SEARCH] = searcher(camera_clips, 10)
     recorder_server = await serve(recorder)
     camera_server = await serve(camera)
     entry = device_entry(recorder_server, recorder)

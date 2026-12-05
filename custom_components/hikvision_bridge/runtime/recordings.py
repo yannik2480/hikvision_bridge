@@ -6,14 +6,11 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
-from xml.sax.saxutils import escape
 
 from aiohikvision.behaviours import Behaviours
 from aiohikvision.isapi.wire.link import IsapiLink
 from aiohikvision.media.program_stream import (
-    HEADER_MAGIC,
     PACK_START,
-    MediaHead,
     file_header,
     first_pts,
     for_ffmpeg,
@@ -21,59 +18,31 @@ from aiohikvision.media.program_stream import (
     strip_header,
 )
 from aiohikvision.models.media import Recording as LibraryRecording
-from aiohikvision.parsers.media import (
-    parse_days as _parse_days,
-    parse_search,
-    read_time,
-    starting_at,
-)
-from aiohikvision.services.media import (
-    FULL_SEARCH_SECONDS,
-    Recordings as LibraryRecordings,
-    basis_from_events,
-    basis_of,
-)
+from aiohikvision.parsers.media import DOWNLOAD, download_document, read_time, starting_at
+from aiohikvision.services.media import FULL_SEARCH_SECONDS, Recordings as LibraryRecordings
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
-SEARCH_PATH = "/ISAPI/ContentMgmt/search"
-DOWNLOAD_PATH = "/ISAPI/ContentMgmt/download"
-DAYS_PATH = "/ISAPI/ContentMgmt/record/tracks/{track}/dailyDistribution"
-TIME_PATH = "/ISAPI/System/time"
-PAGE_SIZE = 50
-MAX_RESULTS = 2000
 KINDS = ("continuous", "motion", "alarm", "event", "manual", "other")
 _services: dict[IsapiLink, LibraryRecordings] = {}
 
 __all__ = [
-    "DAYS_PATH",
-    "DOWNLOAD_PATH",
-    "FULL_SEARCH_SECONDS",
-    "HEADER_MAGIC",
     "KINDS",
-    "MAX_RESULTS",
     "PACK_START",
-    "PAGE_SIZE",
-    "SEARCH_PATH",
-    "TIME_PATH",
-    "MediaHead",
     "Recording",
-    "basis_from_events",
-    "basis_of",
     "compact",
     "configure",
     "file_header",
     "first_pts",
     "fix_basis",
     "for_ffmpeg",
+    "forget",
+    "from_library",
     "inspect_head",
     "kind_of",
-    "learn_basis",
     "note_event",
     "open_download",
-    "parse_days",
-    "parse_results",
     "parse_time",
     "recent_search",
     "recorded_days",
@@ -82,7 +51,6 @@ __all__ = [
     "strip_header",
     "track_of",
     "wall_offset",
-    "wall_offset_of",
 ]
 
 
@@ -113,21 +81,20 @@ def configure(link: IsapiLink, behaviours: Behaviours) -> None:
     _services[link] = LibraryRecordings(link, behaviours)
 
 
+def forget(link: IsapiLink) -> None:
+    """Drop the service of a link that is closed: a reloaded entry has a new link.
+
+    The service holds its link, so a weak map would never let either go.
+    """
+    _services.pop(link, None)
+
+
 def parse_time(text: str | None, wall: timedelta = timedelta(0)) -> datetime | None:
     return read_time(text, wall)
 
 
 def compact(moment: datetime, wall: timedelta = timedelta(0)) -> str:
     return f"{moment.astimezone(UTC) + wall:%Y%m%dT%H%M%SZ}"
-
-
-def wall_offset_of(local_time: str | None, now: datetime) -> timedelta:
-    try:
-        wall = datetime.fromisoformat((local_time or "").strip()[:19]).replace(tzinfo=UTC)
-    except ValueError:
-        return timedelta(0)
-    quarter = 15 * 60
-    return timedelta(seconds=round((wall - now).total_seconds() / quarter) * quarter)
 
 
 async def wall_offset(link: IsapiLink) -> timedelta:
@@ -159,37 +126,17 @@ def kind_of(descriptor: str | None) -> str:
         "fielddetection": "event",
         "regionentrance": "event",
         "regionexiting": "event",
+        "facedetection": "event",
+        "humanrecognition": "event",
+        "vehicledetection": "event",
+        "eventtrigger": "event",
         "event": "event",
         "other": "other",
     }.get(last, "other")
 
 
-def parse_results(
-    document, fallback_track: str, wall: timedelta = timedelta(0)
-) -> tuple[list[Recording], bool]:
-    found, more = parse_search(document, wall)
-    return [
-        Recording(
-            item.track or fallback_track,
-            item.start,
-            item.end,
-            kind_of(item.kind),
-            item.uri,
-            name=item.name,
-            size=item.size,
-            locked=item.locked,
-        )
-        for item in found
-    ], more
-
-
-def parse_days(document) -> list[int] | None:
-    if document is None or not document.all("dayList/day"):
-        return None
-    return list(_parse_days(document))
-
-
-def _from_library(item: LibraryRecording, fallback_track: str = "") -> Recording:
+def from_library(item: LibraryRecording, fallback_track: str = "") -> Recording:
+    """The Bridge's view of a recording the library found: its kind in the Bridge's words."""
     return Recording(
         item.track or fallback_track,
         item.start,
@@ -212,7 +159,7 @@ async def search(
     link: IsapiLink, track: str, start: datetime, end: datetime
 ) -> tuple[Recording, ...]:
     found = await _service(link).search(track, start, end)
-    return tuple(_from_library(item, track) for item in found)
+    return tuple(from_library(item, track) for item in found)
 
 
 async def recent_search(
@@ -244,7 +191,7 @@ async def recent_search(
         full_search_seconds=FULL_SEARCH_SECONDS,
         searcher=search_for_cache,
     )
-    return [_from_library(item, track) for item in found]
+    return [from_library(item, track) for item in found]
 
 
 def note_event(link: IsapiLink, received: datetime) -> None:
@@ -257,18 +204,9 @@ def fix_basis(link: IsapiLink, utc: bool | None) -> None:
     _service(link).fix_basis(utc=utc)
 
 
-async def learn_basis(link: IsapiLink, track: str) -> None:
-    """Ask the library service to refresh its learned search clock."""
-    await _service(link).learn_basis(track)
-
-
 @asynccontextmanager
 async def open_download(link: IsapiLink, playback_uri: str) -> AsyncIterator:
     async with link.open_stream(
-        DOWNLOAD_PATH, method="POST", body=_download_document(playback_uri)
+        DOWNLOAD, method="GET", body=download_document(playback_uri)
     ) as response:
         yield response
-
-
-def _download_document(playback_uri: str) -> str:
-    return f"<downloadRequest><playbackURI>{escape(playback_uri)}</playbackURI></downloadRequest>"

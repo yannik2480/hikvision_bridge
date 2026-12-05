@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import asyncio
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+from aiohikvision import VerifyMismatch, patch_and_verify
 from aiohikvision.isapi.wire.scrub import scrub_text
 from aiohikvision.parsers.vocabulary import Kind
-from aiohikvision.services._write import VerifyMismatch, patch_and_verify
 from aiohikvision.services.linkage import ensure_center
 from aiohikvision.services.media import Ptz
 from homeassistant.config_entries import ConfigEntryState
@@ -166,16 +165,13 @@ async def _ptz_move(call: ServiceCall) -> None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="channel_needed")
     link, remote = bridge.route(channel)
     try:
-        service = Ptz(link)
-        channel_id = int(remote)
-        await service.move(
-            channel_id,
+        await Ptz(link).move_for(
+            call.data[FIELD_DURATION],
+            int(remote),
             pan=call.data[FIELD_PAN],
             tilt=call.data[FIELD_TILT],
             zoom=call.data[FIELD_ZOOM],
         )
-        await asyncio.sleep(call.data[FIELD_DURATION])
-        await service.stop(channel_id)
     except BridgeFault as err:
         raise _fail(err) from err
 

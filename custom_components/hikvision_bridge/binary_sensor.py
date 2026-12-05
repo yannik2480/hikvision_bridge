@@ -35,7 +35,6 @@ _CHANNEL_KINDS: dict[Kind, BinarySensorDeviceClass | None] = {
     Kind.AUDIO_EXCEPTION: BinarySensorDeviceClass.SOUND,
 }
 _TARGETS = ("human", "vehicle")
-_HEALTHY_STORAGE_STATUSES = {"ok"}
 
 
 async def async_setup_entry(
@@ -174,9 +173,7 @@ class StorageProblemSensor(PolledEntity, BinarySensorEntity):
     def is_on(self) -> bool:
         if self.bridge.router.is_active(DEVICE_SCOPE, Kind.STORAGE.value):
             return True
-        return any(
-            unit.status not in _HEALTHY_STORAGE_STATUSES for unit in self.coordinator.data.storage
-        )
+        return not all(unit.healthy for unit in self.coordinator.data.storage)
 
 
 class IllegalLoginSensor(PushEntity, BinarySensorEntity):

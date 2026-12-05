@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from aiohikvision.services import media as lib_media
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
@@ -11,7 +12,8 @@ from tests.model.test_ptz import CAPS, PARK, PRESETS
 from tests.test_status_entities import _entity
 
 
-async def test_ptz_entities(hass: HomeAssistant, serve) -> None:
+async def test_ptz_entities(hass: HomeAssistant, serve, monkeypatch) -> None:
+    monkeypatch.setattr(lib_media, "STEP_SECONDS", 0)
     device = FakeDevice("camera_g3")
     device.documents.update(
         {
