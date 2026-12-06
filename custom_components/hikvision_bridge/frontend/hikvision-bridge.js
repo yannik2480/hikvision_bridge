@@ -529,7 +529,7 @@ const STYLE = `
     content: ""; position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px;
     border-radius: 50%; background: var(--hb-accent);
   }
-  .cal-day.today { box-shadow: inset 0 0 0 1.5px var(--hb-accent); }
+  .cal-day.cal-today { box-shadow: inset 0 0 0 1.5px var(--hb-accent); }
   .cal-day.selected { background: var(--hb-accent); color: var(--text-primary-color, #fff); font-weight: 600; }
   .cal-day.selected:hover { background: var(--hb-accent); }
   .cal-day.selected.rec::after { background: currentColor; }
@@ -1711,7 +1711,7 @@ class Calendar {
     for (let day = 1; day <= count; day += 1) {
       const date = new Date(year, index, day);
       const classes = ["cal-day"];
-      if (date.getTime() === today.getTime()) classes.push("today");
+      if (date.getTime() === today.getTime()) classes.push("cal-today"); // not "today", see .controls .today
       if (date.getTime() === this.selected.getTime()) classes.push("selected");
       cells.push(
         `<button class="${classes.join(" ")}" data-day="${isoDay(date)}"${date > today ? " disabled" : ""}>${day}</button>`
