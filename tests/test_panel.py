@@ -1438,6 +1438,20 @@ def test_no_day_after_today() -> None:
     assert "this._dayButtons();" in update[: update.index("\n  }\n")]
 
 
+def test_calendar_keeps_the_cell_of_today() -> None:
+    """The calendar sits in the controls, which hide their own "Today" button: its cell of
+    today has another class, or it vanishes and every later day moves one place left (#104).
+    """
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    assert ".viewer .controls .today { display: none; }" in script
+    render = script[script.index("class Calendar {") :]
+    render = render[: render.index("\n}\n")]
+    assert 'classes.push("today")' not in render
+    assert 'classes.push("cal-today")' in render
+    assert ".cal-day.cal-today {" in script
+    assert ".cal-day.today" not in script
+
+
 def test_recorded_time_shown_stays_within_the_session() -> None:
     """Video hours past the end of its recording still shows a time within the session (#91).
 
