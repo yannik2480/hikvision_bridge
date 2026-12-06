@@ -3,7 +3,6 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from aiohikvision.isapi.model.inventory import ChannelSource
 from aiohikvision.isapi.wire.feed import FeedFrame
 
 from custom_components.hikvision_bridge.runtime import router as router_module
