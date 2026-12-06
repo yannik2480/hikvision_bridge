@@ -6,8 +6,9 @@ import json
 from pathlib import Path
 import re
 
-from aiohikvision.isapi.model.audit import Finding
-from aiohikvision.isapi.model.vocabulary import SMART, SWITCHABLE
+from aiohikvision.parsers.vocabulary import SMART, SWITCHABLE
+
+from custom_components.hikvision_bridge.runtime.bridge import AuditFinding
 
 PACKAGE = Path(__file__).parent.parent / "custom_components" / "hikvision_bridge"
 EN = json.loads((PACKAGE / "translations" / "en.json").read_text(encoding="utf-8"))
@@ -59,7 +60,7 @@ def test_exception_keys_used_in_code_exist() -> None:
 
 def test_issue_keys_exist() -> None:
     issues = set(EN["issues"])
-    assert {f.value for f in Finding} <= issues
+    assert {f.value for f in AuditFinding} <= issues
     assert {"locked_out", "channel_link_auth", "channel_link_mismatch"} <= issues
 
 

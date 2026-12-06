@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from aiohikvision.isapi.model.features import detection, io, privacy
-from aiohikvision.isapi.model.inventory import IoPort
-from aiohikvision.isapi.model.vocabulary import Kind
-from aiohikvision.isapi.wire.faults import BridgeFault
+from aiohikvision.models.detections import Detection
+from aiohikvision.models.io import Port, PortKind
+from aiohikvision.parsers.vocabulary import Kind
+from aiohikvision.services.detections import Detections
+from aiohikvision.services.io import IO
+from aiohikvision.services.privacy import Privacy
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
@@ -18,6 +20,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import DOMAIN
 from .entity import ImageSettingEntity, PolledEntity, add_entities, image_entities
 from .runtime.bridge import DeviceBridge
+from .runtime.faults import BridgeFault
+from .runtime.profile import IoPort
 
 PARALLEL_UPDATES = 1
 
@@ -69,7 +73,7 @@ class PrivacyMaskSwitch(PolledEntity, SwitchEntity):
         super().__init__(bridge, channel_id, "switch_privacy_mask")
 
     @property
-    def _state(self) -> privacy.PrivacyState | None:
+    def _state(self) -> Any | None:
         return self.coordinator.data.privacy.get(self.channel_id)
 
     @property
@@ -83,7 +87,8 @@ class PrivacyMaskSwitch(PolledEntity, SwitchEntity):
 
     async def _apply(self, on: bool) -> None:
         try:
-            state = await privacy.switch(self.bridge.link, self.channel_id, on)
+            # The device the mask was found on at discovery, also for channels reached directly.
+            state = await Privacy(self.bridge.link).switch(int(self.channel_id), on=on)
         except BridgeFault as err:
             _raise_write_error(err)
             return
@@ -106,7 +111,7 @@ class DetectionSwitch(PolledEntity, SwitchEntity):
         self._attr_translation_key = f"{kind.value}_detection"
 
     @property
-    def _state(self) -> detection.DetectionState | None:
+    def _state(self) -> Any | None:
         return self.coordinator.data.detections.get((self.channel_id, self._kind))
 
     @property
@@ -128,7 +133,15 @@ class DetectionSwitch(PolledEntity, SwitchEntity):
     async def _apply(self, on: bool) -> None:
         link, remote = self.bridge.detection_route(self.channel_id, self._kind)
         try:
-            state = await detection.switch(link, self._kind, remote, on)
+            await Detections(link).switch(Detection(self._kind.value), int(remote), on=on)
+            state = await Detections(link).read(Detection(self._kind.value), int(remote))
+            if state is None:
+                # The change could not be read back: told like a write that did not take.
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="write_failed",
+                    translation_placeholders={"reason": "VerifyMismatch"},
+                )
         except BridgeFault as err:
             _raise_write_error(err)
             return
@@ -157,7 +170,17 @@ class AlarmOutputSwitch(PolledEntity, SwitchEntity):
 
     async def _apply(self, on: bool) -> None:
         try:
-            await io.set_output(self.bridge.link, self._port, on)
+            link = self.bridge.link
+            port = Port(
+                PortKind.OUTPUT,
+                int(self._port.port_id),
+                self._port.name,
+                self._port.proxied,
+                self._port.channel_id,
+            )
+            if self._port.proxied and self._port.channel_id:
+                link = self.bridge.route(self._port.channel_id)[0]
+            await IO(link).switch(port, on=on)
         except BridgeFault as err:
             _raise_write_error(err)
             return
@@ -219,10 +242,19 @@ class InputArmSwitch(PolledEntity, SwitchEntity):
             # The camera connection is down; the recorder's input of that id is another input.
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="setting_inactive")
         try:
-            await io.set_armed(link, self._port_id, on)
+            port = Port(PortKind.INPUT, int(self._port_id))
+            await IO(link).arm(port, on=on)
+            armed = await IO(link).armed()
         except BridgeFault as err:
             _raise_write_error(err)
             return
+        if (armed or {}).get(self._port_id) is not on:
+            # Read back as before 0.2: a device that keeps its value has not taken the change.
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="write_failed",
+                translation_placeholders={"reason": "VerifyMismatch"},
+            )
         self.coordinator.data.armed[self._key] = on
         self.async_write_ha_state()
 

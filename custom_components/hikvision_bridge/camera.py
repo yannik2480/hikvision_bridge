@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-from aiohikvision.isapi.model.inventory import StreamSpec
-from aiohikvision.isapi.wire.faults import BridgeFault, DeviceRejected, Unsupported, detail
+from aiohikvision.isapi.wire.faults import DeviceRejected, Unsupported, detail
 from aiohikvision.isapi.wire.link import IsapiLink
 from aiohikvision.isapi.wire.scrub import scrubbed_logger
 from homeassistant.components.camera import Camera, CameraEntityFeature
@@ -25,7 +24,9 @@ from .const import (
 )
 from .entity import BridgeEntity, add_entities
 from .runtime.bridge import DeviceBridge
+from .runtime.faults import BridgeFault
 from .runtime.live import LiveRelay
+from .runtime.profile import StreamSpec
 
 _LOGGER = scrubbed_logger(__name__)
 PARALLEL_UPDATES = 0

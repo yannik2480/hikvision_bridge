@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from aiohikvision.isapi.model.features.storage import HEALTHY
-from aiohikvision.isapi.model.inventory import IoPort
-from aiohikvision.isapi.model.vocabulary import Kind
+from aiohikvision.parsers.vocabulary import Kind
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
@@ -18,6 +16,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import CONF_ENTRY_KIND, KIND_CLOUD, OPT_TARGET_SENSORS
 from .entity import PolledEntity, PushEntity, add_entities, drop_entities
 from .runtime.bridge import MAIN_FEED, DeviceBridge
+from .runtime.profile import IoPort
 from .runtime.router import DEVICE_SCOPE, signal_state
 
 PARALLEL_UPDATES = 0
@@ -174,7 +173,7 @@ class StorageProblemSensor(PolledEntity, BinarySensorEntity):
     def is_on(self) -> bool:
         if self.bridge.router.is_active(DEVICE_SCOPE, Kind.STORAGE.value):
             return True
-        return any(unit.status not in HEALTHY for unit in self.coordinator.data.storage)
+        return not all(unit.healthy for unit in self.coordinator.data.storage)
 
 
 class IllegalLoginSensor(PushEntity, BinarySensorEntity):

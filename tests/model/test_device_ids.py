@@ -3,30 +3,17 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
-from aiohikvision.isapi.model import discover
-from aiohikvision.isapi.model.features import io, linkage, ptz
-from aiohikvision.isapi.model.inventory import IoPort
 from aiohikvision.isapi.wire.feed import FeedFrame
 from aiohikvision.isapi.wire.xmlview import parse
-import pytest
+from aiohikvision.models.io import PortKind
+from aiohikvision.parsers.ids import seg
+from aiohikvision.parsers.io import parse_armed, parse_ports
+from aiohikvision.services.linkage import parse_triggers
 
 from custom_components.hikvision_bridge.runtime.hookin import WEBHOOK_TOLERANCE, FreshnessGate
 
 NS = 'xmlns="http://www.isapi.org/ver20/XMLSchema"'
-
-
-class RecordingLink:
-    def __init__(self) -> None:
-        self.paths: list[str] = []
-
-    async def write_xml(self, path: str, body: str, **_: Any) -> None:
-        self.paths.append(path)
-
-    async def read_xml(self, path: str, **_: Any) -> None:
-        self.paths.append(path)
-        return None
 
 
 def test_io_ports_with_path_tricks_are_ignored() -> None:
@@ -37,24 +24,19 @@ def test_io_ports_with_path_tricks_are_ignored() -> None:
         "<IOInputPort><id>1?x=1</id></IOInputPort>"
         "</IOInputPortList>"
     )
-    assert list(io.parse_ports(doc, output=False)) == ["1"]
-    assert list(io.parse_armed(doc)) == []  # no <enabled> given for the safe one
+    assert [port.id for port in parse_ports(doc, PortKind.INPUT)] == [1]
+    assert parse_armed(doc) == {}  # no <enabled> given for the safe one
 
 
 def test_proxy_and_local_channel_ids_must_be_numeric() -> None:
     proxy = parse(
-        f"<InputProxyChannelList {NS}>"
-        "<InputProxyChannel><id>2</id></InputProxyChannel>"
-        "<InputProxyChannel><id>2/../../x</id></InputProxyChannel>"
-        "</InputProxyChannelList>"
+        f"<IOProxyInputPortList {NS}>"
+        "<IOProxyInputPort><id>201</id><IODescriptor>camera</IODescriptor></IOProxyInputPort>"
+        "<IOProxyInputPort><id>2/../../x</id><IODescriptor>camera</IODescriptor></IOProxyInputPort>"
+        "</IOProxyInputPortList>"
     )
-    assert list(discover._proxy_channels(proxy, None)) == ["2"]
-    local = parse(
-        f"<VideoInputChannelList {NS}>"
-        "<VideoInputChannel><id>1%2f..</id></VideoInputChannel>"
-        "</VideoInputChannelList>"
-    )
-    assert discover._local_channels(local) == {}
+    ports = parse_ports(proxy, PortKind.INPUT, proxy=True)
+    assert [(port.id, port.channel) for port in ports] == [(201, "2")]
 
 
 def test_trigger_ids_are_tokens() -> None:
@@ -64,17 +46,12 @@ def test_trigger_ids_are_tokens() -> None:
         "<EventTrigger><id>../x</id><eventType>VMD</eventType></EventTrigger>"
         "</EventTriggerList>"
     )
-    assert [t.trigger_id for t in linkage.parse_triggers(doc)] == ["VMD-1"]
+    assert [t.trigger_id for t in parse_triggers(doc)] == ["VMD-1"]
 
 
-@pytest.mark.asyncio
-async def test_ids_are_percent_encoded_in_paths() -> None:
-    link = RecordingLink()
-    await io.set_output(link, IoPort(port_id="a/b?c", output=True, name=None), True)  # type: ignore[arg-type]
-    await ptz.goto_preset(link, "1/../2", "3#")  # type: ignore[arg-type]
-    assert link.paths[0] == "/ISAPI/System/IO/outputs/a%2Fb%3Fc/trigger"
-    assert "/.." not in link.paths[1]
-    assert link.paths[1].endswith("/presets/3%23/goto")
+def test_ids_are_percent_encoded_in_paths() -> None:
+    assert seg("1/../2") == "1%2F..%2F2"
+    assert seg("3#") == "3%23"
 
 
 def _frame(device_time: datetime | None, raw_type: str = "VMD", state: str = "active") -> FeedFrame:

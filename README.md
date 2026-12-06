@@ -492,6 +492,7 @@ actions:
 | Camera | DS-2DE5425IW-AE(T5)(B) | V5.8.13 build 260402 |
 | Camera | DS-2CD2023G2-IU | V5.7.0 build 241023 |
 | Camera | DS-I253M(C) | V5.7.3 build 260403 |
+| Doorbell | DS-KD8003-IME1(B) (Video Intercom Door Station) | V3.7.3 build 260915 |
 | Doorbell | DS-KV6113-PE1(C) (Villa Door Station) | V3.7.0 |
 
 Other ISAPI devices should work; please report models that do or do not.

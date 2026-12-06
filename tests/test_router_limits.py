@@ -3,10 +3,10 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from aiohikvision.isapi.model.inventory import ChannelSource
 from aiohikvision.isapi.wire.feed import FeedFrame
 
 from custom_components.hikvision_bridge.runtime import router as router_module
+from custom_components.hikvision_bridge.runtime.profile import ChannelSource
 from custom_components.hikvision_bridge.runtime.raw_events import DYN_KEY
 from custom_components.hikvision_bridge.runtime.router import EventRouter, Origin
 

@@ -7,16 +7,11 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
-from aiohikvision.isapi.model.features import (
-    VerifyMismatch,
-    linkage,
-    patch_and_verify,
-    ptz,
-    recordings,
-)
-from aiohikvision.isapi.model.vocabulary import Kind
-from aiohikvision.isapi.wire.faults import BridgeFault
+from aiohikvision import VerifyMismatch, patch_and_verify
 from aiohikvision.isapi.wire.scrub import scrub_text
+from aiohikvision.parsers.vocabulary import Kind
+from aiohikvision.services.linkage import ensure_center
+from aiohikvision.services.media import Ptz
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_DEVICE_ID, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
@@ -30,6 +25,8 @@ from yarl import URL
 
 from . import retention
 from .const import DOMAIN, OPT_WEBHOOK_ID
+from .runtime import recordings
+from .runtime.faults import BridgeFault
 
 FIELD_DRY_RUN = "dry_run"
 FIELD_KINDS = "kinds"
@@ -113,7 +110,7 @@ async def _add_center_links(call: ServiceCall) -> ServiceResponse:
         if kinds and trigger.kind not in kinds:
             continue
         try:
-            if await linkage.ensure_center(bridge.link, trigger.trigger_id, dry_run=dry_run):
+            if await ensure_center(bridge.link, trigger.trigger_id, dry_run=dry_run):
                 changed.append(trigger.trigger_id)
         except BridgeFault as err:
             raise _fail(err) from err
@@ -168,13 +165,12 @@ async def _ptz_move(call: ServiceCall) -> None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="channel_needed")
     link, remote = bridge.route(channel)
     try:
-        await ptz.move(
-            link,
-            remote,
-            call.data[FIELD_PAN],
-            call.data[FIELD_TILT],
-            call.data[FIELD_ZOOM],
+        await Ptz(link).move_for(
             call.data[FIELD_DURATION],
+            int(remote),
+            pan=call.data[FIELD_PAN],
+            tilt=call.data[FIELD_TILT],
+            zoom=call.data[FIELD_ZOOM],
         )
     except BridgeFault as err:
         raise _fail(err) from err
@@ -186,7 +182,7 @@ async def _ptz_preset(call: ServiceCall) -> None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="channel_needed")
     link, remote = bridge.route(channel)
     try:
-        await ptz.goto_preset(link, remote, str(call.data[FIELD_PRESET]))
+        await Ptz(link).goto(int(call.data[FIELD_PRESET]), int(remote))
     except BridgeFault as err:
         raise _fail(err) from err
 

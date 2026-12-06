@@ -5,13 +5,12 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from aiohikvision.isapi.model.features import recordings
 from aiohikvision.isapi.wire.xmlview import parse
 import pytest
 
 from custom_components.hikvision_bridge.runtime import spool
 from custom_components.hikvision_bridge.views import _byte_range, recording_url
-from tests.model.test_recordings import program_stream, result
+from tests.model.test_recordings import parse_results, program_stream, result
 from tests.test_playback import CLIPS, _setup, fake_ffmpeg  # noqa: F401
 
 
@@ -188,7 +187,7 @@ def test_byte_range_header(header: str | None, expected: tuple | None) -> None:
 async def test_streamed_mp4_answers_byte_ranges(hass, serve, hass_client) -> None:
     """Seeking: the player asks for ranges of the converted MP4, answered from the spool."""
     _, entry = await _setup(hass, serve, program_stream())
-    uri = recordings.parse_results(parse(result(CLIPS, "OK")), "101")[0][0].playback_uri
+    uri = parse_results(parse(result(CLIPS, "OK")))[0][0].playback_uri
     client = await hass_client()
     path = recording_url(entry.entry_id, "1", "card", "mp4", uri)
 

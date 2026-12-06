@@ -5,12 +5,12 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from aiohikvision.isapi.model.inventory import ChannelProfile, DeviceProfile
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from ..const import DOMAIN
+from .profile import ChannelProfile, DeviceProfile
 
 VENDOR = "Hikvision"
 _UNSAFE = re.compile(r"[^a-z0-9]+")
@@ -57,7 +57,7 @@ def main_device_fields(profile: DeviceProfile, base_url: str) -> dict[str, Any]:
         "model": identity.model,
         "name": identity.name,
         "serial_number": identity.serial or None,
-        "sw_version": " ".join(p for p in (identity.firmware, identity.firmware_build) if p),
+        "sw_version": str(identity.firmware),
         "hw_version": identity.hardware,
         "configuration_url": base_url,
     }

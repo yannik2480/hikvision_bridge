@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from aiohikvision.isapi.model.features import intercom, ptz
-from aiohikvision.isapi.wire.faults import BridgeFault
+from aiohikvision.services.intercom.capabilities import remote_open_door
+from aiohikvision.services.media import Ptz
 from homeassistant.components.button import ButtonDeviceClass, ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
@@ -14,6 +14,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import CONF_ENTRY_KIND, DOMAIN, KIND_CLOUD
 from .entity import BridgeEntity, add_entities, drop_entities
 from .runtime.bridge import DeviceBridge
+from .runtime.faults import BridgeFault
 
 PARALLEL_UPDATES = 1
 
@@ -48,7 +49,14 @@ async def async_setup_entry(
             (channel.channel_id, f"ptz_{direction}")
             for channel in bridge.profile.channels.values()
             if channel.online is not False
-            for direction in ptz.DIRECTIONS
+            for direction in (
+                "pan_left",
+                "pan_right",
+                "tilt_up",
+                "tilt_down",
+                "zoom_in",
+                "zoom_out",
+            )
             if channel.ptz is None or direction not in channel.ptz.directions
         ),
     )
@@ -100,7 +108,7 @@ class PtzButton(BridgeEntity, ButtonEntity):
     async def async_press(self) -> None:
         link, remote = self.bridge.route(self.channel_id)
         try:
-            await ptz.step(link, remote, self.direction)
+            await Ptz(link).step(self.direction, int(remote))
         except BridgeFault as err:
             raise _fail(err) from err
 
@@ -117,6 +125,6 @@ class DoorUnlockButton(BridgeEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         try:
-            await intercom.remote_open_door(self.bridge.link, self._door_no)
+            await remote_open_door(self.bridge.link, self._door_no)
         except BridgeFault as err:
             raise _fail(err) from err

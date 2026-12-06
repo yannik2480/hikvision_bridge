@@ -6,15 +6,16 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 import re
 
-from aiohikvision.isapi.model.features import recordings
-from aiohikvision.isapi.wire.faults import BridgeFault
 from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
-from aiohikvision.isapi.wire.xmlview import parse
+from aiohikvision.isapi.wire.xmlview import XmlNode, parse
+from aiohikvision.media.program_stream import HEADER_MAGIC
+from aiohikvision.parsers.media import SEARCH, TIME, parse_search
 import aiohttp
 from aiohttp import web
 import pytest
 
-from custom_components.hikvision_bridge.runtime import playback
+from custom_components.hikvision_bridge.runtime import playback, recordings
+from custom_components.hikvision_bridge.runtime.faults import BridgeFault
 from tests.fakedevice import FakeDevice
 
 T0 = datetime(2026, 3, 1, 8, 0, tzinfo=UTC)
@@ -48,6 +49,14 @@ def result(items: list[str], status: str) -> str:
     )
 
 
+def parse_results(
+    document: XmlNode, wall: timedelta = timedelta(0)
+) -> tuple[list[recordings.Recording], bool]:
+    """A page of a search as the Bridge sees its recordings, and whether more follow."""
+    found, more = parse_search(document, wall)
+    return [recordings.from_library(item, "101") for item in found], more
+
+
 CLIPS = [
     match(T0, 10, "timing", "a"),
     match(T0 + timedelta(minutes=10), 10, "timing", "b"),
@@ -72,7 +81,7 @@ def searcher(items: list[str], page: int | None) -> callable:
 
 
 def test_parse_results() -> None:
-    found, more = recordings.parse_results(parse(result(CLIPS, "MORE")), "101")
+    found, more = parse_results(parse(result(CLIPS, "MORE")))
     assert more
     assert [r.kind for r in found] == ["continuous", "continuous", "motion"]
     first = found[0]
@@ -87,6 +96,7 @@ def test_kinds_and_times() -> None:
     assert recordings.kind_of("recordType.meta.std-cgi.com/VMD") == "motion"
     assert recordings.kind_of("recordType.meta.hikvision.com/AlarmInput") == "alarm"
     assert recordings.kind_of("recordType.meta.hikvision.com/lineDetection") == "event"
+    assert recordings.kind_of("continuous") == "continuous"
     assert recordings.kind_of("recordType.meta.hikvision.com/unheard") == "other"
     assert recordings.kind_of(None) == "other"
     assert recordings.parse_time("20260301T080000Z") == T0
@@ -96,25 +106,10 @@ def test_kinds_and_times() -> None:
     assert recordings.track_of("2") == "201"
 
 
-def test_parse_days() -> None:
-    document = parse(
-        "<trackDailyDistribution><dayList>"
-        "<day><id>1</id><dayOfMonth>1</dayOfMonth><record>true</record></day>"
-        "<day><id>2</id><dayOfMonth>2</dayOfMonth><record>false</record></day>"
-        "<day><id>3</id><dayOfMonth>3</dayOfMonth><record>true</record>"
-        "<recordType>time</recordType></day>"
-        "</dayList></trackDailyDistribution>"
-    )
-    assert recordings.parse_days(document) == [1, 3]
-    # A bare status answer is no calendar.
-    status = parse("<ResponseStatus><statusCode>1</statusCode></ResponseStatus>")
-    assert recordings.parse_days(status) is None
-
-
 @pytest.mark.parametrize("page", [1, 2, None])
 async def test_search_pages(serve, page: int | None) -> None:
     device = FakeDevice("camera_g3")
-    device.responders[recordings.SEARCH_PATH] = searcher(CLIPS, page)
+    device.responders[SEARCH] = searcher(CLIPS, page)
     server = await serve(device)
     async with aiohttp.ClientSession() as session:
         link = IsapiLink(
@@ -127,19 +122,9 @@ async def test_search_pages(serve, page: int | None) -> None:
         )
     assert [r.name for r in found] == ["a", "b", "c"]
     assert [r.name for r in later] == ["b"]
-    searches = [w for w in device.writes if w[1] == recordings.SEARCH_PATH]
+    searches = [w for w in device.writes if w[1] == SEARCH]
     assert "<trackID>101</trackID>" in searches[0][2]
     assert "<startTime>2026-03-01T08:00:00Z</startTime>" in searches[0][2]
-
-
-def test_wall_offset_of() -> None:
-    now = datetime(2026, 10, 22, 14, 27, 46, tzinfo=UTC)
-    # Summer time on the wall clock although the stated zone says +01:00.
-    assert recordings.wall_offset_of("2026-10-22T16:27:44+01:00", now) == timedelta(hours=2)
-    assert recordings.wall_offset_of("2026-10-22T14:27:40Z", now) == timedelta(0)
-    assert recordings.wall_offset_of("2026-10-22T19:57:50", now) == timedelta(hours=5, minutes=30)
-    assert recordings.wall_offset_of(None, now) == timedelta(0)
-    assert recordings.wall_offset_of("garbage", now) == timedelta(0)
 
 
 def test_times_on_the_wall_clock() -> None:
@@ -149,16 +134,16 @@ def test_times_on_the_wall_clock() -> None:
     # A stated offset is taken as it is.
     assert recordings.parse_time("2026-03-01T09:00:00+01:00", wall) == T0
     assert recordings.compact(T0, wall) == "20260301T100000Z"
-    found, _ = recordings.parse_results(parse(result(CLIPS, "OK")), "101", wall)
+    found, _ = parse_results(parse(result(CLIPS, "OK")), wall)
     assert found[0].start == T0 - wall
 
 
 async def test_search_on_the_wall_clock(serve) -> None:
     """The device takes and gives times on its wall clock, two hours ahead of UTC here."""
     device = FakeDevice("camera_g3")
-    device.responders[recordings.SEARCH_PATH] = searcher(CLIPS, None)
+    device.responders[SEARCH] = searcher(CLIPS, None)
     wall_now = datetime.now(UTC) + timedelta(hours=2)
-    device.responders[recordings.TIME_PATH] = lambda _m, _b: web.Response(
+    device.responders[TIME] = lambda _m, _b: web.Response(
         text=f"<Time><localTime>{wall_now:%Y-%m-%dT%H:%M:%S}+01:00</localTime></Time>",
         content_type="application/xml",
     )
@@ -169,26 +154,10 @@ async def test_search_on_the_wall_clock(serve) -> None:
         )
         start = T0 - timedelta(hours=2)
         found = await recordings.search(link, "101", start, start + timedelta(hours=1))
-    searches = [w for w in device.writes if w[1] == recordings.SEARCH_PATH]
+    searches = [w for w in device.writes if w[1] == SEARCH]
     # The first search looks for recent recordings; without any the wall clock stays.
     assert "<startTime>2026-03-01T08:00:00Z</startTime>" in searches[-1][2]
     assert [r.start for r in found][:1] == [T0 - timedelta(hours=2)]
-
-
-def test_basis_of() -> None:
-    now = datetime(2026, 11, 1, 15, 48, tzinfo=UTC)
-    ahead, behind = timedelta(hours=2), timedelta(hours=-5)
-    # Ahead of UTC: an end in the "future" of UTC is on the wall clock, one at UTC's present
-    # is a real UTC recording in progress.
-    assert recordings.basis_of(now + ahead, now, ahead) is False
-    assert recordings.basis_of(now - timedelta(minutes=1), now, ahead) is True
-    assert recordings.basis_of(now - timedelta(hours=1), now, ahead) is None
-    # Behind UTC it's the other way round.
-    assert recordings.basis_of(now, now, behind) is True
-    assert recordings.basis_of(now + behind, now, behind) is False
-    assert recordings.basis_of(now + behind - timedelta(hours=1), now, behind) is None
-    assert recordings.basis_of(None, now, ahead) is None
-    assert recordings.basis_of(now, now, timedelta(0)) is None
 
 
 def recording_now(now: datetime) -> callable:
@@ -215,9 +184,9 @@ async def test_search_in_real_utc(serve, wall_hours: int) -> None:
     """Older cameras give real UTC although their wall clock is ahead or behind (issue 19)."""
     device = FakeDevice("camera_g3")
     now = datetime.now(UTC).replace(microsecond=0)
-    device.responders[recordings.SEARCH_PATH] = recording_now(now)
+    device.responders[SEARCH] = recording_now(now)
     wall_now = now + timedelta(hours=wall_hours)
-    device.responders[recordings.TIME_PATH] = lambda _m, _b: web.Response(
+    device.responders[TIME] = lambda _m, _b: web.Response(
         text=f"<Time><localTime>{wall_now:%Y-%m-%dT%H:%M:%S}</localTime></Time>",
         content_type="application/xml",
     )
@@ -229,7 +198,7 @@ async def test_search_in_real_utc(serve, wall_hours: int) -> None:
         found = await recordings.search(link, "101", now - timedelta(minutes=30), now)
         assert await recordings.wall_offset(link) == timedelta(0)
     assert [r.end for r in found] == [now - timedelta(minutes=20), now - timedelta(minutes=10), now]
-    searches = [w for w in device.writes if w[1] == recordings.SEARCH_PATH]
+    searches = [w for w in device.writes if w[1] == SEARCH]
     assert f"<endTime>{now:%Y-%m-%dT%H:%M:%SZ}</endTime>" in searches[-1][2]
 
 
@@ -238,8 +207,8 @@ async def test_search_on_the_wall_clock_while_recording(serve) -> None:
     device = FakeDevice("camera_g3")
     now = datetime.now(UTC).replace(microsecond=0)
     wall = timedelta(hours=2)
-    device.responders[recordings.SEARCH_PATH] = recording_now(now + wall)
-    device.responders[recordings.TIME_PATH] = lambda _m, _b: web.Response(
+    device.responders[SEARCH] = recording_now(now + wall)
+    device.responders[TIME] = lambda _m, _b: web.Response(
         text=f"<Time><localTime>{now + wall:%Y-%m-%dT%H:%M:%S}</localTime></Time>",
         content_type="application/xml",
     )
@@ -258,27 +227,8 @@ def program_stream(*, scrambled: bool = False, codec: str = "hevc") -> bytes:
     flags = 0xAC if scrambled else 0x8C
     nal = b"\x00\x00\x00\x01\x40\x01" if codec == "hevc" else b"\x00\x00\x00\x01\x67\x64"
     packet = b"\x00\x00\x01\xe0\x00\x20" + bytes([flags, 0x80, 0x05]) + b"\x21\x00\x01\x00\x01"
-    header = recordings.HEADER_MAGIC + b"\x01\x02" + bytes(34)
+    header = HEADER_MAGIC + b"\x01\x02" + bytes(34)
     return header + b"\x00\x00\x01\xba" + bytes(10) + (packet + nal + bytes(16)) * 3
-
-
-def test_inspect_head() -> None:
-    clean = recordings.inspect_head(program_stream())
-    assert clean == recordings.MediaHead(header=True, codec="hevc", scrambled=False)
-    assert recordings.inspect_head(program_stream(codec="h264")).codec == "h264"
-    assert recordings.inspect_head(program_stream(scrambled=True)).scrambled
-    assert recordings.strip_header(program_stream())[:4] == b"\x00\x00\x01\xba"
-    # Downloads by time put 24 more bytes before the header.
-    wrapped = b"\x00\x00\x00\x40" + bytes(16) + b"\x00\x00\x00\x28" + program_stream()
-    assert recordings.inspect_head(wrapped).header
-    assert recordings.strip_header(wrapped) == recordings.strip_header(program_stream())
-    assert recordings.strip_header(b"\x00\x00\x01\xba") == b"\x00\x00\x01\xba"
-    # ffmpeg gets the header first: it tells the audio format.
-    assert recordings.file_header(wrapped) == program_stream()[:40]
-    assert recordings.for_ffmpeg(wrapped) == program_stream()
-    assert recordings.for_ffmpeg(program_stream()) == program_stream()
-    assert recordings.file_header(b"\x00\x00\x01\xba") == b""
-    assert recordings.for_ffmpeg(b"\x00\x00\x01\xba") == b"\x00\x00\x01\xba"
 
 
 def test_ffmpeg_args() -> None:
@@ -304,7 +254,7 @@ def test_ffmpeg_args() -> None:
 
 
 def test_trim() -> None:
-    found, _ = recordings.parse_results(parse(result(CLIPS, "OK")), "101")
+    found, _ = parse_results(parse(result(CLIPS, "OK")))
     first = found[0]
     assert playback.trim(first, T0 + timedelta(minutes=2), T0 + timedelta(minutes=5)) == (
         120.0,
@@ -317,51 +267,13 @@ def test_trim() -> None:
     )
 
 
-def test_basis_from_events() -> None:
-    wall = timedelta(hours=2)
-    event = datetime(2026, 11, 1, 15, 48, 45, tzinfo=UTC)
-
-    def clip(start: datetime) -> recordings.Recording:
-        return recordings.Recording("101", start, start + timedelta(seconds=40), "motion", "u")
-
-    # The clip holds the event at its real time: real UTC; shifted by the offset: wall clock.
-    assert recordings.basis_from_events([clip(event - timedelta(seconds=5))], [event], wall)
-    assert (
-        recordings.basis_from_events([clip(event + wall - timedelta(seconds=5))], [event], wall)
-        is False
-    )
-    # Unrelated clips or long files that hold it both ways tell nothing.
-    assert recordings.basis_from_events([clip(event - timedelta(hours=1))], [event], wall) is None
-    long = recordings.Recording("101", event - wall, event + wall + wall, "continuous", "u")
-    assert recordings.basis_from_events([long], [event], wall) is None
-    assert recordings.basis_from_events([clip(event)], [], wall) is None
-
-
-def test_basis_from_events_with_many_clips() -> None:
-    """Busy motion cameras: some events fit the wrong way by chance; the clear majority wins."""
-    wall = timedelta(hours=2)
-    events = [datetime(2026, 11, 1, 10, tzinfo=UTC) + timedelta(minutes=17 * i) for i in range(6)]
-
-    def clip(start: datetime) -> recordings.Recording:
-        return recordings.Recording("101", start, start + timedelta(seconds=20), "motion", "u")
-
-    real = [clip(moment - timedelta(seconds=5)) for moment in events]
-    # One clip happens to lie where the first event would be on the wall clock.
-    chance = clip(events[0] + wall - timedelta(seconds=5))
-    assert recordings.basis_from_events([*real, chance], events, wall)
-    shifted = [clip(moment + wall - timedelta(seconds=5)) for moment in events]
-    assert recordings.basis_from_events([*shifted, clip(events[1])], events, wall) is False
-    # Evenly split: no answer.
-    assert recordings.basis_from_events([*real[:3], *shifted[3:]], events, wall) is None
-
-
 async def test_fixed_basis_is_not_learned(serve) -> None:
     """The clock set in the options wins over what the recordings suggest."""
     device = FakeDevice("camera_g3")
     now = datetime.now(UTC).replace(microsecond=0)
     wall = timedelta(hours=2)
-    device.responders[recordings.SEARCH_PATH] = recording_now(now)
-    device.responders[recordings.TIME_PATH] = lambda _m, _b: web.Response(
+    device.responders[SEARCH] = recording_now(now)
+    device.responders[TIME] = lambda _m, _b: web.Response(
         text=f"<Time><localTime>{now + wall:%Y-%m-%dT%H:%M:%S}</localTime></Time>",
         content_type="application/xml",
     )
@@ -394,9 +306,9 @@ async def test_motion_recordings_in_real_utc(serve) -> None:
         chosen = [clip] if start <= wanted <= end else []
         return web.Response(text=result(chosen, "OK"), content_type="application/xml")
 
-    device.responders[recordings.SEARCH_PATH] = respond
+    device.responders[SEARCH] = respond
     wall_now = now + timedelta(hours=2)
-    device.responders[recordings.TIME_PATH] = lambda _m, _b: web.Response(
+    device.responders[TIME] = lambda _m, _b: web.Response(
         text=f"<Time><localTime>{wall_now:%Y-%m-%dT%H:%M:%S}+02:00</localTime></Time>",
         content_type="application/xml",
     )
@@ -414,11 +326,11 @@ async def test_motion_recordings_in_real_utc(serve) -> None:
 async def test_recent_search_reuses_a_search_of_the_span(serve) -> None:
     """A seek after the timeline search of its day asks the device no more."""
     device = FakeDevice("camera_g3")
-    device.responders[recordings.SEARCH_PATH] = searcher(CLIPS, len(CLIPS))
+    device.responders[SEARCH] = searcher(CLIPS, len(CLIPS))
     server = await serve(device)
 
     def searches() -> int:
-        return len([w for w in device.writes if w[1] == recordings.SEARCH_PATH])
+        return len([w for w in device.writes if w[1] == SEARCH])
 
     async with aiohttp.ClientSession() as session:
         link = IsapiLink(
@@ -449,21 +361,21 @@ async def test_recent_search_reuses_a_search_of_the_span(serve) -> None:
 
 async def test_recent_search_shares_a_running_search(serve) -> None:
     device = FakeDevice("camera_g3")
-    device.responders[recordings.SEARCH_PATH] = searcher(CLIPS, len(CLIPS))
+    device.responders[SEARCH] = searcher(CLIPS, len(CLIPS))
     server = await serve(device)
     async with aiohttp.ClientSession() as session:
         link = IsapiLink(
             session, Endpoint(server.host, server.port), device.username, device.password
         )
-        await recordings.learn_basis(link, "101")
-        asked = len([w for w in device.writes if w[1] == recordings.SEARCH_PATH])
+        await recordings._service(link).learn_basis("101")
+        asked = len([w for w in device.writes if w[1] == SEARCH])
         day, within = await asyncio.gather(
             recordings.recent_search(link, "101", T0, T0 + timedelta(hours=2), fresh=True),
             recordings.recent_search(
                 link, "101", T0 + timedelta(minutes=15), T0 + timedelta(minutes=20)
             ),
         )
-    assert len([w for w in device.writes if w[1] == recordings.SEARCH_PATH]) == asked + 1
+    assert len([w for w in device.writes if w[1] == SEARCH]) == asked + 1
     assert [r.name for r in within] == ["b"]
     assert len(day) == 3
 
@@ -471,19 +383,19 @@ async def test_recent_search_shares_a_running_search(serve) -> None:
 async def test_recent_search_shares_a_fresh_search_still_running(serve) -> None:
     """The minute refresh while the day is still searched waits for that search (issue 18)."""
     device = FakeDevice("camera_g3")
-    device.responders[recordings.SEARCH_PATH] = searcher(CLIPS, len(CLIPS))
+    device.responders[SEARCH] = searcher(CLIPS, len(CLIPS))
     server = await serve(device)
     async with aiohttp.ClientSession() as session:
         link = IsapiLink(
             session, Endpoint(server.host, server.port), device.username, device.password
         )
-        await recordings.learn_basis(link, "101")
-        asked = len([w for w in device.writes if w[1] == recordings.SEARCH_PATH])
+        await recordings._service(link).learn_basis("101")
+        asked = len([w for w in device.writes if w[1] == SEARCH])
         first, second = await asyncio.gather(
             recordings.recent_search(link, "101", T0, T0 + timedelta(hours=2), fresh=True),
             recordings.recent_search(link, "101", T0, T0 + timedelta(hours=2), fresh=True),
         )
-    assert len([w for w in device.writes if w[1] == recordings.SEARCH_PATH]) == asked + 1
+    assert len([w for w in device.writes if w[1] == SEARCH]) == asked + 1
     assert first == second
     assert len(first) == 3
 
@@ -495,8 +407,8 @@ async def test_recent_search_while_the_clock_is_looked_for(serve) -> None:
     """
     device = FakeDevice("camera_g3")
     now = datetime.now(UTC).replace(microsecond=0)
-    device.responders[recordings.SEARCH_PATH] = recording_now(now)
-    device.responders[recordings.TIME_PATH] = lambda _m, _b: web.Response(
+    device.responders[SEARCH] = recording_now(now)
+    device.responders[TIME] = lambda _m, _b: web.Response(
         text=f"<Time><localTime>{now + timedelta(hours=2):%Y-%m-%dT%H:%M:%S}</localTime></Time>",
         content_type="application/xml",
     )
@@ -515,7 +427,7 @@ async def test_recent_search_while_the_clock_is_looked_for(serve) -> None:
         )
         assert await recordings.wall_offset(link) == timedelta(0)
     # One search to find the clock, one of the day.
-    assert len([w for w in device.writes if w[1] == recordings.SEARCH_PATH]) == 2
+    assert len([w for w in device.writes if w[1] == SEARCH]) == 2
     assert len(day) == 6
     assert [r.name for r in seek] == ["r2", "r1"]
 
@@ -536,8 +448,8 @@ async def test_recent_search_forgets_a_failed_search(serve) -> None:
         link = IsapiLink(
             session, Endpoint(server.host, server.port), device.username, device.password
         )
-        await recordings.learn_basis(link, "101")
-        device.responders[recordings.SEARCH_PATH] = flaky
+        await recordings._service(link).learn_basis("101")
+        device.responders[SEARCH] = flaky
         with pytest.raises(BridgeFault):
             await recordings.recent_search(link, "101", T0, T0 + timedelta(hours=1))
         found = await recordings.recent_search(link, "101", T0, T0 + timedelta(hours=1))
@@ -555,11 +467,11 @@ async def test_recent_search_of_today_asks_only_for_its_last_minutes(
         match(now - timedelta(minutes=3), 5, "motion", "b"),
     ]
     device = FakeDevice("camera_g3")
-    device.responders[recordings.SEARCH_PATH] = searcher(clips, 10)
+    device.responders[SEARCH] = searcher(clips, 10)
     server = await serve(device)
 
     def asked() -> list[str]:
-        return [w[2] for w in device.writes if w[1] == recordings.SEARCH_PATH]
+        return [w[2] for w in device.writes if w[1] == SEARCH]
 
     async with aiohttp.ClientSession() as session:
         link = IsapiLink(
@@ -579,3 +491,20 @@ async def test_recent_search_of_today_asks_only_for_its_last_minutes(
         monkeypatch.setattr(recordings, "FULL_SEARCH_SECONDS", 0)
         await recordings.recent_search(link, "101", day_start, day_end, fresh=True)
         assert f"<startTime>{day_start:%Y-%m-%dT%H:%M:%SZ}" in asked()[-1]
+
+
+@pytest.mark.parametrize(
+    ("descriptor", "kind"),
+    [
+        ("CMR", "continuous"),
+        ("http://www.hikvision.com/2026/VMD", "motion"),
+        ("faceDetection", "event"),
+        ("humanRecognition", "event"),
+        ("vehicleDetection", "event"),
+        ("eventTrigger", "event"),
+        ("unknownThing", "other"),
+        (None, "other"),
+    ],
+)
+def test_the_kind_of_a_recording(descriptor: str | None, kind: str) -> None:
+    assert recordings.kind_of(descriptor) == kind

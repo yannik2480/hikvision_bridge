@@ -5,9 +5,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from aiohikvision.isapi.model.features.health import DeviceHealth
-from aiohikvision.isapi.model.inventory import StorageUnit
-from aiohikvision.isapi.model.vocabulary import Kind
+from aiohikvision.parsers.vocabulary import Kind
+from aiohikvision.services.health import DeviceHealth
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -22,6 +21,7 @@ from homeassistant.util import dt as dt_util
 from .entity import PolledEntity, PushEntity, add_entities, drop_entities
 from .runtime import identity
 from .runtime.bridge import DeviceBridge
+from .runtime.profile import StorageUnit
 
 PARALLEL_UPDATES = 0
 
