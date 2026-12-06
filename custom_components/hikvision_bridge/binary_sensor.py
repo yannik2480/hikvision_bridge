@@ -13,8 +13,9 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import CONF_ENTRY_KIND, KIND_CLOUD, OPT_TARGET_SENSORS
+from .const import CONF_ENTRY_KIND, KIND_CLOUD, OPT_DOOR_CONTACT_INVERTED, OPT_TARGET_SENSORS
 from .entity import PolledEntity, PushEntity, add_entities, drop_entities
+from .runtime import door_contacts
 from .runtime.bridge import MAIN_FEED, DeviceBridge
 from .runtime.profile import IoPort
 from .runtime.router import DEVICE_SCOPE, signal_state
@@ -74,6 +75,10 @@ async def async_setup_entry(
         entities.append(StreamEncryptionSensor(bridge))
     if profile.intercom and profile.intercom.has_call_status:
         entities.append(DoorbellRingingSensor(bridge))
+    entities.extend(
+        DoorContactSensor(bridge, door_no, numbered=len(profile.door_contacts) > 1)
+        for door_no in profile.door_contacts
+    )
     if events:
         entities.append(EventLinkSensor(bridge))
     add_entities(bridge, async_add_entities, entities)
@@ -241,6 +246,26 @@ class RecordingSensor(PolledEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         return self.coordinator.data.recording.get(self.channel_id)
+
+
+class DoorContactSensor(PolledEntity, BinarySensorEntity):
+    """Whether a door of a door station stands open, from its door contact (#105)."""
+
+    _attr_device_class = BinarySensorDeviceClass.DOOR
+
+    def __init__(self, bridge: DeviceBridge, door_no: int, *, numbered: bool) -> None:
+        super().__init__(bridge, None, f"door_contact_{door_no}")
+        self._door_no = door_no
+        if numbered:
+            self._attr_translation_key = "door_contact_numbered"
+            self._attr_translation_placeholders = {"door": str(door_no)}
+        else:
+            self._attr_translation_key = "door_contact"
+
+    @property
+    def is_on(self) -> bool | None:
+        inverted = bool(self.bridge.entry.options.get(OPT_DOOR_CONTACT_INVERTED, False))
+        return door_contacts.is_open(self.coordinator.data.door_contacts, self._door_no, inverted)
 
 
 class DoorbellRingingSensor(PolledEntity, BinarySensorEntity):

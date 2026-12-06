@@ -56,6 +56,7 @@ from .const import (
     KIND_CLOUD,
     KIND_DEVICE,
     OPT_ACCESS_LOG_SECONDS,
+    OPT_DOOR_CONTACT_INVERTED,
     OPT_EVENT_PATH,
     OPT_HIDDEN_CHANNELS,
     OPT_HOLD_SECONDS,
@@ -621,6 +622,18 @@ def _panel_fields(hass: HomeAssistant) -> dict[Any, Any]:
     }
 
 
+def _door_contact_field(entry: ConfigEntry, options: Mapping[str, Any]) -> dict[Any, Any]:
+    """The polarity of the door contacts; only for a door station that reports them (#105)."""
+    profile = getattr(getattr(entry, "runtime_data", None), "profile", None)
+    if profile is None or not profile.door_contacts:
+        return {}
+    return {
+        vol.Required(
+            OPT_DOOR_CONTACT_INVERTED, default=options.get(OPT_DOOR_CONTACT_INVERTED, False)
+        ): bool
+    }
+
+
 def _hidden_channels_field(
     options: Mapping[str, Any], choices: list[selector.SelectOptionDict] | None
 ) -> dict[Any, Any]:
@@ -712,6 +725,7 @@ class BridgeOptionsFlow(OptionsFlowWithReload):
                     OPT_ACCESS_LOG_SECONDS,
                     default=options.get(OPT_ACCESS_LOG_SECONDS, DEFAULT_ACCESS_LOG_SECONDS),
                 ): vol.Coerce(int),
+                **_door_contact_field(self.config_entry, options),
                 vol.Required(
                     OPT_MEDIA_RETENTION_DAYS,
                     default=options.get(OPT_MEDIA_RETENTION_DAYS, DEFAULT_MEDIA_RETENTION_DAYS),

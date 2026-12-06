@@ -54,7 +54,7 @@ from ..const import (
     STREAM_SOURCE_RECORDER,
     SUBENTRY_CHANNEL_LINK,
 )
-from . import identity, raw_events, recordings
+from . import door_contacts, identity, raw_events, recordings
 from .faults import BridgeFault
 from .hookin import webhook_wanted
 from .live import LiveRelay
@@ -477,7 +477,7 @@ class DeviceBridge:
 
     def schedule_intercom_poll(self) -> None:
         caps = self.profile.intercom
-        if caps is None or not caps.has_call_status:
+        if caps is None or not (caps.has_call_status or self.profile.door_contacts):
             return
         self.entry.async_create_task(self.hass, self.async_poll_intercom(), "intercom_poll")
         unsubscribe = async_track_time_interval(self.hass, self._intercom_tick, INTERCOM_INTERVAL)
@@ -495,15 +495,11 @@ class DeviceBridge:
             return
         self._intercom_busy = True
         try:
-            status = await read_call_status(self.link)
-            if status is None:
-                return
-            current = self.refresher.data.call_status if self.refresher.data else None
-            if status in ("ringing", "on_call") and current not in ("ringing", "on_call"):
-                self.router.fire_doorbell()
-            if self.refresher.data is not None and self.refresher.data.call_status != status:
-                new_data = replace(self.refresher.data, call_status=status)
-                self.refresher.async_set_updated_data(new_data)
+            caps = self.profile.intercom
+            if caps is not None and caps.has_call_status:
+                await self._poll_call_status()
+            if self.profile.door_contacts:
+                await self._poll_door_contacts()
         except (BadCredentials, LockedOut) as err:
             if isinstance(err, LockedOut):
                 self.report_lockout(err)
@@ -513,6 +509,24 @@ class DeviceBridge:
             _LOGGER.debug("Intercom poll skipped: %s", type(err).__name__)
         finally:
             self._intercom_busy = False
+
+    async def _poll_call_status(self) -> None:
+        status = await read_call_status(self.link)
+        if status is None:
+            return
+        current = self.refresher.data.call_status if self.refresher.data else None
+        if status in ("ringing", "on_call") and current not in ("ringing", "on_call"):
+            self.router.fire_doorbell()
+        if self.refresher.data is not None and self.refresher.data.call_status != status:
+            new_data = replace(self.refresher.data, call_status=status)
+            self.refresher.async_set_updated_data(new_data)
+
+    async def _poll_door_contacts(self) -> None:
+        values = await door_contacts.read(self.link)
+        if self.refresher.data is not None and self.refresher.data.door_contacts != values:
+            self.refresher.async_set_updated_data(
+                replace(self.refresher.data, door_contacts=values)
+            )
 
     def schedule_access_log(self) -> None:
         """Door stations keep tamper, door and access events in a log instead of pushing them."""
