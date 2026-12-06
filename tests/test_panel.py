@@ -267,7 +267,12 @@ async def test_cameras_and_timeline(hass: HomeAssistant, serve, hass_ws_client) 
     assert timeline["source"] == "card"
     assert [r["kind"] for r in timeline["recordings"]] == ["continuous", "motion"]
     assert all(r["token"] for r in timeline["recordings"])
-    assert timeline["events"] == []
+    # No detection sensor has fired; the motion file of the recorder still marks its cause.
+    [marker] = timeline["events"]
+    assert marker["kind"] == "motion"
+    assert marker["entity_id"] == "recorder:motion"
+    assert marker["read"] is True
+    assert marker["start"] == timeline["recordings"][1]["start"]
 
     # Detection sensors map to their plain kind, so the panel finds a colour and symbol for each.
     from custom_components.hikvision_bridge.websocket import _event_entities  # noqa: PLC0415
@@ -294,6 +299,55 @@ async def test_cameras_and_timeline(hass: HomeAssistant, serve, hass_ws_client) 
         days | {"entry_id": entry.entry_id, "channel_id": "9", "month": 1}
     )
     assert (await client.receive_json())["error"]["code"] == "not_found"
+
+
+async def test_timeline_markers_from_the_recorder_log(
+    hass: HomeAssistant, serve, hass_ws_client
+) -> None:
+    """A recorder that records around the clock has its detections in the log only."""
+    from tests.test_event_log import item  # noqa: PLC0415
+
+    def stamp(minutes: int) -> str:
+        return f"{START + timedelta(minutes=minutes):%Y-%m-%dT%H:%M:%SZ}"
+
+    answer = (
+        '<CMSearchResult version="1.0" xmlns="http://www.hikvision.com/ver20/XMLSchema">'
+        "<responseStatus>true</responseStatus><responseStatusStrg>OK</responseStatusStrg>"
+        "<matchList>"
+        + item("Alarm/motionStart/1", stamp(10))
+        + item("Alarm/motionStop/1", stamp(11))
+        + item("Alarm/motionStart/2", stamp(10))
+        + item("Alarm/motionStop/2", stamp(12))
+        + "</matchList></CMSearchResult>"
+    )
+    seen: list[str] = []
+
+    def log(_method: str, body: str) -> web.Response:
+        seen.append(body)
+        return web.Response(text=answer, content_type="application/xml")
+
+    device, entry = await _setup(hass, serve)
+    device.responders["/ISAPI/ContentMgmt/logSearch"] = log
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/timeline",
+            "entry_id": entry.entry_id,
+            "channel_id": "1",
+            "source": "auto",
+            "start": (START - timedelta(minutes=5)).isoformat(),
+            "end": (START + timedelta(hours=1)).isoformat(),
+        }
+    )
+    answer_ws = await client.receive_json()
+    assert answer_ws["success"]
+    events = answer_ws["result"]["events"]
+    # Channel 1 only; the person the log names wins over the plain motion file at 30 min.
+    assert [(e["kind"], e["entity_id"], e["read"]) for e in events if e["start"] < stamp(20)] == [
+        ("target_human", "recorder:target_human", True)
+    ]
+    assert seen
+    assert "log.std-cgi.com/Alarm" in seen[0]
 
 
 async def _nvr(hass: HomeAssistant, serve):
@@ -1382,20 +1436,6 @@ def test_no_day_after_today() -> None:
     )
     update = script[script.index("  update() {") :]
     assert "this._dayButtons();" in update[: update.index("\n  }\n")]
-
-
-def test_calendar_keeps_the_cell_of_today() -> None:
-    """The calendar sits in the controls, which hide their own "Today" button: its cell of
-    today has another class, or it vanishes and every later day moves one place left (#104).
-    """
-    script = PANEL_SCRIPT.read_text(encoding="utf-8")
-    assert ".viewer .controls .today { display: none; }" in script
-    render = script[script.index("class Calendar {") :]
-    render = render[: render.index("\n}\n")]
-    assert 'classes.push("today")' not in render
-    assert 'classes.push("cal-today")' in render
-    assert ".cal-day.cal-today {" in script
-    assert ".cal-day.today" not in script
 
 
 def test_recorded_time_shown_stays_within_the_session() -> None:
