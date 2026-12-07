@@ -1630,6 +1630,9 @@ function firstWeekday(hass) {
   return 1;
 }
 
+// How many months before the shown one the day picker looks for recordings.
+const MONTHS_BACK = 6;
+
 /*
  * Month calendar of the day picker, in a popover. Days with recordings get a dot; the
  * device keeps a calendar of them that `days(year, month)` asks for.
@@ -1739,8 +1742,26 @@ class Calendar {
       const recorded = days.has(Number(button.dataset.day.slice(8)));
       button.classList.toggle("rec", recorded);
       button.classList.toggle("norec", !recorded);
+      // A day without recordings has nothing to show; the chosen day stays as it is.
+      if (!recorded && !button.classList.contains("selected")) button.disabled = true;
     }
     this.popup.querySelector(".key").hidden = false;
+    // No going back to months before the oldest recording.
+    const back = this.popup.querySelector('[data-month="-1"]');
+    if (back && !(await this._recordedBefore(year, index + 1))) {
+      if (month === this.month) back.disabled = true;
+    }
+  }
+
+  // Whether any of the months before this one (up to MONTHS_BACK) has a recording. True where
+  // the device can't tell: then nothing is held back.
+  async _recordedBefore(year, month) {
+    for (let step = 1; step <= MONTHS_BACK; step += 1) {
+      const at = new Date(year, month - 1 - step, 1);
+      const days = await this.days(at.getFullYear(), at.getMonth() + 1);
+      if (!days || days.size) return true;
+    }
+    return false;
   }
 
   _click(e) {
