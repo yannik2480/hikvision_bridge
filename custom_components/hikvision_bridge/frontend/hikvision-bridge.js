@@ -105,7 +105,7 @@ const EVENT_COLORS = {
   video_loss: "#71717a",
   scene_change: "#14b8a6",
   pir: "#f97316",
-  target_person: "#22c55e",
+  target_human: "#22c55e",
   target_vehicle: "#06b6d4",
 };
 // Symbols of the event kinds (24x24, drawn with the even-odd rule).
@@ -119,7 +119,7 @@ const SYMBOL_PATHS = {
   alert: "M10.5 3h3v11h-3V3m0 14h3v3h-3v-3z",
 };
 const EVENT_SYMBOLS = {
-  target_person: "person",
+  target_human: "person",
   target_vehicle: "vehicle",
   motion: "motion",
   pir: "motion",
@@ -129,7 +129,7 @@ const EVENT_SYMBOLS = {
   line_crossing: "line",
 };
 // Drawn last (on top) and labelled first: what was seen beats that something moved.
-const EVENT_RANK = { target_person: 3, target_vehicle: 3, motion: 0, pir: 0 };
+const EVENT_RANK = { target_human: 3, target_vehicle: 3, motion: 0, pir: 0 };
 const eventSymbol = (kind) => SYMBOL_PATHS[EVENT_SYMBOLS[kind] || "alert"];
 const eventRank = (kind) => EVENT_RANK[kind] ?? 1;
 // Recordings closer than this are drawn as one; the files of a recording follow each other.
@@ -258,7 +258,12 @@ function makeTranslator(resources) {
   return {
     ui: (key) => resources[`${prefix}selector.ui.options.${key}`] || TEXT[key] || key,
     kind: (key) => resources[`${prefix}selector.recording_kind.options.${key}`] || key,
-    event: (key) => resources[`${prefix}entity.binary_sensor.${key}.name`] || key.replace(/_/g, " "),
+    // Markers the recorder gives (motion, alarm, event) have no sensor: they take the name of
+    // the recording kind.
+    event: (key) =>
+      resources[`${prefix}entity.binary_sensor.${key}.name`] ||
+      resources[`${prefix}selector.recording_kind.options.${key}`] ||
+      key.replace(/_/g, " "),
     source: (key) => resources[`${prefix}selector.recording_source.options.${key}`] || TEXT[key] || key,
   };
 }
