@@ -8,7 +8,7 @@ from enum import StrEnum
 
 from aiohikvision.device import Device
 from aiohikvision.isapi.wire.faults import BadCredentials, DeviceRejected, LockedOut, Unsupported
-from aiohikvision.isapi.wire.feed import AlarmFeed, stream_missing
+from aiohikvision.isapi.wire.feed import AlarmFeed, FeedFrame, stream_missing
 from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
 from aiohikvision.isapi.wire.scrub import scrubbed_logger
 from aiohikvision.models.detections import Detection
@@ -77,6 +77,11 @@ SLOTS_FULL = "deployexceedmax"
 # Refusals in a row before it is reported: a recorder refuses everyone for about 30 s after
 # it started, and the retries wait 5, 10 and 20 s.
 SLOTS_FULL_REPORT_AFTER = 3
+# The access log entry a door station writes for the motion detection of its camera (major 1,
+# minor 3; a DS-KD8003-IME1(B) names it "Motion Detection Alarm Started", aiohikvision 0.2.3
+# maps it in the event stream). It is motion, not an access (#109).
+DOOR_STATION_MOTION = (1, 3)
+DOOR_STATION_CAMERA = "1"
 
 
 class AuditFinding(StrEnum):
@@ -600,7 +605,14 @@ class DeviceBridge:
             )
             if ringing_polled and frame.raw_type == "doorbell":
                 continue  # the call status polling rings the bell already
-            handle(frame)
+            handle(self._door_station_motion(frame))
+
+    def _door_station_motion(self, frame: FeedFrame) -> FeedFrame:
+        """An access log entry for the motion of the door station's camera, as motion (#109)."""
+        if (frame.extra.get("major"), frame.extra.get("minor")) != DOOR_STATION_MOTION:
+            return frame
+        camera = DOOR_STATION_CAMERA if DOOR_STATION_CAMERA in self.profile.channels else None
+        return replace(frame, raw_type="VMD", channel_id=camera)
 
     @callback
     def update_cloud_state(self, state: CloudLinkState) -> None:

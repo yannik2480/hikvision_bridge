@@ -413,6 +413,45 @@ async def test_door_station_access_entries_change_the_access_event_entity(
     await hass.async_block_till_done()
 
 
+async def test_door_station_logged_motion_is_motion_not_access(hass: HomeAssistant, serve) -> None:
+    # #109: a DS-KD8003-IME1(B) logs the motion of its camera as major 1, minor 3 every few
+    # minutes. That is the camera's motion, and must not fire the access event entity.
+    device = FakeDevice("camera_g2")
+    device.documents.update(
+        {
+            "/ISAPI/System/deviceInfo": DEVICE_INFO_INTERCOM,
+            "/ISAPI/VideoIntercom/capabilities": INTERCOM_CAPS,
+            "/ISAPI/AccessControl/RemoteControl/door/capabilities": DOOR_CAPS,
+            "/ISAPI/VideoIntercom/callStatus?format=json": json.dumps(
+                {"CallStatus": {"status": "idle"}}
+            ),
+        }
+    )
+    log = [_log_entry(n, 5, 75) for n in range(1, 4)]
+    _access_log(device, log)
+    server = await serve(device)
+    entry = device_entry(server, device)
+    entry.add_to_hass(hass)
+    bus = async_capture_events(hass, BUS_EVENT)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    bridge: DeviceBridge = entry.runtime_data
+    assert "1" in bridge.profile.channels
+
+    log.append(_log_entry(4, 1, 3))
+    await bridge.async_poll_access_log()
+    await hass.async_block_till_done()
+
+    delivered = [(e.data["kind"], e.data["channel"], e.data["raw_type"]) for e in bus]
+    assert delivered == [("motion", "1", "VMD")]
+    assert bridge.router.is_active("1", Kind.MOTION.value)
+    access = _entity(hass, entry, "event", "_access_events")
+    assert hass.states.get(access.entity_id).state == STATE_UNKNOWN  # never fired
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
 async def test_door_station_stream_access_event_reaches_the_access_event_entity(
     hass: HomeAssistant, serve, caplog
 ) -> None:
