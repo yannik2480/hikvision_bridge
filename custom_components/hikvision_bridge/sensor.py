@@ -1,4 +1,4 @@
-"""Sensors: storage units, device status, network address, event latency and plates."""
+"""Sensors: storage units, device status, network address, event latency, plates, codecs."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from homeassistant.util import dt as dt_util
 from .entity import PolledEntity, PushEntity, add_entities, drop_entities
 from .runtime import identity
 from .runtime.bridge import DeviceBridge
-from .runtime.profile import StorageUnit
+from .runtime.profile import StorageUnit, StreamSpec
 
 PARALLEL_UPDATES = 0
 
@@ -65,6 +65,13 @@ async def async_setup_entry(
         )
     if profile.intercom and profile.intercom.has_call_status:
         entities.append(IntercomCallStatus(bridge))
+    # The streams that have a camera entity (main, sub, third).
+    entities.extend(
+        StreamCodec(bridge, channel.channel_id, stream)
+        for channel in profile.channels.values()
+        for stream in channel.streams
+        if stream.rank <= 3 and stream.codec
+    )
     add_entities(bridge, async_add_entities, entities)
     if not bridge.receives_events:
         drop_entities(
@@ -298,3 +305,34 @@ class IntercomCallStatus(PolledEntity, SensorEntity):
     @property
     def native_value(self) -> str | None:
         return self.coordinator.data.call_status
+
+
+class StreamCodec(PolledEntity, SensorEntity):
+    """Video codec of a stream as the device reported it at setup, with its resolution.
+
+    Diagnostic and off by default: the camera entity carries the same as attributes.
+    """
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+
+    def __init__(self, bridge: DeviceBridge, channel_id: str, stream: StreamSpec) -> None:
+        super().__init__(bridge, channel_id, f"stream_{stream.rank}_codec")
+        self._stream = stream
+        self._attr_translation_key = {1: "main_stream_codec", 2: "sub_stream_codec"}.get(
+            stream.rank, "third_stream_codec"
+        )
+
+    @property
+    def native_value(self) -> str | None:
+        return self._stream.codec
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        stream = self._stream
+        return {
+            "stream_id": stream.stream_id,
+            "width": stream.width,
+            "height": stream.height,
+            "audio_codec": stream.audio_codec if stream.audio else None,
+        }

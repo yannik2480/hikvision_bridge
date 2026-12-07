@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Bevægelse",
+      "pir": "PIR",
+      "intrusion": "Indtrængen",
+      "line_crossing": "Linjekrydsning",
+      "region_entrance": "Indgang i område",
+      "region_exiting": "Udgang fra område",
+      "face": "Ansigt",
+      "anpr": "Nummerplade",
+      "tamper": "Sabotage",
+      "scene_change": "Sceneændring",
+      "defocus": "Ufokuseret",
+      "audio_exception": "Lydafvigelse",
+      "video_loss": "Videotab",
+      "doorbell": "Dørklokke",
+      "io": "Alarmindgang"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Privatlivsmaske"
+      },
+      "holiday": {
+        "name": "Helligdag {name}"
+      },
+      "holiday_numbered": {
+        "name": "Helligdag {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Ringer",
           "on_call": "I opkald"
         }
+      },
+      "main_stream_codec": {
+        "name": "Hovedstream-codec"
+      },
+      "sub_stream_codec": {
+        "name": "Understream-codec"
+      },
+      "third_stream_codec": {
+        "name": "Tredje stream-codec"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Billede af nummerplade"
+      },
+      "detection_picture": {
+        "name": "Seneste registrering"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "Enheden er ikke sat op lige nu. Kontrollér, at den kan nås, og prøv igen."
+    },
+    "restart_needs_link": {
+      "message": "Dette kamera nås kun via optageren. Genstart optageren, eller forbind kameraet direkte først."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Forudindstilling",
           "description": "Forudindstillingens nummer."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Genstart enhed",
+      "description": "Genstarter et kamera eller en optager. Den kan ikke nås i et minut eller to.",
+      "fields": {
+        "device_id": {
+          "name": "Enhed",
+          "description": "Optager, kamera eller en kanal med direkte kameraforbindelse."
         }
       }
     },

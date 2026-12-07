@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Bewegung",
+      "pir": "PIR",
+      "intrusion": "Einbruch (Bereich)",
+      "line_crossing": "Linienüberschreitung",
+      "region_entrance": "Bereichseintritt",
+      "region_exiting": "Bereichsaustritt",
+      "face": "Gesicht",
+      "anpr": "Kennzeichen",
+      "tamper": "Sabotage",
+      "scene_change": "Szenenwechsel",
+      "defocus": "Unschärfe",
+      "audio_exception": "Audio-Auffälligkeit",
+      "video_loss": "Videoverlust",
+      "doorbell": "Türklingel",
+      "io": "Alarmeingang"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Privatzonenmaske"
+      },
+      "holiday": {
+        "name": "Feiertag {name}"
+      },
+      "holiday_numbered": {
+        "name": "Feiertag {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Läutet",
           "on_call": "Im Gespräch"
         }
+      },
+      "main_stream_codec": {
+        "name": "Hauptstream-Codec"
+      },
+      "sub_stream_codec": {
+        "name": "Substream-Codec"
+      },
+      "third_stream_codec": {
+        "name": "Drittstream-Codec"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Kennzeichenbild"
+      },
+      "detection_picture": {
+        "name": "Letzte Erkennung"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "Das Gerät ist gerade nicht eingerichtet. Prüfe, ob es erreichbar ist, und versuche es erneut."
+    },
+    "restart_needs_link": {
+      "message": "Diese Kamera ist nur über den Rekorder erreichbar. Starte den Rekorder neu oder verbinde die Kamera zuerst direkt."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Preset",
           "description": "Preset-Nummer."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Gerät neu starten",
+      "description": "Startet eine Kamera oder einen Rekorder neu. Das Gerät ist ein bis zwei Minuten nicht erreichbar.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Rekorder, Kamera oder ein Kanal mit direkter Kameraverbindung."
         }
       }
     },

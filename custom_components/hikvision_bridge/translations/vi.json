@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Chuyển động",
+      "pir": "PIR",
+      "intrusion": "Xâm nhập",
+      "line_crossing": "Vượt hàng rào",
+      "region_entrance": "Đi vào khu vực",
+      "region_exiting": "Rời khỏi khu vực",
+      "face": "Khuôn mặt",
+      "anpr": "Biển số xe",
+      "tamper": "Phá hoại",
+      "scene_change": "Thay đổi cảnh",
+      "defocus": "Mất nét",
+      "audio_exception": "Bất thường âm thanh",
+      "video_loss": "Mất video",
+      "doorbell": "Chuông cửa",
+      "io": "Đầu vào báo động"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Mặt nạ riêng tư"
+      },
+      "holiday": {
+        "name": "Ngày lễ {name}"
+      },
+      "holiday_numbered": {
+        "name": "Ngày lễ {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Đang đổ chuông",
           "on_call": "Đang đàm thoại"
         }
+      },
+      "main_stream_codec": {
+        "name": "Codec luồng chính"
+      },
+      "sub_stream_codec": {
+        "name": "Codec luồng phụ"
+      },
+      "third_stream_codec": {
+        "name": "Codec luồng thứ ba"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Ảnh biển số"
+      },
+      "detection_picture": {
+        "name": "Phát hiện gần nhất"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "Thiết bị hiện chưa được thiết lập. Hãy kiểm tra xem có thể kết nối tới thiết bị không rồi thử lại."
+    },
+    "restart_needs_link": {
+      "message": "Chỉ có thể truy cập camera này qua đầu ghi. Hãy khởi động lại đầu ghi hoặc kết nối trực tiếp camera trước."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Điểm đặt trước",
           "description": "Số điểm đặt trước."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Khởi động lại thiết bị",
+      "description": "Khởi động lại camera hoặc đầu ghi. Thiết bị không truy cập được trong một đến hai phút.",
+      "fields": {
+        "device_id": {
+          "name": "Thiết bị",
+          "description": "Đầu ghi, camera hoặc kênh có kết nối camera trực tiếp."
         }
       }
     },

@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Beweging",
+      "pir": "PIR",
+      "intrusion": "Inbraak",
+      "line_crossing": "Lijnoverschrijding",
+      "region_entrance": "Gebied betreden",
+      "region_exiting": "Gebied verlaten",
+      "face": "Gezicht",
+      "anpr": "Kenteken",
+      "tamper": "Sabotage",
+      "scene_change": "Scènewijziging",
+      "defocus": "Onscherpte",
+      "audio_exception": "Audio-afwijking",
+      "video_loss": "Videoverlies",
+      "doorbell": "Deurbel",
+      "io": "Alarmingang"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Privacymasker"
+      },
+      "holiday": {
+        "name": "Feestdag {name}"
+      },
+      "holiday_numbered": {
+        "name": "Feestdag {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Gaat over",
           "on_call": "In gesprek"
         }
+      },
+      "main_stream_codec": {
+        "name": "Codec hoofdstream"
+      },
+      "sub_stream_codec": {
+        "name": "Codec substream"
+      },
+      "third_stream_codec": {
+        "name": "Codec derde stream"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Afbeelding kenteken"
+      },
+      "detection_picture": {
+        "name": "Laatste detectie"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "Het apparaat is op dit moment niet ingesteld. Controleer of het bereikbaar is en probeer het opnieuw."
+    },
+    "restart_needs_link": {
+      "message": "Deze camera is alleen via de recorder bereikbaar. Herstart de recorder of koppel de camera eerst direct."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Preset",
           "description": "Presetnummer."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Apparaat herstarten",
+      "description": "Herstart een camera of recorder. Deze is een à twee minuten onbereikbaar.",
+      "fields": {
+        "device_id": {
+          "name": "Apparaat",
+          "description": "Recorder, camera of een kanaal met een directe cameraverbinding."
         }
       }
     },

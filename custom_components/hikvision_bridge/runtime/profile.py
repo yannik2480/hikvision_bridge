@@ -11,7 +11,7 @@ from aiohikvision.models.settings import SettingCapability, SettingKind, Setting
 from aiohikvision.parsers.vocabulary import Kind
 
 if TYPE_CHECKING:
-    from aiohikvision.models.system import Disk
+    from aiohikvision.models.system import Disk, Holiday
     from aiohikvision.services.intercom.capabilities import IntercomCapabilities
     from aiohikvision.services.intercom.talk import TalkChannel
 
@@ -234,6 +234,8 @@ class DeviceProfile:
     # Doors of a door station whose contact (open or closed) the device reports (#105).
     door_contacts: tuple[int, ...] = ()
     talk: TalkChannel | None = None
+    # Holidays of the device's recording and arming schedules (System/Holidays).
+    holidays: tuple[Holiday, ...] = ()
 
     def trigger_for(self, kind: Kind, channel_id: str | None) -> TriggerLink | None:
         return next(

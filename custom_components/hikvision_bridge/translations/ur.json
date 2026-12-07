@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "حرکت",
+      "pir": "PIR",
+      "intrusion": "دراندازی",
+      "line_crossing": "لائن عبور",
+      "region_entrance": "علاقے میں داخلہ",
+      "region_exiting": "علاقے سے اخراج",
+      "face": "چہرہ",
+      "anpr": "نمبر پلیٹ",
+      "tamper": "چھیڑ چھاڑ",
+      "scene_change": "منظر کی تبدیلی",
+      "defocus": "فوکس کا نقصان",
+      "audio_exception": "آڈیو بے ضابطگی",
+      "video_loss": "ویڈیو کا نقصان",
+      "doorbell": "دروازے کی گھنٹی",
+      "io": "الارم ان پٹ"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "پرائیویسی ماسک"
+      },
+      "holiday": {
+        "name": "تعطیل {name}"
+      },
+      "holiday_numbered": {
+        "name": "تعطیل {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "بج رہا ہے",
           "on_call": "کال پر"
         }
+      },
+      "main_stream_codec": {
+        "name": "مرکزی اسٹریم کوڈیک"
+      },
+      "sub_stream_codec": {
+        "name": "ذیلی اسٹریم کوڈیک"
+      },
+      "third_stream_codec": {
+        "name": "تیسری اسٹریم کوڈیک"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "لائسنس پلیٹ کی تصویر"
+      },
+      "detection_picture": {
+        "name": "آخری شناخت"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "ڈیوائس ابھی سیٹ اپ نہیں ہے۔ چیک کریں کہ وہ قابلِ رسائی ہے اور دوبارہ کوشش کریں۔"
+    },
+    "restart_needs_link": {
+      "message": "اس کیمرے تک صرف ریکارڈر کے ذریعے رسائی ہے۔ ریکارڈر کو ری اسٹارٹ کریں، یا پہلے کیمرے کو براہ راست جوڑیں۔"
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "پری سیٹ",
           "description": "پری سیٹ نمبر۔"
+        }
+      }
+    },
+    "restart_device": {
+      "name": "ڈیوائس ری اسٹارٹ کریں",
+      "description": "کیمرہ یا ریکارڈر کو ری اسٹارٹ کرتا ہے۔ ایک دو منٹ تک اس تک رسائی نہیں ہوتی۔",
+      "fields": {
+        "device_id": {
+          "name": "آلہ",
+          "description": "ریکارڈر، کیمرہ، یا براہ راست کیمرہ کنکشن والا چینل۔"
         }
       }
     },

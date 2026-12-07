@@ -22,6 +22,7 @@ from aiohikvision.services.io import IO
 from aiohikvision.services.privacy import Privacy, PrivacyState
 from aiohikvision.services.settings import SOURCES
 from aiohikvision.services.storage import Storage
+from aiohikvision.services.system import System
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -72,6 +73,8 @@ class Snapshot:
     call_status: str | None = None
     # magneticStatus of a door station, door 1 first (see runtime/door_contacts.py).
     door_contacts: tuple[int | None, ...] | None = None
+    # Holiday id -> enabled, for the holidays the device listed at setup.
+    holidays: dict[int, bool] = field(default_factory=dict)
 
 
 def _put[K, V](target: dict[K, V], key: K, value: V | None) -> None:
@@ -131,6 +134,7 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
                 channel_storage=dict(previous.channel_storage),
                 call_status=previous.call_status,
                 door_contacts=previous.door_contacts,
+                holidays=dict(previous.holidays),
             )
         )
         try:
@@ -144,6 +148,7 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
                 await self._read_cloud(snapshot)
                 await self._read_image(snapshot)
                 await self._read_recording(snapshot)
+                await self._read_holidays(snapshot)
             if due(STORAGE_EVERY):
                 await self._read_storage(snapshot)
                 await self._read_channel_storage(snapshot)
@@ -363,6 +368,14 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
             _, recording = await self._try_read(read_recording(self._bridge.link))
             if recording is not None:
                 snapshot.recording = recording
+
+    async def _read_holidays(self, snapshot: Snapshot) -> None:
+        if not self._bridge.profile.holidays:
+            return
+        ok, holidays = await self._try_read(System(self._bridge.link).holidays())
+        found = {holiday.id: holiday.enabled for holiday in holidays or ()}
+        for holiday in self._bridge.profile.holidays:
+            self._settle("holiday", snapshot.holidays, holiday.id, ok, found.get(holiday.id))
 
     async def _read_armed(self, snapshot: Snapshot) -> None:
         bridge = self._bridge

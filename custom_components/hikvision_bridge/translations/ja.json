@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "動き",
+      "pir": "PIR",
+      "intrusion": "侵入",
+      "line_crossing": "ライン横断",
+      "region_entrance": "エリア進入",
+      "region_exiting": "エリア退出",
+      "face": "顔",
+      "anpr": "ナンバープレート",
+      "tamper": "いたずら",
+      "scene_change": "シーン変化",
+      "defocus": "ピンぼけ",
+      "audio_exception": "音声異常",
+      "video_loss": "映像消失",
+      "doorbell": "ドアホン",
+      "io": "アラーム入力"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "プライバシーマスク"
+      },
+      "holiday": {
+        "name": "休日 {name}"
+      },
+      "holiday_numbered": {
+        "name": "休日 {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "呼び出し中",
           "on_call": "通話中"
         }
+      },
+      "main_stream_codec": {
+        "name": "メインストリームのコーデック"
+      },
+      "sub_stream_codec": {
+        "name": "サブストリームのコーデック"
+      },
+      "third_stream_codec": {
+        "name": "第 3 ストリームのコーデック"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "ナンバープレート画像"
+      },
+      "detection_picture": {
+        "name": "最後の検知"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "デバイスは現在セットアップされていません。接続できることを確認してから、もう一度お試しください。"
+    },
+    "restart_needs_link": {
+      "message": "このカメラにはレコーダー経由でしか接続できません。レコーダーを再起動するか、先にカメラを直接接続してください。"
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "プリセット",
           "description": "プリセット番号。"
+        }
+      }
+    },
+    "restart_device": {
+      "name": "デバイスを再起動",
+      "description": "カメラまたはレコーダーを再起動します。1〜2 分間は接続できません。",
+      "fields": {
+        "device_id": {
+          "name": "デバイス",
+          "description": "レコーダー、カメラ、またはカメラに直接接続しているチャンネル。"
         }
       }
     },

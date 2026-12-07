@@ -42,11 +42,13 @@
 | --- | --- |
 | Detections | Binary sensor per channel and detection kind (motion, line crossing, intrusion, region entrance/exit, tamper, video loss, scene change, defocus, audio exception); optional person/vehicle sensors |
 | Event entities | One per channel, fires on every smart detection (good for automations that must not miss repeated triggers) |
+| Device triggers | Every detection a camera or channel reports, the doorbell of a door station and the alarm inputs of a recorder can be picked in the automation editor as a device trigger, without an entity id |
+| Detection picture | *Last detection* image per channel (disabled by default): a still taken from the camera entity when a detection starts, with the detection kind as attribute |
 | Plate recognition (ANPR) | On channels that report plate events: last plate as a sensor (country, direction, confidence, plate and vehicle colour, allow/block list as attributes), vehicle picture and plate close-up (close-up disabled by default); the plate details are also on the event entity and the `hikvision_bridge_event` bus event |
-| Switches | Detections on/off including video loss on recorders (only the `enabled` flag is written back, everything else stays byte-identical); alarm outputs; arm/disarm alarm inputs; privacy mask on/off for cameras whose mask covers the whole frame (drawing it stays on the device) |
+| Switches | Detections on/off including video loss on recorders (only the `enabled` flag is written back, everything else stays byte-identical); alarm outputs; arm/disarm alarm inputs; schedule holidays on/off (named holidays enabled, unused `HolidayN` slots disabled by default; start and end date as attributes); privacy mask on/off for cameras whose mask covers the whole frame (drawing it stays on the device) |
 | Image settings | Day/night, supplement light, colour, WDR and more per channel (see below) |
 | Deterrence and audio | White light as a light entity (switches the supplement light to white light and back, with brightness), strobe light duration and frequency, alarm siren on/off, siren sound, volume and repeats, speaker and microphone volume (cameras that have them) |
-| Cameras | Main/sub stream per channel, snapshots, codec and resolution as attributes |
+| Cameras | Main/sub stream per channel, snapshots, codec and resolution as attributes and as codec sensors per stream (diagnostic, disabled by default) |
 | PTZ | Pan/tilt/zoom step buttons and a preset select per PTZ channel (also through a recorder); motorised zoom lenses get the zoom buttons only. Park action: switch, idle time, action type (preset, patrol, pattern, scans) and its number, chosen from the stored presets, patrols 1–8 or patterns 1–4 (none for scans) |
 | Recorder | One HA device per channel below the recorder, channel connected, recording per channel, storage status/free/capacity, alarm inputs |
 | Health | Event connection, event delay, stream encryption, IP address, repairs for misconfigured devices (see below); uptime/last boot, CPU, memory and reboot count (diagnostic, disabled by default; firmware that reports a timestamp instead of a count shows it as the `reported_timestamp` attribute); memory card of directly connected cameras |
@@ -54,7 +56,7 @@
 | Panel and card | Sidebar viewer and dashboard card: camera list, live view, timeline of recordings and detections to scrub through, automatic quality ([details](#recordings-panel-and-card)) |
 | Video Intercom & Doorbell | Remote door unlock button (Access Control relay pulse), call status sensor (`idle`, `ringing`, `on_call`), ringing binary sensor, and dedicated doorbell event entity with fast poll detection; door contact binary sensor per door where the door station reports its contact (polarity can be turned round in the options); tamper alarms, door and access events from the device's access event log (read every 5 seconds, like its web interface) |
 | Hik-Connect (optional) | Cloud connection per device, stream-encryption status, connection change events, alarm control panels for security areas/groups (arm away, arm home/silent, disarm), door opening for intercoms (unverified, see limits) |
-| Actions | `add_center_links`, `isapi_request` (read-only unless confirmed), `ptz_move`, `ptz_preset`, `set_notification_host`, `search_recordings`, `download_recording`, `cloud_create_area`, `cloud_update_area`, `cloud_delete_area` |
+| Actions | `add_center_links`, `isapi_request` (read-only unless confirmed), `restart_device`, `ptz_move`, `ptz_preset`, `set_notification_host`, `search_recordings`, `download_recording`, `cloud_create_area`, `cloud_update_area`, `cloud_delete_area` |
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/configuration.png" alt="Device page, Configuration: detection switches, alarm input, image settings, siren, strobe light and audio" width="300">
@@ -268,12 +270,17 @@ Settings → Devices & services → **Add integration** → *Hikvision Bridge*, 
 
 Setup only reads from the device. Then the device is added with all its channels.
 
+**Discovery**: when a device with a Hikvision network card asks the DHCP server for an address, Home
+Assistant shows it under *Discovered* with the address filled in; only the login is asked for. Devices
+that are already set up (also cameras a recorder shows as channels) are not offered again, and an entry
+whose device got a new IP address by DHCP follows it. Devices with a fixed address are added by hand.
+
 * **Connection**: *Automatic* tries HTTPS first and uses HTTP only if HTTPS cannot connect at all.
   An authentication error is never retried with the other scheme.
 * **Credentials per device**: every device has its own username and password. A recorder and its
   cameras may use different users.
 * **Each device once**: entries are keyed by serial number, not by address. A changed IP is fixed with
-  **Reconfigure** (three-dot menu of the entry); the integration refuses if the new address belongs to
+  **Reconfigure** (DHCP addresses are followed by themselves, see Discovery) (three-dot menu of the entry); the integration refuses if the new address belongs to
   a different device.
 * **Login failed**: when a device rejects the stored credentials, the integration stops trying and
   Home Assistant asks you to re-authenticate the entry. Enter the current username and password there.
@@ -461,6 +468,25 @@ actions:
       message: "Intrusion in the front yard"
 ```
 
+**Notify with a picture on a detection**
+
+The blueprint [`blueprints/automation/hikvision_bridge/detection_snapshot.yaml`](blueprints/automation/hikvision_bridge/detection_snapshot.yaml)
+saves a snapshot to the media folder when a detection event fires and sends it to a phone. Copy it to
+`config/blueprints/automation/hikvision_bridge/` and create an automation from it. Without a
+blueprint, a device trigger does the same:
+
+```yaml
+triggers:
+  - trigger: device
+    domain: hikvision_bridge
+    device_id: 0123456789abcdef0123456789abcdef
+    type: line_crossing
+actions:
+  - action: notify.mobile_app_phone
+    data:
+      message: Someone crossed the line
+```
+
 **Open the gate for plates on the camera's allow list**
 
 ```yaml
@@ -538,7 +564,6 @@ Logged requests never contain passwords; still check the log before attaching it
 * Door opening for intercoms through Hik-Connect is implemented but not yet verified on real hardware.
 * Hik-Connect areas: changing an area recreates it with a new id (see [Security areas](#security-areas)).
 * Session login (cookie based) is not implemented; Digest and Basic authentication are.
-* Holiday schedules are not exposed.
 * Encrypted live video is supported for local H.264 RTSP/TCP streams only. Cloud-only
   Hik-Connect live streams, encrypted H.265 and live audio decryption are not supported.
 * In the media browser, only *Seekable* playback seeks; *MP4 as recorded* and *Convert to H.264* start at the beginning of the recorded file. *Seekable* plays recordings as recorded (no conversion to H.264).

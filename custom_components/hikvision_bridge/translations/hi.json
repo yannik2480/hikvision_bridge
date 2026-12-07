@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "गति",
+      "pir": "PIR",
+      "intrusion": "घुसपैठ",
+      "line_crossing": "लाइन क्रॉसिंग",
+      "region_entrance": "क्षेत्र में प्रवेश",
+      "region_exiting": "क्षेत्र से निकास",
+      "face": "चेहरा",
+      "anpr": "नंबर प्लेट",
+      "tamper": "छेड़छाड़",
+      "scene_change": "दृश्य परिवर्तन",
+      "defocus": "डीफ़ोकस",
+      "audio_exception": "ऑडियो विसंगति",
+      "video_loss": "वीडियो लॉस",
+      "doorbell": "डोरबेल",
+      "io": "अलार्म इनपुट"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "गोपनीयता मास्क"
+      },
+      "holiday": {
+        "name": "छुट्टी {name}"
+      },
+      "holiday_numbered": {
+        "name": "छुट्टी {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "बज रहा है",
           "on_call": "कॉल पर"
         }
+      },
+      "main_stream_codec": {
+        "name": "मुख्य स्ट्रीम कोडेक"
+      },
+      "sub_stream_codec": {
+        "name": "सब स्ट्रीम कोडेक"
+      },
+      "third_stream_codec": {
+        "name": "तीसरी स्ट्रीम कोडेक"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "लाइसेंस प्लेट की तस्वीर"
+      },
+      "detection_picture": {
+        "name": "अंतिम पहचान"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "डिवाइस अभी सेट अप नहीं है। जाँचें कि वह पहुँच में है और फिर से प्रयास करें।"
+    },
+    "restart_needs_link": {
+      "message": "यह कैमरा केवल रिकॉर्डर के माध्यम से पहुँचा जा सकता है। रिकॉर्डर को रीस्टार्ट करें, या पहले कैमरे को सीधे जोड़ें।"
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "प्रीसेट",
           "description": "प्रीसेट संख्या।"
+        }
+      }
+    },
+    "restart_device": {
+      "name": "डिवाइस रीस्टार्ट करें",
+      "description": "किसी कैमरा या रिकॉर्डर को रीस्टार्ट करता है। एक-दो मिनट तक वह उपलब्ध नहीं रहता।",
+      "fields": {
+        "device_id": {
+          "name": "डिवाइस",
+          "description": "रिकॉर्डर, कैमरा, या सीधे कैमरा कनेक्शन वाला चैनल।"
         }
       }
     },

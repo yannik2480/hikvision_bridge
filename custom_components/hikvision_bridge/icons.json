@@ -23,6 +23,8 @@
       "alarm": { "default": "mdi:bullhorn-outline" }
     },
     "switch": {
+      "holiday": { "default": "mdi:calendar-star" },
+      "holiday_numbered": { "default": "mdi:calendar-star" },
       "park_action": { "default": "mdi:parking" },
       "motion_detection": { "default": "mdi:motion-sensor" },
       "line_crossing_detection": { "default": "mdi:vector-line" },
@@ -42,6 +44,9 @@
       "input_armed": { "default": "mdi:shield-home-outline" }
     },
     "sensor": {
+      "main_stream_codec": { "default": "mdi:video-box" },
+      "sub_stream_codec": { "default": "mdi:video-box" },
+      "third_stream_codec": { "default": "mdi:video-box" },
       "storage_status": { "default": "mdi:harddisk" },
       "storage_free": { "default": "mdi:harddisk" },
       "storage_capacity": { "default": "mdi:harddisk" },
@@ -55,6 +60,7 @@
       "call_status": { "default": "mdi:phone-in-talk" }
     },
     "image": {
+      "detection_picture": { "default": "mdi:image-marker" },
       "anpr_scene_picture": { "default": "mdi:car-side" },
       "anpr_plate_picture": { "default": "mdi:card-text-outline" }
     },
@@ -120,6 +126,7 @@
     }
   },
   "services": {
+    "restart_device": { "service": "mdi:restart" },
     "add_center_links": { "service": "mdi:link-variant-plus" },
     "isapi_request": { "service": "mdi:api" },
     "ptz_move": { "service": "mdi:pan" },

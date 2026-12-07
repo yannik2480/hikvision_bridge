@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "حرکت",
+      "pir": "PIR",
+      "intrusion": "نفوذ",
+      "line_crossing": "عبور از خط",
+      "region_entrance": "ورود به ناحیه",
+      "region_exiting": "خروج از ناحیه",
+      "face": "چهره",
+      "anpr": "پلاک خودرو",
+      "tamper": "دست‌کاری",
+      "scene_change": "تغییر صحنه",
+      "defocus": "خارج شدن از فوکوس",
+      "audio_exception": "ناهنجاری صدا",
+      "video_loss": "قطع تصویر",
+      "doorbell": "زنگ در",
+      "io": "ورودی هشدار"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "ماسک حریم خصوصی"
+      },
+      "holiday": {
+        "name": "تعطیلی {name}"
+      },
+      "holiday_numbered": {
+        "name": "تعطیلی {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "در حال زنگ زدن",
           "on_call": "در حال مکالمه"
         }
+      },
+      "main_stream_codec": {
+        "name": "کدک جریان اصلی"
+      },
+      "sub_stream_codec": {
+        "name": "کدک جریان فرعی"
+      },
+      "third_stream_codec": {
+        "name": "کدک جریان سوم"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "تصویر پلاک"
+      },
+      "detection_picture": {
+        "name": "آخرین تشخیص"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "دستگاه در حال حاضر راه‌اندازی نشده است. بررسی کنید که در دسترس باشد و دوباره تلاش کنید."
+    },
+    "restart_needs_link": {
+      "message": "این دوربین فقط از طریق ضبط‌کننده در دسترس است. ضبط‌کننده را دوباره راه‌اندازی کنید یا ابتدا دوربین را مستقیم متصل کنید."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "پیش‌تنظیم",
           "description": "شمارهٔ پیش‌تنظیم."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "راه‌اندازی مجدد دستگاه",
+      "description": "یک دوربین یا ضبط‌کننده را دوباره راه‌اندازی می‌کند. برای یک یا دو دقیقه در دسترس نیست.",
+      "fields": {
+        "device_id": {
+          "name": "دستگاه",
+          "description": "ضبط‌کننده، دوربین یا کانالی با اتصال مستقیم به دوربین."
         }
       }
     },

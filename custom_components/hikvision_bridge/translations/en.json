@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Motion",
+      "pir": "PIR",
+      "intrusion": "Intrusion",
+      "line_crossing": "Line crossing",
+      "region_entrance": "Region entrance",
+      "region_exiting": "Region exit",
+      "face": "Face",
+      "anpr": "License plate",
+      "tamper": "Tampering",
+      "scene_change": "Scene change",
+      "defocus": "Defocus",
+      "audio_exception": "Audio anomaly",
+      "video_loss": "Video loss",
+      "doorbell": "Doorbell",
+      "io": "Alarm input"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Privacy mask"
+      },
+      "holiday": {
+        "name": "Holiday {name}"
+      },
+      "holiday_numbered": {
+        "name": "Holiday {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Ringing",
           "on_call": "On call"
         }
+      },
+      "main_stream_codec": {
+        "name": "Main stream codec"
+      },
+      "sub_stream_codec": {
+        "name": "Sub stream codec"
+      },
+      "third_stream_codec": {
+        "name": "Third stream codec"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "License plate picture"
+      },
+      "detection_picture": {
+        "name": "Last detection"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "The device is not set up right now. Check that it is reachable and try again."
+    },
+    "restart_needs_link": {
+      "message": "This camera is only reached through the recorder. Restart the recorder, or link the camera directly first."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Preset",
           "description": "Preset number."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Restart device",
+      "description": "Restarts a camera or recorder. It is unreachable for a minute or two.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Recorder, camera, or a channel with a direct camera link."
         }
       }
     },

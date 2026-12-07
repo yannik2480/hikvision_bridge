@@ -26,6 +26,8 @@ from homeassistant.const import CONF_HOST, CONF_MAC, CONF_PASSWORD, CONF_PORT, C
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 import voluptuous as vol
 from yarl import URL
 
@@ -294,6 +296,36 @@ def _recorder_entries_with_camera(
     return found
 
 
+def _is_ip(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        return False
+    return True
+
+
+def _known_address(entry: ConfigEntry, address: str) -> bool:
+    """Whether an entry already reaches this address: itself, a channel link or a channel."""
+    if entry.data.get(CONF_HOST) == address:
+        return True
+    if any(sub.data.get(CONF_HOST) == address for sub in entry.subentries.values()):
+        return True
+    profile = getattr(getattr(entry, "runtime_data", None), "profile", None)
+    return profile is not None and any(
+        channel.camera_address == address for channel in profile.channels.values()
+    )
+
+
+@callback
+def _follow_address(hass: HomeAssistant, entry: ConfigEntry, address: str) -> None:
+    """Move an entry to the new IP address of its device; a host name stays as it is."""
+    host = entry.data.get(CONF_HOST)
+    if not host or host == address or not _is_ip(host):
+        return
+    hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_HOST: address})
+    hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
 def _masked_account(account: str) -> str:
     """Short form of the account for titles: enough to tell accounts apart, not the address."""
     name, at, domain = account.partition("@")
@@ -311,6 +343,8 @@ class BridgeConfigFlow(ConfigFlow, domain=DOMAIN):
         self._recorder_match: tuple[ConfigEntry, str] | None = None
         self._rtsp_port: int | None = None
         self._cloud: Any = None
+        # Address a DHCP discovery found; the device form starts with it.
+        self._found_host: str | None = None
 
     @staticmethod
     @callback
@@ -330,6 +364,29 @@ class BridgeConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_show_menu(step_id="user", menu_options=["device", "cloud"])
+
+    async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
+        """A device with a Hikvision network card asked the DHCP server for an address.
+
+        Known devices are not offered again; an entry whose device moved to another IP
+        address follows it. Only the address is taken over, the login is asked for.
+        """
+        mac = format_mac(discovery_info.macaddress)
+        address = discovery_info.ip
+        await self.async_set_unique_id(mac)
+        self._abort_if_unique_id_configured()
+        for entry in self.hass.config_entries.async_entries(DOMAIN, include_ignore=False):
+            if entry.data.get(CONF_ENTRY_KIND) == KIND_CLOUD:
+                continue
+            stored = entry.data.get(CONF_MAC)
+            if stored and format_mac(stored) == mac:
+                _follow_address(self.hass, entry, address)
+                return self.async_abort(reason="already_configured")
+            if _known_address(entry, address):
+                return self.async_abort(reason="already_configured")
+        self._found_host = address
+        self.context["title_placeholders"] = {"name": f"Hikvision {address}"}
+        return await self.async_step_device()
 
     async def async_step_device(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -351,11 +408,10 @@ class BridgeConfigFlow(ConfigFlow, domain=DOMAIN):
                     self._recorder_match = matches[0]
                     return await self.async_step_duplicate()
                 return self._create_device_entry()
+        shown = user_input or ({CONF_HOST: self._found_host} if self._found_host else {})
         return self.async_show_form(
             step_id="device",
-            data_schema=self.add_suggested_values_to_schema(
-                _connection_schema(user_input or {}), user_input or {}
-            ),
+            data_schema=self.add_suggested_values_to_schema(_connection_schema(shown), shown),
             errors=errors,
         )
 

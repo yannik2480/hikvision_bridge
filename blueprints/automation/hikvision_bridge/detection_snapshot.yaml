@@ -1,0 +1,102 @@
+blueprint:
+  name: Hikvision Bridge – snapshot on detection
+  description: >-
+    When the detection event entity of a Hikvision Bridge channel fires, save a snapshot of
+    the camera to the media folder and send it to a phone with the Home Assistant app.
+    Snapshots are written to /media/hikvision_bridge/snapshots/; the "Delete saved
+    recordings after" option of the integration does not clean this folder.
+  domain: automation
+  source_url: https://github.com/yannik2480/hikvision_bridge/blob/main/blueprints/automation/hikvision_bridge/detection_snapshot.yaml
+  input:
+    detection_event:
+      name: Detection event
+      description: The detection event entity of the channel (event.<channel>_detection).
+      selector:
+        entity:
+          filter:
+            - integration: hikvision_bridge
+              domain: event
+    camera:
+      name: Camera
+      description: The camera entity the snapshot is taken from (main or sub stream).
+      selector:
+        entity:
+          filter:
+            - integration: hikvision_bridge
+              domain: camera
+    notify_device:
+      name: Phone
+      description: Device with the Home Assistant app that gets the notification.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    kinds:
+      name: Detections
+      description: Only these detections send a notification. Empty means all of them.
+      default: []
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Motion
+              value: motion
+            - label: Intrusion
+              value: intrusion
+            - label: Line crossing
+              value: line_crossing
+            - label: Region entrance
+              value: region_entrance
+            - label: Region exit
+              value: region_exiting
+            - label: Face
+              value: face
+            - label: License plate
+              value: anpr
+    cooldown:
+      name: Quiet time
+      description: After a notification, further detections stay silent for this long.
+      default: 60
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: s
+
+mode: single
+max_exceeded: silent
+
+variables:
+  kinds: !input kinds
+  camera: !input camera
+  cooldown: !input cooldown
+  file: >-
+    /media/hikvision_bridge/snapshots/{{ camera.split('.')[1] }}_{{ now().strftime('%Y%m%d_%H%M%S') }}.jpg
+
+triggers:
+  - trigger: state
+    entity_id: !input detection_event
+    not_to:
+      - unavailable
+      - unknown
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ kinds | length == 0 or trigger.to_state.attributes.event_type in kinds }}
+
+actions:
+  - action: camera.snapshot
+    target:
+      entity_id: !input camera
+    data:
+      filename: "{{ file }}"
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: "{{ state_attr(camera, 'friendly_name') }}"
+    message: "{{ trigger.to_state.attributes.event_type | replace('_', ' ') | capitalize }}"
+    data:
+      image: "{{ file | replace('/media/', '/media/local/', 1) }}"
+  - delay:
+      seconds: "{{ cooldown | int(0) }}"

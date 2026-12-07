@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Mișcare",
+      "pir": "PIR",
+      "intrusion": "Intruziune",
+      "line_crossing": "Traversare linie",
+      "region_entrance": "Intrare în zonă",
+      "region_exiting": "Ieșire din zonă",
+      "face": "Față",
+      "anpr": "Număr de înmatriculare",
+      "tamper": "Sabotaj",
+      "scene_change": "Schimbare de scenă",
+      "defocus": "Defocalizare",
+      "audio_exception": "Anomalie audio",
+      "video_loss": "Pierdere video",
+      "doorbell": "Sonerie",
+      "io": "Intrare alarmă"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Mască de confidențialitate"
+      },
+      "holiday": {
+        "name": "Sărbătoare {name}"
+      },
+      "holiday_numbered": {
+        "name": "Sărbătoare {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Sună",
           "on_call": "În apel"
         }
+      },
+      "main_stream_codec": {
+        "name": "Codec flux principal"
+      },
+      "sub_stream_codec": {
+        "name": "Codec flux secundar"
+      },
+      "third_stream_codec": {
+        "name": "Codec al treilea flux"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Imagine număr de înmatriculare"
+      },
+      "detection_picture": {
+        "name": "Ultima detecție"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "Dispozitivul nu este configurat în acest moment. Verifică dacă este accesibil și încearcă din nou."
+    },
+    "restart_needs_link": {
+      "message": "Această cameră este accesibilă doar prin înregistrator. Repornește înregistratorul sau conectează mai întâi camera direct."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Presetare",
           "description": "Numărul presetării."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Repornește dispozitivul",
+      "description": "Repornește o cameră sau un înregistrator. Nu este accesibil timp de unul-două minute.",
+      "fields": {
+        "device_id": {
+          "name": "Dispozitiv",
+          "description": "Înregistrator, cameră sau un canal cu conexiune directă la cameră."
         }
       }
     },

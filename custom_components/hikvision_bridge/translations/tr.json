@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Hareket",
+      "pir": "PIR",
+      "intrusion": "İzinsiz giriş",
+      "line_crossing": "Çizgi geçişi",
+      "region_entrance": "Bölgeye giriş",
+      "region_exiting": "Bölgeden çıkış",
+      "face": "Yüz",
+      "anpr": "Plaka",
+      "tamper": "Sabotaj",
+      "scene_change": "Sahne değişikliği",
+      "defocus": "Odak kaybı",
+      "audio_exception": "Ses anormalliği",
+      "video_loss": "Görüntü kaybı",
+      "doorbell": "Kapı zili",
+      "io": "Alarm girişi"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Gizlilik maskesi"
+      },
+      "holiday": {
+        "name": "Tatil {name}"
+      },
+      "holiday_numbered": {
+        "name": "Tatil {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Çalıyor",
           "on_call": "Aramada"
         }
+      },
+      "main_stream_codec": {
+        "name": "Ana akış kodeği"
+      },
+      "sub_stream_codec": {
+        "name": "Alt akış kodeği"
+      },
+      "third_stream_codec": {
+        "name": "Üçüncü akış kodeği"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Plaka görüntüsü"
+      },
+      "detection_picture": {
+        "name": "Son algılama"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "Cihaz şu anda kurulu değil. Erişilebilir olduğunu kontrol edip tekrar deneyin."
+    },
+    "restart_needs_link": {
+      "message": "Bu kameraya yalnızca kaydedici üzerinden erişilir. Kaydediciyi yeniden başlatın veya önce kamerayı doğrudan bağlayın."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Ön ayar",
           "description": "Ön ayar numarası."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Cihazı yeniden başlat",
+      "description": "Bir kamerayı veya kaydediciyi yeniden başlatır. Bir iki dakika erişilemez.",
+      "fields": {
+        "device_id": {
+          "name": "Cihaz",
+          "description": "Kaydedici, kamera veya doğrudan kamera bağlantısı olan bir kanal."
         }
       }
     },

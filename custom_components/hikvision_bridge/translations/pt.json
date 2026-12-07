@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Movimento",
+      "pir": "PIR",
+      "intrusion": "Intrusão",
+      "line_crossing": "Cruzamento de linha",
+      "region_entrance": "Entrada na área",
+      "region_exiting": "Saída da área",
+      "face": "Rosto",
+      "anpr": "Matrícula",
+      "tamper": "Sabotagem",
+      "scene_change": "Mudança de cena",
+      "defocus": "Desfocagem",
+      "audio_exception": "Anomalia de áudio",
+      "video_loss": "Perda de vídeo",
+      "doorbell": "Campainha",
+      "io": "Entrada de alarme"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Máscara de privacidade"
+      },
+      "holiday": {
+        "name": "Feriado {name}"
+      },
+      "holiday_numbered": {
+        "name": "Feriado {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "A tocar",
           "on_call": "Em chamada"
         }
+      },
+      "main_stream_codec": {
+        "name": "Codec do stream principal"
+      },
+      "sub_stream_codec": {
+        "name": "Codec do substream"
+      },
+      "third_stream_codec": {
+        "name": "Codec do terceiro stream"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Imagem da matrícula"
+      },
+      "detection_picture": {
+        "name": "Última deteção"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "O dispositivo não está configurado neste momento. Verifique se está acessível e tente novamente."
+    },
+    "restart_needs_link": {
+      "message": "Esta câmara só é acessível através do gravador. Reinicie o gravador ou ligue primeiro a câmara diretamente."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Predefinição",
           "description": "Número da predefinição."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Reiniciar dispositivo",
+      "description": "Reinicia uma câmara ou um gravador. Fica inacessível durante um ou dois minutos.",
+      "fields": {
+        "device_id": {
+          "name": "Dispositivo",
+          "description": "Gravador, câmara ou um canal com ligação direta à câmara."
         }
       }
     },

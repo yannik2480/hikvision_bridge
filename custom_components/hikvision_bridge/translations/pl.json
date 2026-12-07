@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Ruch",
+      "pir": "PIR",
+      "intrusion": "Wtargnięcie",
+      "line_crossing": "Przekroczenie linii",
+      "region_entrance": "Wejście do strefy",
+      "region_exiting": "Wyjście ze strefy",
+      "face": "Twarz",
+      "anpr": "Tablica rejestracyjna",
+      "tamper": "Sabotaż",
+      "scene_change": "Zmiana sceny",
+      "defocus": "Rozogniskowanie",
+      "audio_exception": "Anomalia dźwięku",
+      "video_loss": "Utrata obrazu",
+      "doorbell": "Dzwonek do drzwi",
+      "io": "Wejście alarmowe"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Maska prywatności"
+      },
+      "holiday": {
+        "name": "Święto {name}"
+      },
+      "holiday_numbered": {
+        "name": "Święto {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Dzwoni",
           "on_call": "W trakcie rozmowy"
         }
+      },
+      "main_stream_codec": {
+        "name": "Kodek – strumień główny"
+      },
+      "sub_stream_codec": {
+        "name": "Kodek – strumień pomocniczy"
+      },
+      "third_stream_codec": {
+        "name": "Kodek – trzeci strumień"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Zdjęcie tablicy rejestracyjnej"
+      },
+      "detection_picture": {
+        "name": "Ostatnie wykrycie"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "Urządzenie nie jest teraz skonfigurowane. Sprawdź, czy jest osiągalne, i spróbuj ponownie."
+    },
+    "restart_needs_link": {
+      "message": "Ta kamera jest dostępna tylko przez rejestrator. Uruchom ponownie rejestrator albo najpierw połącz kamerę bezpośrednio."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Preset",
           "description": "Numer presetu."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Uruchom urządzenie ponownie",
+      "description": "Uruchamia ponownie kamerę lub rejestrator. Przez minutę lub dwie jest niedostępne.",
+      "fields": {
+        "device_id": {
+          "name": "Urządzenie",
+          "description": "Rejestrator, kamera lub kanał z bezpośrednim połączeniem z kamerą."
         }
       }
     },

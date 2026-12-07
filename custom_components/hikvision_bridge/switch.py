@@ -1,15 +1,18 @@
-"""Switches: detections per channel and alarm outputs."""
+"""Switches: detections per channel, alarm outputs, input arming and schedule holidays."""
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from aiohikvision.models.detections import Detection
 from aiohikvision.models.io import Port, PortKind
+from aiohikvision.models.system import Holiday
 from aiohikvision.parsers.vocabulary import Kind
 from aiohikvision.services.detections import Detections
 from aiohikvision.services.io import IO
 from aiohikvision.services.privacy import Privacy
+from aiohikvision.services.system import System
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
@@ -52,7 +55,13 @@ async def async_setup_entry(
         for channel in profile.channels.values()
         for port_id in channel.armable_inputs
     )
+    entities.extend(HolidaySwitch(bridge, holiday) for holiday in profile.holidays)
     add_entities(bridge, async_add_entities, entities)
+
+
+def _default_holiday_name(name: str | None) -> bool:
+    """Whether a holiday still carries the name the device gave it (``Holiday1``…)."""
+    return not name or bool(re.fullmatch(r"holiday\s*\d*", name.strip(), flags=re.IGNORECASE))
 
 
 def _raise_write_error(err: BridgeFault) -> None:
@@ -207,6 +216,59 @@ class ImageSwitch(ImageSettingEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.async_write_value("false")
+
+
+class HolidaySwitch(PolledEntity, SwitchEntity):
+    """A holiday of the device's schedules: while on, its days follow the holiday plan.
+
+    Holidays the device still lists under its own name and that are off start disabled:
+    a recorder keeps up to 32 of them, mostly unused.
+    """
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, bridge: DeviceBridge, holiday: Holiday) -> None:
+        super().__init__(bridge, None, f"holiday_{holiday.id}")
+        self._holiday_id = holiday.id
+        unnamed = _default_holiday_name(holiday.name)
+        if unnamed:
+            self._attr_translation_key = "holiday_numbered"
+            self._attr_translation_placeholders = {"number": str(holiday.id)}
+        else:
+            self._attr_translation_key = "holiday"
+            self._attr_translation_placeholders = {"name": str(holiday.name).strip()}
+        self._attr_entity_registry_enabled_default = holiday.enabled or not unnamed
+        self._dates = {
+            "start": holiday.start.isoformat() if holiday.start else None,
+            "end": holiday.end.isoformat() if holiday.end else None,
+        }
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._holiday_id in self.coordinator.data.holidays
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.coordinator.data.holidays.get(self._holiday_id)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self._dates
+
+    async def _apply(self, on: bool) -> None:
+        try:
+            await System(self.bridge.link).set_holiday(self._holiday_id, enabled=on)
+        except BridgeFault as err:
+            _raise_write_error(err)
+            return
+        self.coordinator.data.holidays[self._holiday_id] = on
+        self.async_write_ha_state()
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._apply(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._apply(False)
 
 
 class InputArmSwitch(PolledEntity, SwitchEntity):

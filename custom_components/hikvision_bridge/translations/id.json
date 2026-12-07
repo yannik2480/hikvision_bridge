@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Gerakan",
+      "pir": "PIR",
+      "intrusion": "Penyusupan",
+      "line_crossing": "Lintas garis",
+      "region_entrance": "Masuk area",
+      "region_exiting": "Keluar area",
+      "face": "Wajah",
+      "anpr": "Pelat nomor",
+      "tamper": "Sabotase",
+      "scene_change": "Perubahan adegan",
+      "defocus": "Tidak fokus",
+      "audio_exception": "Anomali audio",
+      "video_loss": "Kehilangan video",
+      "doorbell": "Bel pintu",
+      "io": "Input alarm"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Masker privasi"
+      },
+      "holiday": {
+        "name": "Hari libur {name}"
+      },
+      "holiday_numbered": {
+        "name": "Hari libur {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Berdering",
           "on_call": "Sedang menelepon"
         }
+      },
+      "main_stream_codec": {
+        "name": "Codec stream utama"
+      },
+      "sub_stream_codec": {
+        "name": "Codec sub stream"
+      },
+      "third_stream_codec": {
+        "name": "Codec stream ketiga"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Gambar pelat nomor"
+      },
+      "detection_picture": {
+        "name": "Deteksi terakhir"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "Perangkat sedang tidak disiapkan. Periksa apakah perangkat dapat dijangkau, lalu coba lagi."
+    },
+    "restart_needs_link": {
+      "message": "Kamera ini hanya dapat dijangkau melalui perekam. Mulai ulang perekam, atau hubungkan kamera secara langsung terlebih dahulu."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Preset",
           "description": "Nomor preset."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Mulai ulang perangkat",
+      "description": "Memulai ulang kamera atau perekam. Perangkat tidak dapat dijangkau selama satu atau dua menit.",
+      "fields": {
+        "device_id": {
+          "name": "Perangkat",
+          "description": "Perekam, kamera, atau saluran dengan koneksi kamera langsung."
         }
       }
     },

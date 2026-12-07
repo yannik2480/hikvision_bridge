@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Rörelse",
+      "pir": "PIR",
+      "intrusion": "Intrång",
+      "line_crossing": "Linjeöverträdelse",
+      "region_entrance": "Inträde i område",
+      "region_exiting": "Utträde ur område",
+      "face": "Ansikte",
+      "anpr": "Registreringsskylt",
+      "tamper": "Sabotage",
+      "scene_change": "Scenändring",
+      "defocus": "Oskärpa",
+      "audio_exception": "Ljudavvikelse",
+      "video_loss": "Videoförlust",
+      "doorbell": "Dörrklocka",
+      "io": "Larmingång"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Sekretessmask"
+      },
+      "holiday": {
+        "name": "Helgdag {name}"
+      },
+      "holiday_numbered": {
+        "name": "Helgdag {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Ringer",
           "on_call": "I samtal"
         }
+      },
+      "main_stream_codec": {
+        "name": "Huvudström-codec"
+      },
+      "sub_stream_codec": {
+        "name": "Underström-codec"
+      },
+      "third_stream_codec": {
+        "name": "Tredje ström-codec"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Bild på registreringsskylt"
+      },
+      "detection_picture": {
+        "name": "Senaste detektering"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "Enheten är inte konfigurerad just nu. Kontrollera att den går att nå och försök igen."
+    },
+    "restart_needs_link": {
+      "message": "Den här kameran nås bara via inspelaren. Starta om inspelaren eller anslut kameran direkt först."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Förinställning",
           "description": "Förinställningens nummer."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Starta om enheten",
+      "description": "Startar om en kamera eller inspelare. Den går inte att nå på en minut eller två.",
+      "fields": {
+        "device_id": {
+          "name": "Enhet",
+          "description": "Inspelare, kamera eller en kanal med direkt kameraanslutning."
         }
       }
     },

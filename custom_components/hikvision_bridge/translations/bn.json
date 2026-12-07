@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "গতি",
+      "pir": "PIR",
+      "intrusion": "অনুপ্রবেশ",
+      "line_crossing": "লাইন অতিক্রম",
+      "region_entrance": "এলাকায় প্রবেশ",
+      "region_exiting": "এলাকা থেকে প্রস্থান",
+      "face": "মুখ",
+      "anpr": "নম্বর প্লেট",
+      "tamper": "কারসাজি",
+      "scene_change": "দৃশ্য পরিবর্তন",
+      "defocus": "ফোকাস হারানো",
+      "audio_exception": "অডিও অস্বাভাবিকতা",
+      "video_loss": "ভিডিও হারানো",
+      "doorbell": "ডোরবেল",
+      "io": "অ্যালার্ম ইনপুট"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "গোপনীয়তা মাস্ক"
+      },
+      "holiday": {
+        "name": "ছুটির দিন {name}"
+      },
+      "holiday_numbered": {
+        "name": "ছুটির দিন {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "বাজছে",
           "on_call": "কলে আছে"
         }
+      },
+      "main_stream_codec": {
+        "name": "মূল স্ট্রিম কোডেক"
+      },
+      "sub_stream_codec": {
+        "name": "সাব স্ট্রিম কোডেক"
+      },
+      "third_stream_codec": {
+        "name": "তৃতীয় স্ট্রিম কোডেক"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "লাইসেন্স প্লেটের ছবি"
+      },
+      "detection_picture": {
+        "name": "সর্বশেষ শনাক্তকরণ"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "ডিভাইসটি এখন সেট আপ করা নেই। এটি পৌঁছানো যায় কিনা দেখুন এবং আবার চেষ্টা করুন।"
+    },
+    "restart_needs_link": {
+      "message": "এই ক্যামেরাটি শুধু রেকর্ডারের মাধ্যমে পৌঁছানো যায়। রেকর্ডার রিস্টার্ট করুন, অথবা আগে ক্যামেরাটি সরাসরি সংযুক্ত করুন।"
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "প্রিসেট",
           "description": "প্রিসেট নম্বর।"
+        }
+      }
+    },
+    "restart_device": {
+      "name": "ডিভাইস রিস্টার্ট",
+      "description": "একটি ক্যামেরা বা রেকর্ডার রিস্টার্ট করে। এক বা দুই মিনিট এটিতে পৌঁছানো যায় না।",
+      "fields": {
+        "device_id": {
+          "name": "ডিভাইস",
+          "description": "রেকর্ডার, ক্যামেরা, বা সরাসরি ক্যামেরা সংযোগসহ একটি চ্যানেল।"
         }
       }
     },

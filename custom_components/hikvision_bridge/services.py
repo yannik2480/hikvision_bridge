@@ -12,6 +12,7 @@ from aiohikvision.isapi.wire.scrub import scrub_text
 from aiohikvision.parsers.vocabulary import Kind
 from aiohikvision.services.linkage import ensure_center
 from aiohikvision.services.media import Ptz
+from aiohikvision.services.system import System
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_DEVICE_ID, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
@@ -183,6 +184,24 @@ async def _ptz_preset(call: ServiceCall) -> None:
     link, remote = bridge.route(channel)
     try:
         await Ptz(link).goto(int(call.data[FIELD_PRESET]), int(remote))
+    except BridgeFault as err:
+        raise _fail(err) from err
+
+
+async def _restart_device(call: ServiceCall) -> None:
+    """Restart the device the target stands for: the entry's device, or a linked camera."""
+    bridge, channel = _target_of(call.hass, call.data[ATTR_DEVICE_ID])
+    link = bridge.link
+    if channel is not None and bridge.device_ids.get(channel) != bridge.device_ids.get(None):
+        link, _ = bridge.route(channel)
+        if link is bridge.link and bridge.profile.shape.records:
+            # A camera behind the recorder: restarting the recorder would stop every channel.
+            # The channels of a multi-sensor camera are that camera, which restarts.
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="restart_needs_link"
+            )
+    try:
+        await System(link).reboot()
     except BridgeFault as err:
         raise _fail(err) from err
 
@@ -532,6 +551,7 @@ def async_register_services(hass: HomeAssistant) -> None:
             {vol.Required(FIELD_PRESET): vol.All(vol.Coerce(int), vol.Range(1, 300))}
         ),
     )
+    async_register_admin_service(hass, DOMAIN, "restart_device", _restart_device, schema=_DEVICE)
     async_register_admin_service(
         hass,
         DOMAIN,

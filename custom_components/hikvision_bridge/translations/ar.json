@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "الحركة",
+      "pir": "PIR",
+      "intrusion": "التسلل",
+      "line_crossing": "عبور الخط",
+      "region_entrance": "دخول المنطقة",
+      "region_exiting": "الخروج من المنطقة",
+      "face": "وجه",
+      "anpr": "لوحة الترخيص",
+      "tamper": "العبث",
+      "scene_change": "تغيّر المشهد",
+      "defocus": "فقدان التركيز",
+      "audio_exception": "شذوذ الصوت",
+      "video_loss": "فقدان الفيديو",
+      "doorbell": "جرس الباب",
+      "io": "مدخل الإنذار"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "قناع الخصوصية"
+      },
+      "holiday": {
+        "name": "عطلة {name}"
+      },
+      "holiday_numbered": {
+        "name": "عطلة {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "يرن",
           "on_call": "في مكالمة"
         }
+      },
+      "main_stream_codec": {
+        "name": "ترميز البث الرئيسي"
+      },
+      "sub_stream_codec": {
+        "name": "ترميز البث الفرعي"
+      },
+      "third_stream_codec": {
+        "name": "ترميز البث الثالث"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "صورة لوحة الترخيص"
+      },
+      "detection_picture": {
+        "name": "آخر اكتشاف"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "الجهاز غير مُعدّ حاليًا. تحقق من إمكانية الوصول إليه ثم حاول مرة أخرى."
+    },
+    "restart_needs_link": {
+      "message": "لا يمكن الوصول إلى هذه الكاميرا إلا عبر المسجل. أعد تشغيل المسجل، أو اربط الكاميرا مباشرة أولاً."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "موضع مسبق",
           "description": "رقم الموضع المسبق."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "إعادة تشغيل الجهاز",
+      "description": "يعيد تشغيل كاميرا أو مسجل. يتعذر الوصول إليه لدقيقة أو دقيقتين.",
+      "fields": {
+        "device_id": {
+          "name": "الجهاز",
+          "description": "مسجل أو كاميرا أو قناة لها اتصال مباشر بالكاميرا."
         }
       }
     },

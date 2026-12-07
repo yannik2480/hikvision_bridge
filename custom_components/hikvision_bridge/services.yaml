@@ -101,6 +101,14 @@ ptz_preset:
           max: 300
           mode: box
 
+restart_device:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: hikvision_bridge
+
 set_notification_host:
   fields:
     device_id:

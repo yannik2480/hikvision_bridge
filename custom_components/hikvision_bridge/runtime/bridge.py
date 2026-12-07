@@ -12,6 +12,7 @@ from aiohikvision.isapi.wire.feed import AlarmFeed, FeedFrame, stream_missing
 from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
 from aiohikvision.isapi.wire.scrub import scrubbed_logger
 from aiohikvision.models.detections import Detection
+from aiohikvision.models.system import Holiday
 from aiohikvision.parsers.vocabulary import Kind
 from aiohikvision.services.detections import Detections
 from aiohikvision.services.health import read_recording, read_status
@@ -305,6 +306,7 @@ class DeviceBridge:
             profile.recording = bool(await read_recording(self.link))
         armed = await IO(self.link).armed()
         profile.armable_inputs = tuple(p for p in armed if p in profile.inputs)
+        profile.holidays = await self._read_holidays()
         for channel in profile.channels.values():
             if channel.online is False:
                 continue
@@ -337,6 +339,16 @@ class DeviceBridge:
                 self.report_channel_fault(channel_id, err)
             except BridgeFault as err:
                 _LOGGER.debug("Channel capabilities incomplete: %s", type(err).__name__)
+
+    async def _read_holidays(self) -> tuple[Holiday, ...]:
+        """The holidays of the device's schedules; none where it has none or refuses them."""
+        try:
+            return await System(self.link).holidays()
+        except (BadCredentials, LockedOut):
+            raise
+        except BridgeFault as err:
+            _LOGGER.debug("Holidays unreadable: %s", type(err).__name__)
+            return ()
 
     @callback
     def register_devices(self) -> None:

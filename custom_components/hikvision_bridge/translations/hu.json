@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Mozgás",
+      "pir": "PIR",
+      "intrusion": "Behatolás",
+      "line_crossing": "Vonalátlépés",
+      "region_entrance": "Belépés a területre",
+      "region_exiting": "Kilépés a területről",
+      "face": "Arc",
+      "anpr": "Rendszám",
+      "tamper": "Szabotázs",
+      "scene_change": "Jelenetváltozás",
+      "defocus": "Életlenség",
+      "audio_exception": "Hangrendellenesség",
+      "video_loss": "Videójel-vesztés",
+      "doorbell": "Csengő",
+      "io": "Riasztási bemenet"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Adatvédelmi maszk"
+      },
+      "holiday": {
+        "name": "Ünnepnap {name}"
+      },
+      "holiday_numbered": {
+        "name": "Ünnepnap {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Cseng",
           "on_call": "Hívásban"
         }
+      },
+      "main_stream_codec": {
+        "name": "Fő stream kodek"
+      },
+      "sub_stream_codec": {
+        "name": "Mellék stream kodek"
+      },
+      "third_stream_codec": {
+        "name": "Harmadik stream kodek"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Rendszámtábla képe"
+      },
+      "detection_picture": {
+        "name": "Utolsó észlelés"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "Az eszköz jelenleg nincs beállítva. Ellenőrizd, hogy elérhető-e, és próbáld újra."
+    },
+    "restart_needs_link": {
+      "message": "Ez a kamera csak a rögzítőn keresztül érhető el. Indítsd újra a rögzítőt, vagy előbb csatlakoztasd közvetlenül a kamerát."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Előbeállítás",
           "description": "Előbeállítás száma."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Eszköz újraindítása",
+      "description": "Újraindít egy kamerát vagy rögzítőt. Egy-két percig nem érhető el.",
+      "fields": {
+        "device_id": {
+          "name": "Eszköz",
+          "description": "Rögzítő, kamera vagy közvetlen kamerakapcsolattal rendelkező csatorna."
         }
       }
     },

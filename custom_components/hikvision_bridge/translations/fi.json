@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Liike",
+      "pir": "PIR",
+      "intrusion": "Tunkeutuminen",
+      "line_crossing": "Linjan ylitys",
+      "region_entrance": "Alueelle saapuminen",
+      "region_exiting": "Alueelta poistuminen",
+      "face": "Kasvot",
+      "anpr": "Rekisterikilpi",
+      "tamper": "Sabotointi",
+      "scene_change": "Näkymän muutos",
+      "defocus": "Epätarkkuus",
+      "audio_exception": "Äänipoikkeama",
+      "video_loss": "Kuvan menetys",
+      "doorbell": "Ovikello",
+      "io": "Hälytystulo"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Yksityisyysmaski"
+      },
+      "holiday": {
+        "name": "Pyhäpäivä {name}"
+      },
+      "holiday_numbered": {
+        "name": "Pyhäpäivä {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Soi",
           "on_call": "Puhelussa"
         }
+      },
+      "main_stream_codec": {
+        "name": "Päävirta: koodekki"
+      },
+      "sub_stream_codec": {
+        "name": "Alivirta: koodekki"
+      },
+      "third_stream_codec": {
+        "name": "Kolmas virta: koodekki"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Rekisterikilven kuva"
+      },
+      "detection_picture": {
+        "name": "Viimeisin havainto"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "Laitetta ei ole juuri nyt otettu käyttöön. Tarkista, että se on tavoitettavissa, ja yritä uudelleen."
+    },
+    "restart_needs_link": {
+      "message": "Tähän kameraan saadaan yhteys vain tallentimen kautta. Käynnistä tallennin uudelleen tai yhdistä kamera ensin suoraan."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Esiasetus",
           "description": "Esiasetuksen numero."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Käynnistä laite uudelleen",
+      "description": "Käynnistää kameran tai tallentimen uudelleen. Se ei ole tavoitettavissa minuuttiin tai kahteen.",
+      "fields": {
+        "device_id": {
+          "name": "Laite",
+          "description": "Tallennin, kamera tai kanava, jolla on suora kamerayhteys."
         }
       }
     },

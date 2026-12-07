@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "移动",
+      "pir": "PIR",
+      "intrusion": "区域入侵",
+      "line_crossing": "越界",
+      "region_entrance": "进入区域",
+      "region_exiting": "离开区域",
+      "face": "人脸",
+      "anpr": "车牌",
+      "tamper": "遮挡",
+      "scene_change": "场景变更",
+      "defocus": "虚焦",
+      "audio_exception": "音频异常",
+      "video_loss": "视频丢失",
+      "doorbell": "门铃",
+      "io": "报警输入"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "隐私遮罩"
+      },
+      "holiday": {
+        "name": "节假日 {name}"
+      },
+      "holiday_numbered": {
+        "name": "节假日 {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "正在呼叫",
           "on_call": "通话中"
         }
+      },
+      "main_stream_codec": {
+        "name": "主码流编码"
+      },
+      "sub_stream_codec": {
+        "name": "子码流编码"
+      },
+      "third_stream_codec": {
+        "name": "第三码流编码"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "车牌图片"
+      },
+      "detection_picture": {
+        "name": "最近一次检测"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "设备当前未完成设置。请检查设备是否可访问，然后重试。"
+    },
+    "restart_needs_link": {
+      "message": "此摄像机只能通过录像机访问。请重启录像机，或先直接连接摄像机。"
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "预置点",
           "description": "预置点编号。"
+        }
+      }
+    },
+    "restart_device": {
+      "name": "重启设备",
+      "description": "重启摄像机或录像机。设备会有一两分钟无法访问。",
+      "fields": {
+        "device_id": {
+          "name": "设备",
+          "description": "录像机、摄像机或直连摄像机的通道。"
         }
       }
     },

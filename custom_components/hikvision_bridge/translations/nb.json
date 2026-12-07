@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Bevegelse",
+      "pir": "PIR",
+      "intrusion": "Inntrenging",
+      "line_crossing": "Linjekryssing",
+      "region_entrance": "Inngang i område",
+      "region_exiting": "Utgang fra område",
+      "face": "Ansikt",
+      "anpr": "Skiltnummer",
+      "tamper": "Sabotasje",
+      "scene_change": "Sceneendring",
+      "defocus": "Uskarphet",
+      "audio_exception": "Lydavvik",
+      "video_loss": "Videotap",
+      "doorbell": "Dørklokke",
+      "io": "Alarminngang"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Personvernmaske"
+      },
+      "holiday": {
+        "name": "Helligdag {name}"
+      },
+      "holiday_numbered": {
+        "name": "Helligdag {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Ringer",
           "on_call": "I samtale"
         }
+      },
+      "main_stream_codec": {
+        "name": "Hovedstrøm-kodek"
+      },
+      "sub_stream_codec": {
+        "name": "Understrøm-kodek"
+      },
+      "third_stream_codec": {
+        "name": "Tredje strøm-kodek"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Bilde av registreringsskilt"
+      },
+      "detection_picture": {
+        "name": "Siste deteksjon"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "Enheten er ikke satt opp akkurat nå. Kontroller at den kan nås, og prøv igjen."
+    },
+    "restart_needs_link": {
+      "message": "Dette kameraet nås bare via opptakeren. Start opptakeren på nytt, eller koble kameraet direkte først."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Forhåndsinnstilling",
           "description": "Nummer for forhåndsinnstilling."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Start enheten på nytt",
+      "description": "Starter et kamera eller en opptaker på nytt. Den kan ikke nås på et minutt eller to.",
+      "fields": {
+        "device_id": {
+          "name": "Enhet",
+          "description": "Opptaker, kamera eller en kanal med direkte kameratilkobling."
         }
       }
     },

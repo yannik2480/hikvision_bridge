@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Movimento",
+      "pir": "PIR",
+      "intrusion": "Intrusione",
+      "line_crossing": "Attraversamento di linea",
+      "region_entrance": "Ingresso in area",
+      "region_exiting": "Uscita da area",
+      "face": "Volto",
+      "anpr": "Targa",
+      "tamper": "Manomissione",
+      "scene_change": "Cambio di scena",
+      "defocus": "Sfocatura",
+      "audio_exception": "Anomalia audio",
+      "video_loss": "Perdita video",
+      "doorbell": "Campanello",
+      "io": "Ingresso allarme"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Maschera privacy"
+      },
+      "holiday": {
+        "name": "Festività {name}"
+      },
+      "holiday_numbered": {
+        "name": "Festività {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Squilla",
           "on_call": "In chiamata"
         }
+      },
+      "main_stream_codec": {
+        "name": "Codec flusso principale"
+      },
+      "sub_stream_codec": {
+        "name": "Codec flusso secondario"
+      },
+      "third_stream_codec": {
+        "name": "Codec terzo flusso"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Immagine della targa"
+      },
+      "detection_picture": {
+        "name": "Ultimo rilevamento"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "Il dispositivo non è configurato al momento. Verifica che sia raggiungibile e riprova."
+    },
+    "restart_needs_link": {
+      "message": "Questa telecamera è raggiungibile solo tramite il registratore. Riavvia il registratore oppure collega prima la telecamera direttamente."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Preset",
           "description": "Numero del preset."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Riavvia dispositivo",
+      "description": "Riavvia una telecamera o un registratore. Non è raggiungibile per un paio di minuti.",
+      "fields": {
+        "device_id": {
+          "name": "Dispositivo",
+          "description": "Registratore, telecamera o canale con collegamento diretto alla telecamera."
         }
       }
     },

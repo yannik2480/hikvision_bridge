@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "Pohyb",
+      "pir": "PIR",
+      "intrusion": "Vniknutí",
+      "line_crossing": "Překročení čáry",
+      "region_entrance": "Vstup do oblasti",
+      "region_exiting": "Výstup z oblasti",
+      "face": "Obličej",
+      "anpr": "SPZ",
+      "tamper": "Sabotáž",
+      "scene_change": "Změna scény",
+      "defocus": "Rozostření",
+      "audio_exception": "Anomálie zvuku",
+      "video_loss": "Ztráta videa",
+      "doorbell": "Zvonek",
+      "io": "Alarmový vstup"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "Maska soukromí"
+      },
+      "holiday": {
+        "name": "Svátek {name}"
+      },
+      "holiday_numbered": {
+        "name": "Svátek {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "Zvoní",
           "on_call": "Probíhá hovor"
         }
+      },
+      "main_stream_codec": {
+        "name": "Kodek – hlavní stream"
+      },
+      "sub_stream_codec": {
+        "name": "Kodek – vedlejší stream"
+      },
+      "third_stream_codec": {
+        "name": "Kodek – třetí stream"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "Snímek SPZ"
+      },
+      "detection_picture": {
+        "name": "Poslední detekce"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "Zařízení teď není nastavené. Zkontrolujte, zda je dostupné, a zkuste to znovu."
+    },
+    "restart_needs_link": {
+      "message": "Tato kamera je dostupná jen přes rekordér. Restartujte rekordér, nebo kameru nejprve připojte přímo."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "Předvolba",
           "description": "Číslo předvolby."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "Restartovat zařízení",
+      "description": "Restartuje kameru nebo rekordér. Minutu nebo dvě nebude dostupné.",
+      "fields": {
+        "device_id": {
+          "name": "Zařízení",
+          "description": "Rekordér, kamera nebo kanál s přímým připojením ke kameře."
         }
       }
     },

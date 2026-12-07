@@ -245,6 +245,25 @@
       }
     }
   },
+  "device_automation": {
+    "trigger_type": {
+      "motion": "동작",
+      "pir": "PIR",
+      "intrusion": "침입",
+      "line_crossing": "선 넘기",
+      "region_entrance": "영역 진입",
+      "region_exiting": "영역 이탈",
+      "face": "얼굴",
+      "anpr": "번호판",
+      "tamper": "영상 방해",
+      "scene_change": "장면 변경",
+      "defocus": "초점 이탈",
+      "audio_exception": "오디오 이상",
+      "video_loss": "영상 손실",
+      "doorbell": "초인종",
+      "io": "알람 입력"
+    }
+  },
   "entity": {
     "binary_sensor": {
       "motion": {
@@ -387,6 +406,12 @@
       },
       "privacy_mask": {
         "name": "프라이버시 마스크"
+      },
+      "holiday": {
+        "name": "휴일 {name}"
+      },
+      "holiday_numbered": {
+        "name": "휴일 {number}"
       }
     },
     "camera": {
@@ -502,6 +527,15 @@
           "ringing": "울리는 중",
           "on_call": "통화 중"
         }
+      },
+      "main_stream_codec": {
+        "name": "메인 스트림 코덱"
+      },
+      "sub_stream_codec": {
+        "name": "서브 스트림 코덱"
+      },
+      "third_stream_codec": {
+        "name": "세 번째 스트림 코덱"
       }
     },
     "button": {
@@ -747,6 +781,9 @@
       },
       "anpr_plate_picture": {
         "name": "번호판 이미지"
+      },
+      "detection_picture": {
+        "name": "마지막 감지"
       }
     }
   },
@@ -904,6 +941,9 @@
     },
     "device_not_ready": {
       "message": "기기가 현재 설정되어 있지 않습니다. 연결 가능한지 확인한 후 다시 시도하세요."
+    },
+    "restart_needs_link": {
+      "message": "이 카메라는 녹화기를 통해서만 연결됩니다. 녹화기를 재시작하거나 먼저 카메라를 직접 연결하세요."
     }
   },
   "selector": {
@@ -1121,6 +1161,16 @@
         "preset": {
           "name": "프리셋",
           "description": "프리셋 번호."
+        }
+      }
+    },
+    "restart_device": {
+      "name": "기기 재시작",
+      "description": "카메라 또는 녹화기를 재시작합니다. 1~2분 동안 연결할 수 없습니다.",
+      "fields": {
+        "device_id": {
+          "name": "장치",
+          "description": "녹화기, 카메라 또는 카메라에 직접 연결된 채널."
         }
       }
     },
