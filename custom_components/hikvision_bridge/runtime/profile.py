@@ -233,6 +233,8 @@ class DeviceProfile:
     intercom: IntercomCapabilities | None = None
     # Doors of a door station whose contact (open or closed) the device reports (#105).
     door_contacts: tuple[int, ...] = ()
+    # Ports a door station lists but serves no state for; left out as entities (#109).
+    silent_ports: list[BridgePort] = field(default_factory=list)
     talk: TalkChannel | None = None
     # Holidays of the device's recording and arming schedules (System/Holidays).
     holidays: tuple[Holiday, ...] = ()

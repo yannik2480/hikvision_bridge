@@ -6,6 +6,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 import json
 import logging
+import re
 import time
 
 from aiohikvision.isapi.wire.feed import frame_from_json, frame_from_xml
@@ -716,5 +717,88 @@ async def test_no_door_contact_without_work_status(hass: HomeAssistant, serve) -
     )
     form = await hass.config_entries.options.async_init(entry.entry_id)
     assert OPT_DOOR_CONTACT_INVERTED not in form["data_schema"].schema
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+def _port_ids(hass: HomeAssistant, entry) -> set[str]:
+    """The alarm input and output features the entry has entities for (``input_1``)."""
+    found = set()
+    for item in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id):
+        if match := re.search(r"_((?:input|output)_\d+)$", item.unique_id):
+            found.add(match[1])
+    return found
+
+
+async def test_door_station_ports_without_state_are_left_out(hass: HomeAssistant, serve) -> None:
+    # #109: a DS-KD8003 lists its inputs (door contacts, exit buttons) and outputs (locks),
+    # but answers every IO status read with notSupport: no alarm input or output entities.
+    _device, entry = await _door_station(hass, serve, DOOR_CAPS, None)
+    profile = entry.runtime_data.profile
+    assert profile.inputs == {}
+    assert profile.outputs == {}
+    assert {port.port_id for port in profile.silent_ports} == {"1"}
+    assert _port_ids(hass, entry) == set()
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_door_station_ports_with_state_stay(hass: HomeAssistant, serve) -> None:
+    # A door station that answers for its ports keeps them as alarm inputs and outputs.
+    device = FakeDevice("camera_g2")
+    device.documents.update(
+        {
+            "/ISAPI/System/deviceInfo": DEVICE_INFO_INTERCOM,
+            "/ISAPI/VideoIntercom/capabilities": INTERCOM_CAPS,
+            "/ISAPI/AccessControl/RemoteControl/door/capabilities": DOOR_CAPS,
+            "/ISAPI/VideoIntercom/callStatus?format=json": json.dumps(
+                {"CallStatus": {"status": "idle"}}
+            ),
+            "/ISAPI/System/IO/inputs/1/status": "<IOPortStatus><ioState>inactive</ioState></IOPortStatus>",
+        }
+    )
+    server = await serve(device)
+    entry = device_entry(server, device)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    profile = entry.runtime_data.profile
+    assert set(profile.inputs) == {"1"}
+    assert profile.silent_ports == []
+    assert "input_1" in _port_ids(hass, entry)
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_door_station_silent_port_entities_of_earlier_versions_go(
+    hass: HomeAssistant, serve
+) -> None:
+    # Entities earlier versions made for those ports are removed from the registry.
+    device = FakeDevice("camera_g2")
+    device.documents.update(
+        {
+            "/ISAPI/System/deviceInfo": DEVICE_INFO_INTERCOM,
+            "/ISAPI/VideoIntercom/capabilities": INTERCOM_CAPS,
+            "/ISAPI/AccessControl/RemoteControl/door/capabilities": DOOR_CAPS,
+            "/ISAPI/VideoIntercom/callStatus?format=json": json.dumps(
+                {"CallStatus": {"status": "idle"}}
+            ),
+            "/ISAPI/System/IO/inputs/1/status": "<IOPortStatus><ioState>inactive</ioState></IOPortStatus>",
+        }
+    )
+    server = await serve(device)
+    entry = device_entry(server, device)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "input_1" in _port_ids(hass, entry)
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    del device.documents["/ISAPI/System/IO/inputs/1/status"]
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.profile.silent_ports
+    assert _port_ids(hass, entry) == set()
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()

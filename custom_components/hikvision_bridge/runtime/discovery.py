@@ -7,8 +7,9 @@ from collections import defaultdict
 
 from aiohikvision.device import Device
 from aiohikvision.models.detections import Detection
-from aiohikvision.models.io import PortKind
+from aiohikvision.models.io import Port, PortKind
 from aiohikvision.models.streaming import Stream
+from aiohikvision.parsers.io import SYSTEM_IO, parse_state, parse_states, port_path
 from aiohikvision.parsers.streaming import parse_streams
 from aiohikvision.parsers.vocabulary import SWITCHABLE, Kind, canonical
 from aiohikvision.patterns.hikvision import Hikvision
@@ -220,6 +221,7 @@ async def discover(device: Device, *, probe_switches: bool = True) -> DeviceProf
     profile.intercom = await read_capabilities(device.link)
     if profile.intercom and profile.intercom.doors:
         profile.door_contacts = await _door_contacts(device, profile.intercom.doors)
+        await _hide_silent_ports(device, profile)
     if not shape.records:
         profile.talk = await read_talk(device.link)
 
@@ -238,6 +240,39 @@ async def _door_contacts(device: Device, doors: tuple[int, ...]) -> tuple[int, .
     if values is None:
         return ()
     return tuple(door for door in doors if door <= len(values) and values[door - 1] is not None)
+
+
+async def _hide_silent_ports(device: Device, profile: DeviceProfile) -> None:
+    """Leave out the ports of a door station that serves no state for any of them (#109).
+
+    A DS-KD8003 lists four inputs and two outputs, but its inputs are door contacts and exit
+    buttons and its outputs the locks of its doors: it answers every ``IO/status`` read with
+    notSupport. The door contacts and unlock buttons cover them; as alarm ports they would
+    only show unknown.
+    """
+    ports = [*profile.inputs.values(), *profile.outputs.values()]
+    if not ports:
+        return
+    try:
+        if parse_states(await device.link.read_xml(f"{SYSTEM_IO}/status", optional=True)):
+            return
+        for port in ports:
+            path = port_path(
+                Port(
+                    PortKind.OUTPUT if port.output else PortKind.INPUT,
+                    int(port.port_id),
+                    port.name,
+                    port.proxied,
+                    port.channel_id,
+                )
+            )
+            if parse_state(await device.link.read_xml(f"{path}/status", optional=True)) is not None:
+                return
+    except (BridgeFault, ValueError):
+        return  # not sure: keep them
+    profile.silent_ports = ports
+    profile.inputs = {}
+    profile.outputs = {}
 
 
 async def _probe_switches(device: Device, profile: DeviceProfile) -> None:

@@ -82,6 +82,17 @@ async def async_setup_entry(
     if events:
         entities.append(EventLinkSensor(bridge))
     add_entities(bridge, async_add_entities, entities)
+    # Inputs of a door station that serves no state for them, made by earlier versions (#109).
+    drop_entities(
+        hass,
+        bridge,
+        "binary_sensor",
+        [
+            (port.channel_id, f"input_{port.port_id}")
+            for port in profile.silent_ports
+            if not port.output
+        ],
+    )
     if not events:
         # Left over from versions that created them before finding the stream missing.
         drop_entities(

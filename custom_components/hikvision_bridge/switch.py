@@ -21,7 +21,13 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import DOMAIN
-from .entity import ImageSettingEntity, PolledEntity, add_entities, image_entities
+from .entity import (
+    ImageSettingEntity,
+    PolledEntity,
+    add_entities,
+    drop_entities,
+    image_entities,
+)
 from .runtime.bridge import DeviceBridge
 from .runtime.faults import BridgeFault
 from .runtime.profile import IoPort
@@ -57,6 +63,17 @@ async def async_setup_entry(
     )
     entities.extend(HolidaySwitch(bridge, holiday) for holiday in profile.holidays)
     add_entities(bridge, async_add_entities, entities)
+    # Lock relays of a door station listed as outputs by earlier versions (#109).
+    drop_entities(
+        hass,
+        bridge,
+        "switch",
+        [
+            (port.channel_id, f"output_{port.port_id}")
+            for port in profile.silent_ports
+            if port.output
+        ],
+    )
 
 
 def _default_holiday_name(name: str | None) -> bool:
