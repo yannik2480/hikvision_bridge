@@ -120,6 +120,7 @@
           "event_path": "Cara peristiwa diterima",
           "hold_seconds": "Tahan deteksi aktif selama (detik)",
           "access_log_seconds": "Log akses stasiun pintu setiap (detik)",
+          "door_contact_inverted": "Kontak pintu terbaca terbalik",
           "rtsp_port": "Port RTSP (opsional)",
           "rtsp_transport": "Transport RTSP",
           "target_sensors": "Sensor terpisah untuk orang dan kendaraan",
@@ -138,6 +139,7 @@
           "event_path": "Aliran peristiwa tidak memerlukan perubahan pada perangkat. Webhook mengharuskan perangkat mengirim ke Home Assistant.",
           "hold_seconds": "Perangkat hanya melaporkan awal dari banyak deteksi; sensor tetap aktif selama ini setelah laporan terakhir.",
           "access_log_seconds": "Stasiun pintu menyimpan peristiwa sabotase dan akses dalam log yang dibaca Home Assistant dengan interval ini (2 sampai 60 detik). Interval lebih pendek membuat peristiwa lebih cepat, tetapi permintaan ke perangkat lebih banyak.",
+          "door_contact_inverted": "Aktifkan jika kontak menunjukkan terbuka saat pintu tertutup. Arahnya tergantung pada kontak dan cara pemasangan kabelnya.",
           "playback": "Rekaman berformat H.265 atau H.264. 'MP4 sesuai rekaman' langsung dimulai, tetapi peramban hanya memutar H.265 dengan dukungan perangkat keras. 'Ubah ke H.264' bisa diputar di mana saja dan butuh banyak CPU. 'Streaming dari perangkat' membiarkan perangkat memutar rekaman melalui RTSP. 'Bisa digeser' menampilkan seluruh durasi rekaman dan bisa melompat ke titik mana pun, seperti panel.",
           "recording_clock": "Jam yang dipakai perangkat untuk waktu rekamannya. 'Otomatis' mencari tahu sendiri. Jika linimasa dan rekaman yang diputar selisih sebesar offset zona waktu Anda, pilih jam yang lain.",
           "stream_key": "Digunakan untuk mendekripsi rekaman dan video langsung H.264 lokal sambil tetap mengaktifkan enkripsi stream. Masukkan kode verifikasi perangkat di sini untuk mengaktifkan dekripsi langsung; audio dan video langsung H.265 terenkripsi tidak didukung. Rekaman juga dapat menggunakan kode yang dibaca dari perangkat.",
@@ -313,6 +315,12 @@
       },
       "doorbell_ringing": {
         "name": "Bel pintu berbunyi"
+      },
+      "door_contact": {
+        "name": "Kontak pintu"
+      },
+      "door_contact_numbered": {
+        "name": "Kontak pintu {door}"
       }
     },
     "light": {
@@ -812,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: video langsung tidak dapat didekripsi",
       "description": "Perangkat menolak login stream langsung, hanya menawarkan autentikasi Basic tanpa enkripsi, atau kode verifikasi tidak cocok dengan stream. Video langsung tetap mati untuk menghindari penguncian login. Periksa kode verifikasi di opsi dan kredensial perangkat, lalu muat ulang integrasi."
+    },
+    "event_slots_full": {
+      "title": "{source}: aliran peristiwa ditolak, semua slot terpakai",
+      "description": "Perangkat menolak aliran peristiwa dengan deployExceedMax: semua slot aliran peristiwa (arming) terpakai. Klien lain memegang slot itu (antarmuka web yang terbuka, program lain), atau perangkat menyimpannya untuk koneksi sebelumnya, seperti yang dilakukan beberapa perekam setelah Home Assistant dimulai ulang. Peristiwa tidak masuk sampai ada slot kosong; integrasi terus mencoba. Memulai ulang perangkat membebaskan slot. Jalur peristiwa webhook di opsi tidak memerlukan slot."
     }
   },
   "exceptions": {

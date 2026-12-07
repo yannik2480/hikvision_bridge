@@ -120,6 +120,7 @@
           "event_path": "Miten tapahtumat saapuvat",
           "hold_seconds": "Pidä tunnistukset päällä (sekuntia)",
           "access_log_seconds": "Ovikameran tapahtumaloki joka (sekuntia)",
+          "door_contact_inverted": "Ovikosketin toimii käänteisesti",
           "rtsp_port": "RTSP-portti (valinnainen)",
           "rtsp_transport": "RTSP-siirto",
           "target_sensors": "Erilliset anturit ihmisille ja ajoneuvoille",
@@ -138,6 +139,7 @@
           "event_path": "Tapahtumavirta ei vaadi muutoksia laitteeseen. Webhook edellyttää, että laite lähettää Home Assistantiin.",
           "hold_seconds": "Laitteet ilmoittavat monista tunnistuksista vain alun; anturi pysyy päällä näin kauan viimeisen ilmoituksen jälkeen.",
           "access_log_seconds": "Ovikamerat tallentavat sabotaasi- ja pääsytapahtumat lokiin, jonka Home Assistant lukee tällä välillä (2–60 sekuntia). Lyhyempi väli on nopeampi, mutta lähettää laitteelle enemmän pyyntöjä.",
+          "door_contact_inverted": "Ota käyttöön, jos kosketin näyttää oven auki, kun se on kiinni. Se riippuu koskettimesta ja sen kytkennästä.",
           "playback": "Tallenteet ovat H.265- tai H.264-muodossa. ”MP4 tallennettuna” alkaa heti, mutta selaimet toistavat H.265:tä vain laitteistotuella. ”Muunna H.264:ksi” toimii kaikkialla ja vaatii paljon suoritinta. ”Suoratoista laitteelta” antaa laitteen toistaa tallenteen RTSP:n kautta. 'Siirrettävä' näyttää tallenteen koko pituuden ja siirtyy mihin kohtaan tahansa, kuten paneeli.",
           "recording_clock": "Kello, jonka mukaan laite ilmoittaa tallenteidensa ajat. 'Automaattinen' selvittää sen. Jos aikajana ja toistettu tallenne poikkeavat aikavyöhykkeesi siirtymän verran, valitse toinen kello.",
           "stream_key": "Käytetään tallenteiden ja paikallisen H.264-livevideon salauksen purkuun niin, että virran salaus pysyy päällä. Syötä laitteen vahvistuskoodi tähän ottaaksesi livepurun käyttöön; ääntä ja salattua H.265-livevideota ei tueta. Tallenteet voivat käyttää myös laitteesta luettua koodia.",
@@ -313,6 +315,12 @@
       },
       "doorbell_ringing": {
         "name": "Ovikello soi"
+      },
+      "door_contact": {
+        "name": "Ovikosketin"
+      },
+      "door_contact_numbered": {
+        "name": "Ovikosketin {door}"
       }
     },
     "light": {
@@ -812,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: livevideon salausta ei voi purkaa",
       "description": "Laite hylkäsi livevirran kirjautumisen, tarjosi vain salaamattoman Basic-todennuksen tai vahvistuskoodi ei sovi virtaan. Livevideo pysyy pois päältä kirjautumisen lukittumisen välttämiseksi. Tarkista vahvistuskoodi asetuksista ja laitteen tunnukset ja lataa integraatio sitten uudelleen."
+    },
+    "event_slots_full": {
+      "title": "{source}: tapahtumavirta hylätty, kaikki paikat varattu",
+      "description": "Laite hylkää tapahtumavirran viestillä deployExceedMax: kaikki sen tapahtumavirran (viritys) paikat ovat varattuja. Toinen asiakas pitää paikkaa (avoin verkkokäyttöliittymä, toinen ohjelma), tai laite on pitänyt sen aiemmalle yhteydelle, kuten jotkin tallentimet tekevät Home Assistantin uudelleenkäynnistyksen jälkeen. Tapahtumia ei tule, ennen kuin paikka vapautuu; integraatio yrittää edelleen. Laitteen uudelleenkäynnistys vapauttaa paikan. Asetusten webhook-tapahtumareitti ei tarvitse paikkaa."
     }
   },
   "exceptions": {

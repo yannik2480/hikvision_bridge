@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from aiohikvision.isapi.wire.faults import DeviceRejected
 from homeassistant.components.camera import CameraEntityFeature
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON, Platform
@@ -22,6 +23,11 @@ from custom_components.hikvision_bridge.const import (
 )
 from custom_components.hikvision_bridge.diagnostics import async_get_config_entry_diagnostics
 from custom_components.hikvision_bridge.runtime import recordings
+from custom_components.hikvision_bridge.runtime.bridge import (
+    MAIN_FEED,
+    SLOTS_FULL_REPORT_AFTER,
+    slots_full,
+)
 from custom_components.hikvision_bridge.runtime.discovery import CLOUD_PATH
 from tests.conftest import device_entry
 from tests.fakedevice import FIXTURES, FakeDevice
@@ -283,6 +289,56 @@ async def test_a_recorder_knows_its_offline_cameras(hass: HomeAssistant, serve) 
     assert channels["1"].online is False
     assert channels["2"].online is True
     assert not any("/channels/1/" in path for _, path in device.requests if "Smart" in path)
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+SLOTS_FULL_ANSWER = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<ResponseStatus version="2.0" xmlns="http://www.hikvision.com/ver20/XMLSchema">'
+    "<requestURL>/ISAPI/Event/notification/alertStream</requestURL>"
+    "<statusCode>4</statusCode><statusString>Invalid XML Content</statusString>"
+    "<subStatusCode>deployExceedMax</subStatusCode></ResponseStatus>"
+)
+
+
+async def test_taken_event_stream_slots_raise_an_issue(hass: HomeAssistant, serve) -> None:
+    """#110: a recorder that keeps refusing the stream with deployExceedMax gets a repair
+    issue (and a warning), which goes once the stream connects again."""
+    device = FakeDevice("nvr")
+    server = await serve(device)
+    entry = device_entry(server, device)
+    await _set_up_entry(hass, entry)
+    bridge = entry.runtime_data
+    for feed in bridge.feeds.values():
+        await feed.stop()
+    bridge._slots_full.clear()
+
+    # What the device's answer turns into.
+    device.overrides["/ISAPI/Event/notification/alertStream"] = (400, SLOTS_FULL_ANSWER)
+    with pytest.raises(DeviceRejected) as refused:
+        async with bridge.link.open_stream("/ISAPI/Event/notification/alertStream"):
+            pass
+    assert slots_full(refused.value)
+    assert not slots_full(DeviceRejected("HTTP 500", 500, "deviceError"))
+    assert not slots_full(None)
+
+    issues = ir.async_get(hass)
+    issue_id = f"{entry.entry_id}_event_slots_full_{MAIN_FEED}"
+    # A recorder refuses everyone for a while after it started: not reported at once.
+    for _ in range(SLOTS_FULL_REPORT_AFTER - 1):
+        bridge.router.feed_state(MAIN_FEED, False, refused.value)
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+    bridge.router.feed_state(MAIN_FEED, False, refused.value)
+    issue = issues.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.translation_key == "event_slots_full"
+    assert issue.translation_placeholders["source"] == entry.title
+    bridge.router.feed_state(MAIN_FEED, False, refused.value)  # still one issue
+
+    bridge.router.feed_state(MAIN_FEED, True, None)
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
 
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()

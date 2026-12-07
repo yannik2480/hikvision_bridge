@@ -47,6 +47,8 @@ EVENT_PATH_WEBHOOK: Final = "webhook"
 EVENT_PATH_BOTH: Final = "both"
 OPT_HOLD_SECONDS: Final = "hold_seconds"
 OPT_ACCESS_LOG_SECONDS: Final = "access_log_seconds"
+# The door contact of a door station reads the other way round (#105).
+OPT_DOOR_CONTACT_INVERTED: Final = "door_contact_inverted"
 OPT_RTSP_PORT: Final = "rtsp_port"
 OPT_RTSP_TRANSPORT: Final = "rtsp_transport"
 OPT_TARGET_SENSORS: Final = "target_sensors"
