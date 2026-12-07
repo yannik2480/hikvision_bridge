@@ -35,6 +35,11 @@ jobs:
           - name: previous (2026.9)
             phcc: "pytest-homeassistant-custom-component==0.13.367"
             experimental: false
+          # Home Assistant keeps an installed aiohikvision the range accepts: test its floor too
+          - name: current (2026.10), aiohikvision floor
+            phcc: "pytest-homeassistant-custom-component==0.13.373"
+            experimental: false
+            floor: true
           - name: beta
             phcc: "--pre pytest-homeassistant-custom-component"
             experimental: true
@@ -46,4 +51,6 @@ jobs:
           python-version: "3.14"
       - run: sudo apt-get update && sudo apt-get install -y libturbojpeg0
       - run: pip install ${{ matrix.phcc }} PyTurboJPEG $(jq -r '.requirements[]' custom_components/hikvision_bridge/manifest.json)
+      - if: matrix.floor
+        run: pip install "$(python scripts/aiohikvision_floor.py)"
       - run: python -m pytest -q

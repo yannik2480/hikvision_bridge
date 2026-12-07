@@ -18,7 +18,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from aiohikvision.auth.digest import Signer, build_signer, parse_challenges, pick
 from aiohikvision.isapi.wire.scrub import LOG_SCRUBBER, scrubbed_logger
-from aiohikvision.services.scrambling import cipher_key
+from aiohikvision.services.crypto import cipher_key
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 _LOGGER = scrubbed_logger(__name__)

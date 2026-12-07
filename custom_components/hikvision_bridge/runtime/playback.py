@@ -20,8 +20,8 @@ from weakref import WeakKeyDictionary
 from aiohikvision.isapi.wire.link import IsapiLink
 from aiohikvision.isapi.wire.scrub import LOG_SCRUBBER, scrubbed_logger
 from aiohikvision.media.program_stream import MediaHead
-from aiohikvision.services import scrambling
-from aiohikvision.services.scrambling import ProgramStream
+from aiohikvision.services import crypto
+from aiohikvision.services.crypto import ProgramStream
 from aiohttp import ClientResponse
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
@@ -106,18 +106,18 @@ class TimedStream(ProgramStream):
         if self._latest is None:
             self._latest = value
             return
-        step = (value - self._latest) % scrambling.PTS_WRAP
+        step = (value - self._latest) % crypto.PTS_WRAP
         if step <= PTS_JUMP:
             self._played += step
             self._latest = value
             if step > PTS_GAP:
                 self.gaps += 1
-        elif scrambling.PTS_WRAP - step > PTS_REORDER:
+        elif crypto.PTS_WRAP - step > PTS_REORDER:
             self._latest = value
             self.jumps += 1
         else:
             self.backs += 1
-            self.back = max(self.back, (scrambling.PTS_WRAP - step) / 90000)
+            self.back = max(self.back, (crypto.PTS_WRAP - step) / 90000)
 
     @property
     def seconds(self) -> float:
@@ -416,7 +416,7 @@ async def unscrambler(source: PlaybackSource, head: bytes, codec: str | None) ->
             if not code or code in tried:
                 continue
             tried.add(code)
-            key = scrambling.cipher_key(code)
+            key = crypto.cipher_key(code)
             probe = ProgramStream(key, codec)
             probe.feed(head)
             if probe.key_fits is not False:

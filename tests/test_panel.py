@@ -13,7 +13,7 @@ import stat
 
 from aiohikvision.isapi.wire.xmlview import parse
 from aiohikvision.parsers.media import DAYS, DOWNLOAD
-from aiohikvision.services.scrambling import ProgramStream
+from aiohikvision.services.crypto import ProgramStream
 from aiohttp import web
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -28,8 +28,8 @@ from custom_components.hikvision_bridge.runtime import identity, playback, recor
 from custom_components.hikvision_bridge.runtime.discovery import CLOUD_PATH
 from tests.conftest import device_entry
 from tests.fakedevice import FakeDevice
+from tests.model.test_crypto import CODE, PACK, VPS, _packets, recording
 from tests.model.test_recordings import CLIPS as MODEL_CLIPS, T0, parse_results, result
-from tests.model.test_scrambling import CODE, PACK, VPS, _packets, recording
 from tests.test_playback import START, ezviz, recorded
 
 HLS = (
