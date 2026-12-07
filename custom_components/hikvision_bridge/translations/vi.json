@@ -120,6 +120,7 @@
           "event_path": "Cách nhận sự kiện",
           "hold_seconds": "Giữ phát hiện bật trong (giây)",
           "access_log_seconds": "Nhật ký truy cập trạm cửa mỗi (giây)",
+          "door_contact_inverted": "Đảo ngược cảm biến cửa",
           "rtsp_port": "Cổng RTSP (tùy chọn)",
           "rtsp_transport": "Giao thức truyền RTSP",
           "target_sensors": "Cảm biến riêng cho người và phương tiện",
@@ -138,6 +139,7 @@
           "event_path": "Luồng sự kiện không cần thay đổi gì trên thiết bị. Webhook yêu cầu thiết bị gửi đến Home Assistant.",
           "hold_seconds": "Với nhiều loại phát hiện, thiết bị chỉ báo lúc bắt đầu; cảm biến giữ bật trong khoảng thời gian này sau lần báo cuối.",
           "access_log_seconds": "Trạm cửa lưu sự kiện phá hoại và truy cập vào nhật ký mà Home Assistant đọc theo khoảng thời gian này (2 đến 60 giây). Khoảng ngắn hơn cho sự kiện nhanh hơn nhưng gửi nhiều yêu cầu tới thiết bị hơn.",
+          "door_contact_inverted": "Bật nếu cảm biến báo mở khi cửa đang đóng. Điều này tùy vào cảm biến và cách đấu dây.",
           "playback": "Bản ghi là H.265 hoặc H.264. 'MP4 như khi ghi' bắt đầu ngay, nhưng trình duyệt chỉ phát H.265 khi có hỗ trợ phần cứng. 'Chuyển sang H.264' phát được ở mọi nơi và tốn nhiều CPU. 'Phát trực tiếp từ thiết bị' để thiết bị phát bản ghi qua RTSP. 'Tua được' hiển thị toàn bộ độ dài bản ghi và cho phép tua đến bất kỳ vị trí nào, như bảng điều khiển.",
           "recording_clock": "Đồng hồ mà thiết bị dùng để ghi thời gian các bản ghi. 'Tự động' sẽ tự xác định. Nếu dòng thời gian và bản ghi đang phát lệch nhau đúng bằng độ lệch múi giờ của bạn, hãy chọn đồng hồ còn lại.",
           "stream_key": "Dùng để giải mã bản ghi và video trực tiếp H.264 cục bộ trong khi vẫn bật mã hóa luồng. Nhập mã xác minh của thiết bị tại đây để bật giải mã trực tiếp; âm thanh và video trực tiếp H.265 được mã hóa không được hỗ trợ. Bản ghi cũng có thể dùng mã đọc từ thiết bị.",
@@ -313,6 +315,12 @@
       },
       "doorbell_ringing": {
         "name": "Chuông cửa đang reo"
+      },
+      "door_contact": {
+        "name": "Cảm biến cửa"
+      },
+      "door_contact_numbered": {
+        "name": "Cảm biến cửa {door}"
       }
     },
     "light": {
@@ -812,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: không thể giải mã video trực tiếp",
       "description": "Thiết bị đã từ chối đăng nhập luồng trực tiếp, chỉ cung cấp xác thực Basic không mã hóa, hoặc mã xác minh không khớp với luồng. Video trực tiếp vẫn tắt để tránh khóa đăng nhập. Kiểm tra mã xác minh trong tùy chọn và thông tin đăng nhập của thiết bị, sau đó tải lại tích hợp."
+    },
+    "event_slots_full": {
+      "title": "{source}: luồng sự kiện bị từ chối, tất cả vị trí đã đầy",
+      "description": "Thiết bị từ chối luồng sự kiện với deployExceedMax: tất cả vị trí luồng sự kiện (kích hoạt) đã bị chiếm. Một máy khách khác đang giữ vị trí (giao diện web đang mở, chương trình khác), hoặc thiết bị giữ nó cho kết nối trước đó, như một số đầu ghi làm sau khi Home Assistant khởi động lại. Sự kiện không đến cho tới khi có vị trí trống; tích hợp vẫn tiếp tục thử. Khởi động lại thiết bị sẽ giải phóng vị trí. Đường sự kiện qua webhook trong tùy chọn không cần vị trí."
     }
   },
   "exceptions": {

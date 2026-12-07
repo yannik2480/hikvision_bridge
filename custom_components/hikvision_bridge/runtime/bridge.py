@@ -7,8 +7,8 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 
 from aiohikvision.device import Device
-from aiohikvision.isapi.wire.faults import BadCredentials, LockedOut, Unsupported
-from aiohikvision.isapi.wire.feed import AlarmFeed, stream_missing
+from aiohikvision.isapi.wire.faults import BadCredentials, DeviceRejected, LockedOut, Unsupported
+from aiohikvision.isapi.wire.feed import AlarmFeed, FeedFrame, stream_missing
 from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
 from aiohikvision.isapi.wire.scrub import scrubbed_logger
 from aiohikvision.models.detections import Detection
@@ -54,7 +54,7 @@ from ..const import (
     STREAM_SOURCE_RECORDER,
     SUBENTRY_CHANNEL_LINK,
 )
-from . import identity, raw_events, recordings
+from . import door_contacts, identity, raw_events, recordings
 from .faults import BridgeFault
 from .hookin import webhook_wanted
 from .live import LiveRelay
@@ -72,6 +72,16 @@ from .tls import device_context
 _LOGGER = scrubbed_logger(__name__)
 MAIN_FEED = "main"
 RECORDER_ONLY = frozenset({Kind.VIDEO_LOSS})
+# What a device answers when all its event stream (arming) slots are taken (#110).
+SLOTS_FULL = "deployexceedmax"
+# Refusals in a row before it is reported: a recorder refuses everyone for about 30 s after
+# it started, and the retries wait 5, 10 and 20 s.
+SLOTS_FULL_REPORT_AFTER = 3
+# The access log entry a door station writes for the motion detection of its camera (major 1,
+# minor 3; a DS-KD8003-IME1(B) names it "Motion Detection Alarm Started", aiohikvision 0.2.3
+# maps it in the event stream). It is motion, not an access (#109).
+DOOR_STATION_MOTION = (1, 3)
+DOOR_STATION_CAMERA = "1"
 
 
 class AuditFinding(StrEnum):
@@ -104,6 +114,13 @@ class AuditItem:
             )
             if p
         )
+
+
+def slots_full(fault: BaseException | None) -> bool:
+    """Whether the device refused the event stream because all its slots are taken (#110)."""
+    return (
+        isinstance(fault, DeviceRejected) and (fault.sub_status or "").strip().lower() == SLOTS_FULL
+    )
 
 
 def clock_skew_of(offset: timedelta, local_offset: timedelta) -> timedelta:
@@ -185,6 +202,8 @@ class DeviceBridge:
     access_log: AccessLog | None = field(default=None, init=False)
     _access_log_busy: bool = field(default=False, init=False)
     _access_log_unsub: CALLBACK_TYPE | None = field(default=None, init=False)
+    # Per feed: how often in a row the device said its event stream slots are taken (#110).
+    _slots_full: dict[str, int] = field(default_factory=dict, init=False)
 
     def __post_init__(self) -> None:
         self.refresher = StatusRefresher(self.hass, self.entry, self)
@@ -477,7 +496,7 @@ class DeviceBridge:
 
     def schedule_intercom_poll(self) -> None:
         caps = self.profile.intercom
-        if caps is None or not caps.has_call_status:
+        if caps is None or not (caps.has_call_status or self.profile.door_contacts):
             return
         self.entry.async_create_task(self.hass, self.async_poll_intercom(), "intercom_poll")
         unsubscribe = async_track_time_interval(self.hass, self._intercom_tick, INTERCOM_INTERVAL)
@@ -495,15 +514,11 @@ class DeviceBridge:
             return
         self._intercom_busy = True
         try:
-            status = await read_call_status(self.link)
-            if status is None:
-                return
-            current = self.refresher.data.call_status if self.refresher.data else None
-            if status in ("ringing", "on_call") and current not in ("ringing", "on_call"):
-                self.router.fire_doorbell()
-            if self.refresher.data is not None and self.refresher.data.call_status != status:
-                new_data = replace(self.refresher.data, call_status=status)
-                self.refresher.async_set_updated_data(new_data)
+            caps = self.profile.intercom
+            if caps is not None and caps.has_call_status:
+                await self._poll_call_status()
+            if self.profile.door_contacts:
+                await self._poll_door_contacts()
         except (BadCredentials, LockedOut) as err:
             if isinstance(err, LockedOut):
                 self.report_lockout(err)
@@ -513,6 +528,24 @@ class DeviceBridge:
             _LOGGER.debug("Intercom poll skipped: %s", type(err).__name__)
         finally:
             self._intercom_busy = False
+
+    async def _poll_call_status(self) -> None:
+        status = await read_call_status(self.link)
+        if status is None:
+            return
+        current = self.refresher.data.call_status if self.refresher.data else None
+        if status in ("ringing", "on_call") and current not in ("ringing", "on_call"):
+            self.router.fire_doorbell()
+        if self.refresher.data is not None and self.refresher.data.call_status != status:
+            new_data = replace(self.refresher.data, call_status=status)
+            self.refresher.async_set_updated_data(new_data)
+
+    async def _poll_door_contacts(self) -> None:
+        values = await door_contacts.read(self.link)
+        if self.refresher.data is not None and self.refresher.data.door_contacts != values:
+            self.refresher.async_set_updated_data(
+                replace(self.refresher.data, door_contacts=values)
+            )
 
     def schedule_access_log(self) -> None:
         """Door stations keep tamper, door and access events in a log instead of pushing them."""
@@ -572,7 +605,14 @@ class DeviceBridge:
             )
             if ringing_polled and frame.raw_type == "doorbell":
                 continue  # the call status polling rings the bell already
-            handle(frame)
+            handle(self._door_station_motion(frame))
+
+    def _door_station_motion(self, frame: FeedFrame) -> FeedFrame:
+        """An access log entry for the motion of the door station's camera, as motion (#109)."""
+        if (frame.extra.get("major"), frame.extra.get("minor")) != DOOR_STATION_MOTION:
+            return frame
+        camera = DOOR_STATION_CAMERA if DOOR_STATION_CAMERA in self.profile.channels else None
+        return replace(frame, raw_type="VMD", channel_id=camera)
 
     @callback
     def update_cloud_state(self, state: CloudLinkState) -> None:
@@ -685,6 +725,46 @@ class DeviceBridge:
         ir.async_delete_issue(self.hass, DOMAIN, self._issue_id("live_decryption"))
 
     @callback
+    def feed_connected(self, name: str) -> None:
+        """A feed is up again: a refusal for taken slots is over."""
+        if self._slots_full.pop(name, 0) >= SLOTS_FULL_REPORT_AFTER:
+            _LOGGER.info("%s accepts the event stream again", self._feed_source(name))
+            ir.async_delete_issue(self.hass, DOMAIN, self._issue_id(f"event_slots_full_{name}"))
+
+    def _feed_source(self, name: str) -> str:
+        if name == MAIN_FEED:
+            return self.link.endpoint.host
+        channel_id = name.removeprefix("channel_")
+        route = self.routes.get(channel_id)
+        return route.link.endpoint.host if route else self._channel_name(channel_id)
+
+    @callback
+    def _report_slots_full(self, name: str) -> None:
+        """The device keeps refusing the event stream: all its arming slots are taken (#110).
+
+        Some recorders keep the slot of a connection that is gone (a restart of Home
+        Assistant) until they reboot; an open web interface takes one too. Without this the
+        only sign is the event connection sensor staying off.
+        """
+        count = self._slots_full.get(name, 0) + 1
+        self._slots_full[name] = count
+        if count != SLOTS_FULL_REPORT_AFTER:
+            return
+        _LOGGER.warning(
+            "%s refuses the event stream: all its event stream slots are taken "
+            "(deployExceedMax). Another client holds the slot, or the device kept it for an "
+            "earlier connection; events stay off until it is free (a reboot of the device frees "
+            "it) or the webhook event path is used. Still retrying",
+            self._feed_source(name),
+        )
+        channel_id = None if name == MAIN_FEED else name.removeprefix("channel_")
+        self._issue(
+            f"event_slots_full_{name}",
+            "event_slots_full",
+            {"source": self._channel_name(channel_id) or self.entry.title},
+        )
+
+    @callback
     def report_channel_fault(self, channel_id: str, err: BaseException) -> None:
         route = self.routes.get(channel_id)
         if route is None:
@@ -706,7 +786,9 @@ class DeviceBridge:
 
     @callback
     def report_feed_fault(self, name: str, fault: BridgeFault) -> None:
-        if isinstance(fault, LockedOut):
+        if slots_full(fault):
+            self._report_slots_full(name)
+        elif isinstance(fault, LockedOut):
             self.report_lockout(fault)
         elif isinstance(fault, BadCredentials):
             if name == MAIN_FEED:

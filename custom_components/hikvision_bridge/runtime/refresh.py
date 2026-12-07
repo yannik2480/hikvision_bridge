@@ -70,6 +70,8 @@ class Snapshot:
     armed: dict[tuple[str | None, str], bool] = field(default_factory=dict)
     channel_storage: dict[str, list[StorageUnit]] = field(default_factory=dict)
     call_status: str | None = None
+    # magneticStatus of a door station, door 1 first (see runtime/door_contacts.py).
+    door_contacts: tuple[int | None, ...] | None = None
 
 
 def _put[K, V](target: dict[K, V], key: K, value: V | None) -> None:
@@ -128,6 +130,7 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
                 armed=dict(previous.armed),
                 channel_storage=dict(previous.channel_storage),
                 call_status=previous.call_status,
+                door_contacts=previous.door_contacts,
             )
         )
         try:

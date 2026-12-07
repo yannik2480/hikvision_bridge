@@ -120,6 +120,7 @@
           "event_path": "事件接收方式",
           "hold_seconds": "检测保持开启时长（秒）",
           "access_log_seconds": "门口机访问日志读取间隔（秒）",
+          "door_contact_inverted": "门磁状态反向",
           "rtsp_port": "RTSP 端口（可选）",
           "rtsp_transport": "RTSP 传输",
           "target_sensors": "为人员和车辆使用单独的传感器",
@@ -138,6 +139,7 @@
           "event_path": "事件流无需更改设备。Webhook 需要设备向 Home Assistant 发送数据。",
           "hold_seconds": "许多检测设备只上报开始；传感器在最后一次上报后保持开启这么长时间。",
           "access_log_seconds": "门口机会把防拆和门禁事件保存在日志中，Home Assistant 按此间隔读取（2 至 60 秒）。间隔越短，事件越快出现，但对设备的请求也越多。",
+          "door_contact_inverted": "如果门关着而门磁显示打开，请开启此项。方向取决于门磁及其接线方式。",
           "playback": "录像为 H.265 或 H.264。“按录制的 MP4”会立即开始，但浏览器只有在硬件支持时才能播放 H.265。“转换为 H.264”到处可用，但需要大量 CPU。“从设备串流”让设备通过 RTSP 播放录像。“可拖动进度”显示录像的完整时长，并可像面板一样跳到任意位置。",
           "recording_clock": "设备标注录像时间所用的时钟。“自动”会自行判断。如果时间轴与播放的录像相差正好是你所在时区的偏移，请选择另一种时钟。",
           "stream_key": "用于在保持码流加密开启的同时解密录像和本地 H.264 实时视频。在此输入设备的验证码以启用实时解密；不支持音频和加密的 H.265 实时视频。录像也可以使用从设备读取的验证码。",
@@ -313,6 +315,12 @@
       },
       "doorbell_ringing": {
         "name": "门铃正在响"
+      },
+      "door_contact": {
+        "name": "门磁"
+      },
+      "door_contact_numbered": {
+        "name": "门磁 {door}"
       }
     },
     "light": {
@@ -812,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}：无法解密实时视频",
       "description": "设备拒绝了实时流登录、只提供未加密的 Basic 认证，或验证码与码流不匹配。为避免登录被锁定，实时视频保持关闭。请检查选项中的验证码和设备凭据，然后重新加载集成。"
+    },
+    "event_slots_full": {
+      "title": "{source}：事件流被拒绝，所有名额已被占用",
+      "description": "设备以 deployExceedMax 拒绝了事件流：其事件流（布防）名额已全部占用。另一个客户端占用了名额（打开的网页界面或其他程序），或者设备仍为之前的连接保留着名额，某些录像机在 Home Assistant 重启后就会这样。在名额空出之前不会收到事件；集成会继续重试。重启设备可释放名额。选项中的 Webhook 事件路径不需要名额。"
     }
   },
   "exceptions": {

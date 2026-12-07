@@ -120,6 +120,7 @@
           "event_path": "Come arrivano gli eventi",
           "hold_seconds": "Mantieni attive le rilevazioni per (secondi)",
           "access_log_seconds": "Registro accessi del posto esterno ogni (secondi)",
+          "door_contact_inverted": "Contatto porta invertito",
           "rtsp_port": "Porta RTSP (facoltativa)",
           "rtsp_transport": "Trasporto RTSP",
           "target_sensors": "Sensori separati per persone e veicoli",
@@ -138,6 +139,7 @@
           "event_path": "Il flusso di eventi non richiede modifiche al dispositivo. Il webhook richiede che il dispositivo invii a Home Assistant.",
           "hold_seconds": "I dispositivi segnalano solo l'inizio di molte rilevazioni; il sensore resta attivo per questo tempo dopo l'ultima segnalazione.",
           "access_log_seconds": "I posti esterni registrano eventi di manomissione e accesso in un registro che Home Assistant legge a questo intervallo (da 2 a 60 secondi). Un valore più basso è più rapido, ma invia più richieste al dispositivo.",
+          "door_contact_inverted": "Attiva se il contatto indica aperta mentre la porta è chiusa. Dipende dal contatto e da come è cablato.",
           "playback": "Le registrazioni sono H.265 o H.264. «MP4 come registrato» parte subito, ma i browser riproducono H.265 solo con supporto hardware. «Converti in H.264» funziona ovunque e richiede molta CPU. «Streaming dal dispositivo» lascia che il dispositivo riproduca la registrazione via RTSP. «Con avanzamento» mostra l'intera durata della registrazione e salta in qualsiasi punto, come il pannello.",
           "recording_clock": "L'orologio con cui il dispositivo indica gli orari delle registrazioni. 'Automatico' lo determina. Se la timeline e la registrazione riprodotta differiscono dello scostamento del tuo fuso orario, scegli l'altro orologio.",
           "stream_key": "Serve a decifrare le registrazioni e il video live H.264 locale mantenendo attiva la cifratura dello stream. Inserisci qui il codice di verifica del dispositivo per attivare la decifratura live; l'audio e il video live H.265 cifrato non sono supportati. Le registrazioni possono usare anche il codice letto dal dispositivo.",
@@ -313,6 +315,12 @@
       },
       "doorbell_ringing": {
         "name": "Campanello che suona"
+      },
+      "door_contact": {
+        "name": "Contatto porta"
+      },
+      "door_contact_numbered": {
+        "name": "Contatto porta {door}"
       }
     },
     "light": {
@@ -812,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: impossibile decifrare il video live",
       "description": "Il dispositivo ha rifiutato l'accesso allo stream live, ha offerto solo l'autenticazione Basic non cifrata oppure il codice di verifica non corrisponde allo stream. Il video live resta disattivato per evitare un blocco dell'accesso. Controlla il codice di verifica nelle opzioni e le credenziali del dispositivo, poi ricarica l'integrazione."
+    },
+    "event_slots_full": {
+      "title": "{source}: flusso eventi rifiutato, tutti gli slot occupati",
+      "description": "Il dispositivo rifiuta il flusso eventi con deployExceedMax: tutti i suoi slot del flusso eventi (inserimento) sono occupati. Un altro client occupa lo slot (un'interfaccia web aperta, un altro programma), oppure il dispositivo lo ha tenuto per una connessione precedente, come fanno alcuni registratori dopo un riavvio di Home Assistant. Gli eventi restano fermi finché uno slot non è libero; l'integrazione continua a riprovare. Il riavvio del dispositivo libera lo slot. Il percorso eventi via webhook nelle opzioni non richiede uno slot."
     }
   },
   "exceptions": {

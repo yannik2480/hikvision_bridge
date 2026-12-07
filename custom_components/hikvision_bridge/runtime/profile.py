@@ -231,6 +231,8 @@ class DeviceProfile:
     recording: bool = False
     armable_inputs: tuple[str, ...] = ()
     intercom: IntercomCapabilities | None = None
+    # Doors of a door station whose contact (open or closed) the device reports (#105).
+    door_contacts: tuple[int, ...] = ()
     talk: TalkChannel | None = None
 
     def trigger_for(self, kind: Kind, channel_id: str | None) -> TriggerLink | None:

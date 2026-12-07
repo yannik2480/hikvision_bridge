@@ -120,6 +120,7 @@
           "event_path": "Sposób odbierania zdarzeń",
           "hold_seconds": "Utrzymuj wykrycia aktywne przez (sekundy)",
           "access_log_seconds": "Dziennik dostępu stacji drzwiowej co (sekundy)",
+          "door_contact_inverted": "Odwrócony odczyt kontaktronu",
           "rtsp_port": "Port RTSP (opcjonalnie)",
           "rtsp_transport": "Transport RTSP",
           "target_sensors": "Osobne czujniki dla osób i pojazdów",
@@ -138,6 +139,7 @@
           "event_path": "Strumień zdarzeń nie wymaga zmian w urządzeniu. Webhook wymaga, aby urządzenie wysyłało do Home Assistant.",
           "hold_seconds": "Urządzenia zgłaszają tylko początek wielu wykryć; czujnik pozostaje włączony tak długo po ostatnim zgłoszeniu.",
           "access_log_seconds": "Stacje drzwiowe zapisują zdarzenia sabotażu i dostępu w dzienniku, który Home Assistant odczytuje w tym odstępie (od 2 do 60 sekund). Krótszy odstęp oznacza szybsze zdarzenia, ale więcej zapytań do urządzenia.",
+          "door_contact_inverted": "Włącz, jeśli kontaktron pokazuje otwarte, gdy drzwi są zamknięte. Zależy to od kontaktronu i sposobu podłączenia.",
           "playback": "Nagrania są w H.265 lub H.264. „MP4 jak nagrano” startuje od razu, ale przeglądarki odtwarzają H.265 tylko przy wsparciu sprzętowym. „Konwertuj do H.264” działa wszędzie i mocno obciąża procesor. „Strumień z urządzenia” pozwala urządzeniu odtworzyć nagranie przez RTSP. „Z przewijaniem” pokazuje całą długość nagrania i pozwala przejść w dowolne miejsce, jak panel.",
           "recording_clock": "Zegar, według którego urządzenie podaje czas nagrań. „Automatycznie” ustala go samo. Jeśli oś czasu i odtwarzane nagranie różnią się o przesunięcie Twojej strefy czasowej, wybierz drugi zegar.",
           "stream_key": "Służy do odszyfrowywania nagrań i lokalnego wideo na żywo H.264 przy włączonym szyfrowaniu strumienia. Wpisz tutaj kod weryfikacyjny urządzenia, aby włączyć odszyfrowywanie na żywo; dźwięk i szyfrowane wideo na żywo H.265 nie są obsługiwane. Nagrania mogą też używać kodu odczytanego z urządzenia.",
@@ -313,6 +315,12 @@
       },
       "doorbell_ringing": {
         "name": "Dzwonek dzwoni"
+      },
+      "door_contact": {
+        "name": "Kontaktron drzwi"
+      },
+      "door_contact_numbered": {
+        "name": "Kontaktron drzwi {door}"
       }
     },
     "light": {
@@ -812,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: nie można odszyfrować wideo na żywo",
       "description": "Urządzenie odrzuciło logowanie do strumienia na żywo, zaoferowało tylko nieszyfrowane uwierzytelnianie Basic albo kod weryfikacyjny nie pasuje do strumienia. Wideo na żywo pozostaje wyłączone, aby uniknąć blokady logowania. Sprawdź kod weryfikacyjny w opcjach i dane logowania urządzenia, a następnie przeładuj integrację."
+    },
+    "event_slots_full": {
+      "title": "{source}: strumień zdarzeń odrzucony, wszystkie miejsca zajęte",
+      "description": "Urządzenie odrzuca strumień zdarzeń z kodem deployExceedMax: wszystkie jego miejsca strumienia zdarzeń (uzbrojenia) są zajęte. Inny klient zajmuje miejsce (otwarty interfejs WWW, inny program) albo urządzenie zachowało je dla wcześniejszego połączenia, jak robią niektóre rejestratory po ponownym uruchomieniu Home Assistant. Zdarzenia nie docierają, dopóki miejsce się nie zwolni; integracja ponawia próby. Ponowne uruchomienie urządzenia zwalnia miejsce. Ścieżka zdarzeń przez webhook w opcjach nie potrzebuje miejsca."
     }
   },
   "exceptions": {

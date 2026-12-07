@@ -120,6 +120,7 @@
           "event_path": "Réception des événements",
           "hold_seconds": "Maintenir les détections actives pendant (secondes)",
           "access_log_seconds": "Journal d'accès de l'interphone toutes les (secondes)",
+          "door_contact_inverted": "Contact de porte inversé",
           "rtsp_port": "Port RTSP (facultatif)",
           "rtsp_transport": "Transport RTSP",
           "target_sensors": "Capteurs séparés pour les personnes et les véhicules",
@@ -138,6 +139,7 @@
           "event_path": "Le flux d'événements ne nécessite aucune modification de l'appareil. Le webhook exige que l'appareil envoie vers Home Assistant.",
           "hold_seconds": "Les appareils ne signalent que le début de nombreuses détections ; le capteur reste actif aussi longtemps après le dernier signalement.",
           "access_log_seconds": "Les interphones vidéo conservent les événements de sabotage et d'accès dans un journal que Home Assistant lit à cet intervalle (2 à 60 secondes). Plus court signifie des événements plus rapides, mais plus de requêtes vers l'appareil.",
+          "door_contact_inverted": "Activez si le contact indique ouvert alors que la porte est fermée. Cela dépend du contact et de son câblage.",
           "playback": "Les enregistrements sont en H.265 ou H.264. « MP4 tel qu'enregistré » démarre immédiatement, mais les navigateurs ne lisent le H.265 qu'avec une prise en charge matérielle. « Convertir en H.264 » fonctionne partout et sollicite fortement le processeur. « Diffuser depuis l'appareil » laisse l'appareil lire l'enregistrement via RTSP. « Avec navigation » affiche toute la durée de l'enregistrement et permet d'aller à n'importe quel moment, comme le panneau.",
           "recording_clock": "L'horloge selon laquelle l'appareil indique les heures de ses enregistrements. « Automatique » la détermine. Si la frise et l'enregistrement lu sont décalés du décalage de votre fuseau horaire, choisissez l'autre horloge.",
           "stream_key": "Sert à déchiffrer les enregistrements et la vidéo en direct H.264 locale tout en gardant le chiffrement du flux activé. Saisissez ici le code de vérification de l'appareil pour activer le déchiffrement en direct ; l'audio et la vidéo en direct H.265 chiffrée ne sont pas pris en charge. Les enregistrements peuvent aussi utiliser le code lu sur l'appareil.",
@@ -313,6 +315,12 @@
       },
       "doorbell_ringing": {
         "name": "Sonnette retentit"
+      },
+      "door_contact": {
+        "name": "Contact de porte"
+      },
+      "door_contact_numbered": {
+        "name": "Contact de porte {door}"
       }
     },
     "light": {
@@ -812,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device} : la vidéo en direct ne peut pas être déchiffrée",
       "description": "L'appareil a refusé la connexion au flux en direct, n'a proposé qu'une authentification Basic non chiffrée, ou le code de vérification ne correspond pas au flux. La vidéo en direct reste désactivée pour éviter un blocage de connexion. Vérifiez le code de vérification dans les options et les identifiants de l'appareil, puis rechargez l'intégration."
+    },
+    "event_slots_full": {
+      "title": "{source} : flux d'événements refusé, tous les emplacements sont pris",
+      "description": "L'appareil refuse le flux d'événements avec deployExceedMax : tous ses emplacements de flux d'événements (armement) sont pris. Un autre client occupe l'emplacement (une interface web ouverte, un autre programme), ou l'appareil l'a gardé pour une connexion précédente, comme certains enregistreurs après un redémarrage de Home Assistant. Aucun événement n'arrive tant qu'un emplacement n'est pas libre ; l'intégration continue d'essayer. Redémarrer l'appareil libère l'emplacement. Le chemin d'événements par webhook dans les options n'a pas besoin d'emplacement."
     }
   },
   "exceptions": {
