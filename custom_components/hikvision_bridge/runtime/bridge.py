@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+import time
 
 from aiohikvision.device import Device
 from aiohikvision.isapi.wire.faults import BadCredentials, DeviceRejected, LockedOut, Unsupported
@@ -13,6 +14,8 @@ from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
 from aiohikvision.isapi.wire.scrub import scrubbed_logger
 from aiohikvision.models.detections import Detection
 from aiohikvision.models.system import Holiday
+from aiohikvision.parsers.media import wall_offset
+from aiohikvision.parsers.system import TIME as SYSTEM_TIME
 from aiohikvision.parsers.vocabulary import Kind
 from aiohikvision.services.detections import Detections
 from aiohikvision.services.health import read_recording, read_status
@@ -55,7 +58,7 @@ from ..const import (
     STREAM_SOURCE_RECORDER,
     SUBENTRY_CHANNEL_LINK,
 )
-from . import door_contacts, event_log, identity, raw_events, recordings
+from . import access, door_contacts, event_log, identity, raw_events, recordings
 from .faults import BridgeFault
 from .hookin import webhook_wanted
 from .live import LiveRelay
@@ -83,6 +86,8 @@ SLOTS_FULL_REPORT_AFTER = 3
 # maps it in the event stream). It is motion, not an access (#109).
 DOOR_STATION_MOTION = (1, 3)
 DOOR_STATION_CAMERA = "1"
+# How long the device's offset from UTC is kept before it is read again (summer time).
+DEVICE_ZONE_SECONDS = 3600.0
 
 
 class AuditFinding(StrEnum):
@@ -203,6 +208,9 @@ class DeviceBridge:
     access_log: AccessLog | None = field(default=None, init=False)
     _access_log_busy: bool = field(default=False, init=False)
     _access_log_unsub: CALLBACK_TYPE | None = field(default=None, init=False)
+    # The device's wall clock ahead of UTC, and when it was read (access log times, #105).
+    _zone: timedelta | None = field(default=None, init=False)
+    _zone_read: float | None = field(default=None, init=False)
     # Per feed: how often in a row the device said its event stream slots are taken (#110).
     _slots_full: dict[str, int] = field(default_factory=dict, init=False)
 
@@ -608,7 +616,8 @@ class DeviceBridge:
             self._access_log_busy = False
         handle = self.router.make_handler(Origin("access_log"))
         ringing_polled = self.profile.intercom is not None and self.profile.intercom.has_call_status
-        for frame in frames:
+        zone = await self._device_zone() if frames else None
+        for frame in (access.zoned(frame, zone) for frame in frames):
             _LOGGER.debug(
                 "Access event log of %s: %s (%s)",
                 self.link.endpoint.host,
@@ -618,6 +627,19 @@ class DeviceBridge:
             if ringing_polled and frame.raw_type == "doorbell":
                 continue  # the call status polling rings the bell already
             handle(self._door_station_motion(frame))
+
+    async def _device_zone(self) -> timedelta | None:
+        """How far the device's wall clock is ahead of UTC; read hourly, None if unknown."""
+        if self._zone_read is not None and time.monotonic() - self._zone_read < DEVICE_ZONE_SECONDS:
+            return self._zone
+        try:
+            document = await self.link.read_xml(SYSTEM_TIME, optional=True)
+        except BridgeFault:
+            return self._zone
+        local = document.text("localTime") if document is not None else None
+        self._zone = wall_offset(local, datetime.now(UTC)) if local else None
+        self._zone_read = time.monotonic()
+        return self._zone
 
     def _door_station_motion(self, frame: FeedFrame) -> FeedFrame:
         """An access log entry for the motion of the door station's camera, as motion (#109)."""

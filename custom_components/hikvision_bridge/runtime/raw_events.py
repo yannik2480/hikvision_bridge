@@ -10,7 +10,9 @@ the values of known event fields stay; every other value is masked unless it is 
 number (channel and port ids) or a flag.
 
 It also marks a frame whose channel came from ``dynChannelID`` alone, without a
-``channelID``: a hybrid DVR numbers its analog inputs there with an offset (#87).
+``channelID``: a hybrid DVR numbers its analog inputs there with an offset (#87), and keeps
+the major and minor type and the door of an access controller event, which the parsed frame
+leaves out, under the keys the access log uses (#105, #109).
 """
 
 from __future__ import annotations
@@ -60,6 +62,12 @@ _MAC = re.compile(r"\b[0-9a-fA-F]{2}(?:[:-][0-9a-fA-F]{2}){5}\b")
 # A channelID element or key with a value; an empty <channelID/> does not count.
 _CHANNEL_ID = re.compile(r'<(?:\w+:)?channelID>\s*[^<\s]|"channelID"\s*:\s*"?[^",}\s]')
 _DYN_CHANNEL_ID = re.compile(r'<(?:\w+:)?dynChannelID>|"dynChannelID"\s*:')
+# Fields of an access controller event, and the keys of the access log's frames they fill.
+_ACCESS_FIELDS = {"majorEventType": "major", "subEventType": "minor", "doorNo": "door"}
+_ACCESS_FIELD = {
+    name: re.compile(rf'<(?:\w+:)?{name}>\s*(\d+)\s*<|"{name}"\s*:\s*"?(\d+)')
+    for name in _ACCESS_FIELDS
+}
 
 _parse_part = feed.frame_from_part
 
@@ -101,6 +109,16 @@ def only_dyn_channel(body: bytes) -> bool:
     return _DYN_CHANNEL_ID.search(text) is not None and _CHANNEL_ID.search(text) is None
 
 
+def access_codes(body: bytes) -> dict[str, int]:
+    """The major and minor type and the door of an access controller event, as sent."""
+    text = decode(body)
+    found = {}
+    for name, key in _ACCESS_FIELDS.items():
+        if match := _ACCESS_FIELD[name].search(text):
+            found[key] = int(match[1] or match[2])
+    return found if "major" in found and "minor" in found else {}
+
+
 def frame_from_part(part: Part) -> FeedFrame | bytes | None:
     """``feed.frame_from_part`` that also keeps the masked text of event parts."""
     item = _parse_part(part)
@@ -108,6 +126,8 @@ def frame_from_part(part: Part) -> FeedFrame | bytes | None:
         item.extra[RAW_KEY] = masked(part.body)
         if item.channel_id is not None and only_dyn_channel(part.body):
             item.extra[DYN_KEY] = True
+        for key, value in access_codes(part.body).items():
+            item.extra.setdefault(key, value)
     return item
 
 

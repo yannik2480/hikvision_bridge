@@ -11,6 +11,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import CONF_ENTRY_KIND, KIND_CLOUD
 from .entity import BridgeEntity, add_entities, drop_entities
+from .runtime import access
 from .runtime.bridge import DeviceBridge
 from .runtime.router import DEVICE_SCOPE, Hit, signal_trigger
 
@@ -133,5 +134,8 @@ class AccessEvent(BridgeEntity, EventEntity):
         # The doorbell has its own entity; other device events stay on the bus.
         if hit.channel != DEVICE_SCOPE or hit.kind not in (Kind.OTHER, Kind.TAMPER):
             return
-        self._trigger_event("access", {"kind": hit.kind.value, "raw_type": hit.frame.raw_type})
+        self._trigger_event(
+            "access",
+            {"kind": hit.kind.value, "raw_type": hit.frame.raw_type, **access.details(hit.frame)},
+        )
         self.async_write_ha_state()

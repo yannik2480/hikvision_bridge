@@ -358,11 +358,22 @@ async def test_door_station_access_log_delivers_new_entries(
     assert bridge.access_log.supported
     assert not [e for e in bus if e.data["raw_type"].startswith("acs_")]  # backlog skipped
 
-    log.extend([_log_entry(41, 1, 0x404), _log_entry(42, 5, 37), _log_entry(43, 3, 0x70)])
+    log.extend(
+        [
+            _log_entry(41, 1, 0x404),
+            _log_entry(42, 5, 37),
+            _log_entry(43, 3, 0x70),  # remote login: the integration's own (#109)
+            _log_entry(44, 3, 0x400),  # remote open of a door
+        ]
+    )
     await bridge.async_poll_access_log()
     await hass.async_block_till_done()
     delivered = [(e.data["kind"], e.data["raw_type"], e.data["state"]) for e in bus]
-    assert delivered == [("tamper", "tamper", "active"), ("other", "acs_3_112", "active")]
+    assert delivered == [("tamper", "tamper", "active"), ("other", "remote_open_door", "active")]
+    assert [(e.data["door"], e.data["major"], e.data["minor"], e.data["access"]) for e in bus] == [
+        (1, 1, 0x404, "tamper"),
+        (1, 3, 0x400, "remote"),
+    ]
     assert bridge.router.is_active(DEVICE_SCOPE, Kind.TAMPER.value)
 
     bus.clear()
@@ -399,7 +410,7 @@ async def test_door_station_access_entries_change_the_access_event_entity(
     await hass.async_block_till_done()
     bridge: DeviceBridge = entry.runtime_data
 
-    log.extend([_log_entry(4, 1, 0x404), _log_entry(5, 5, 37), _log_entry(6, 3, 0x70)])
+    log.extend([_log_entry(4, 5, 0x17), _log_entry(5, 5, 37), _log_entry(6, 3, 0x78)])
     await bridge.async_poll_access_log()
     await hass.async_block_till_done()
 
@@ -407,8 +418,12 @@ async def test_door_station_access_entries_change_the_access_event_entity(
     state = hass.states.get(access.entity_id)
     assert state.state != STATE_UNAVAILABLE
     assert state.attributes["event_type"] == "access"
-    assert state.attributes["raw_type"] == "acs_3_112"  # the last one, the bell is not one
+    # The exit button; the bell is not one, nor the status read of the integration (#109).
+    assert state.attributes["raw_type"] == "exit_button"
     assert state.attributes["kind"] == "other"
+    assert state.attributes["door"] == 1
+    assert (state.attributes["major"], state.attributes["minor"]) == (5, 0x17)
+    assert state.attributes["access"] == "exit_button"
 
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()

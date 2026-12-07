@@ -20,7 +20,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 
 from ..const import BUS_EVENT, DOMAIN, GRACE_BEFORE_UNAVAILABLE
-from . import recordings
+from . import access, recordings
 from .faults import BridgeFault
 from .profile import ChannelSource
 from .raw_events import DYN_KEY, RAW_KEY
@@ -86,6 +86,8 @@ class EventRouter:
         # Last plate notification per channel (ANPR), for the plate sensor.
         self.last_plate: dict[str, FeedFrame] = {}
         self.latency_ms: float | None = None
+        # Access entries the stream and the access log both bring, let through once (#105).
+        self._same_entries = access.SameEntries()
 
     # ---------------------------------------------------------- availability
 
@@ -136,6 +138,11 @@ class EventRouter:
 
     @callback
     def _intake(self, origin: Origin, frame: FeedFrame) -> None:
+        if access.is_own_operation(frame):
+            return  # a login or status read of the device: the integration's own polling (#109)
+        if not self._same_entries.first(origin.name, frame):
+            return  # came from the other source already
+        frame = access.named(frame)
         kind = canonical(frame.raw_type)
         known = True
         channel = origin.place(frame)
@@ -284,6 +291,11 @@ class EventRouter:
                 "anpr": frame.plate.as_dict() if frame.plate else None,
                 "device_time": frame.device_time.isoformat() if frame.device_time else None,
                 "received": frame.received.isoformat(),
+                "door": None,
+                "major": None,
+                "minor": None,
+                "access": None,
+                **access.details(frame),
             },
         )
 
