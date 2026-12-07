@@ -39,8 +39,8 @@ from custom_components.hikvision_bridge.runtime.discovery import CLOUD_PATH
 from custom_components.hikvision_bridge.views import decode_token, recording_url
 from tests.conftest import device_entry
 from tests.fakedevice import FakeDevice
+from tests.model.test_crypto import CODE, PACK, _packets, recording
 from tests.model.test_recordings import match, parse_results, program_stream, result, searcher
-from tests.model.test_scrambling import CODE, PACK, _packets, recording
 
 # Noon in the US/Pacific test time zone, so recordings two hours earlier are still "today".
 NOW = datetime(2026, 10, 21, 19, 0, tzinfo=UTC)

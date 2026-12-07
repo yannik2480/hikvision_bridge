@@ -46,7 +46,7 @@ from weakref import WeakKeyDictionary, WeakSet
 from aiohikvision.isapi.wire.faults import DeviceRejected, Unsupported, detail
 from aiohikvision.isapi.wire.link import IsapiLink
 from aiohikvision.isapi.wire.scrub import scrub_text, scrubbed_logger
-from aiohikvision.services.scrambling import PTS_WRAP, ProgramStream
+from aiohikvision.services.crypto import PTS_WRAP, ProgramStream
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval

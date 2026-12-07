@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import random
 
-from aiohikvision.services import scrambling
-from aiohikvision.services.scrambling import ProgramStream
+from aiohikvision.services import crypto
+from aiohikvision.services.crypto import ProgramStream
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 CODE = "ABCDEF"
@@ -20,8 +20,8 @@ def _body(rnd: random.Random, size: int) -> bytes:
 
 def _encrypt(nal: bytes, header: int = 2) -> bytes:
     body = nal[header:]
-    count = min(len(body), scrambling.ENCRYPTED_PREFIX) // 16 * 16
-    aes = Cipher(algorithms.AES(scrambling.cipher_key(CODE)), modes.ECB()).encryptor()
+    count = min(len(body), crypto.ENCRYPTED_PREFIX) // 16 * 16
+    aes = Cipher(algorithms.AES(crypto.cipher_key(CODE)), modes.ECB()).encryptor()
     return nal[:header] + aes.update(body[:count]) + body[count:]
 
 
@@ -91,14 +91,14 @@ def test_decrypts_in_any_pieces() -> None:
     encrypted = recording(encrypted=True)
     assert encrypted != plain
     for seed in range(5):
-        stream = ProgramStream(scrambling.cipher_key(CODE), "hevc")
+        stream = ProgramStream(crypto.cipher_key(CODE), "hevc")
         assert _through(stream, encrypted, seed) == plain
         assert stream.key_fits is True
         assert stream.seconds == 5 * 3600 / 90000
 
 
 def test_wrong_key_is_noticed() -> None:
-    stream = ProgramStream(scrambling.cipher_key("WRONG1"), "hevc")
+    stream = ProgramStream(crypto.cipher_key("WRONG1"), "hevc")
     _through(stream, recording(encrypted=True), 0)
     assert stream.key_fits is False
 
@@ -114,7 +114,7 @@ def test_passes_clear_streams_unchanged() -> None:
 
 
 def test_codec_is_detected() -> None:
-    stream = ProgramStream(scrambling.cipher_key(CODE))
+    stream = ProgramStream(crypto.cipher_key(CODE))
     assert _through(stream, recording(encrypted=True), 3) == recording(encrypted=False)
     assert stream.codec == "hevc"
 
@@ -127,5 +127,5 @@ def test_short_unit_keeps_partial_block() -> None:
 
 
 def test_cipher_key() -> None:
-    assert scrambling.cipher_key("ABCDEF") == b"ABCDEF" + bytes(10)
-    assert scrambling.cipher_key("x" * 20) == b"x" * 16
+    assert crypto.cipher_key("ABCDEF") == b"ABCDEF" + bytes(10)
+    assert crypto.cipher_key("x" * 20) == b"x" * 16

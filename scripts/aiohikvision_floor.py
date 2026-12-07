@@ -2,7 +2,7 @@
 
 CI installs it over the newest release (tests.yml), so the tests also run on the
 oldest release Home Assistant may leave installed: python scripts/aiohikvision_floor.py
-gives, for instance, aiohikvision[isapi,scrambling]==0.2.4.
+gives, for instance, aiohikvision[isapi,crypto]==0.2.6.
 """
 
 from __future__ import annotations
