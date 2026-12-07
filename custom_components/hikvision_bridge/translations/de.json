@@ -120,6 +120,7 @@
           "event_path": "Weg der Ereignisse",
           "hold_seconds": "Erkennungen aktiv halten für (Sekunden)",
           "access_log_seconds": "Zugriffsprotokoll der Türstation alle (Sekunden)",
+          "door_contact_inverted": "Türkontakt umgekehrt auswerten",
           "rtsp_port": "RTSP-Port (optional)",
           "rtsp_transport": "RTSP-Transport",
           "target_sensors": "Eigene Sensoren für Personen und Fahrzeuge",
@@ -138,6 +139,7 @@
           "event_path": "Der Ereignis-Stream braucht keine Änderung am Gerät. Der Webhook setzt voraus, dass das Gerät an Home Assistant sendet.",
           "hold_seconds": "Viele Geräte melden nur den Beginn einer Erkennung; der Sensor bleibt so lange nach der letzten Meldung an.",
           "access_log_seconds": "Türstationen speichern Sabotage- und Zugriffsereignisse in einem Protokoll, das Home Assistant in diesem Abstand abruft (2 bis 60 Sekunden). Kürzer heißt schnellere Ereignisse, aber mehr Anfragen an das Gerät.",
+          "door_contact_inverted": "Einschalten, wenn der Türkontakt offen meldet, während die Tür zu ist. Das hängt vom Kontakt und seiner Verdrahtung ab.",
           "playback": "Aufnahmen sind H.265 oder H.264. „MP4 wie aufgenommen“ startet sofort, Browser spielen H.265 aber nur mit Hardwareunterstützung. „In H.264 umwandeln“ läuft überall und braucht viel CPU. „Vom Gerät streamen“ lässt das Gerät die Aufnahme per RTSP abspielen. „Mit Spulen“ zeigt die ganze Länge der Aufnahme und springt an jede Stelle, wie das Panel.",
           "recording_clock": "Die Uhr, nach der das Gerät die Zeiten seiner Aufnahmen angibt. „Automatisch“ findet sie heraus. Liegen Zeitleiste und abgespielte Aufnahme um den Versatz deiner Zeitzone auseinander, wähle die andere Uhr.",
           "stream_key": "Entschlüsselt Aufnahmen und lokales H.264-Livevideo, während die Stream-Verschlüsselung eingeschaltet bleibt. Trage hier den Verifizierungscode des Geräts ein, um die Live-Entschlüsselung zu aktivieren; Audio und verschlüsseltes H.265-Livevideo werden nicht unterstützt. Für Aufnahmen kann auch der vom Gerät gelesene Code verwendet werden.",
@@ -313,6 +315,12 @@
       },
       "doorbell_ringing": {
         "name": "Türklingel läutet"
+      },
+      "door_contact": {
+        "name": "Türkontakt"
+      },
+      "door_contact_numbered": {
+        "name": "Türkontakt {door}"
       }
     },
     "light": {
@@ -812,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: Livevideo kann nicht entschlüsselt werden",
       "description": "Das Gerät hat die Anmeldung für den Livestream abgelehnt, nur unverschlüsselte Basic-Anmeldung angeboten, oder der Verifizierungscode passt nicht zum Stream. Das Livevideo bleibt aus, um eine Anmeldesperre zu vermeiden. Prüfe den Verifizierungscode in den Optionen und die Zugangsdaten des Geräts und lade die Integration dann neu."
+    },
+    "event_slots_full": {
+      "title": "{source}: Ereignisstream abgelehnt, alle Plätze belegt",
+      "description": "Das Gerät lehnt den Ereignisstream mit deployExceedMax ab: Alle Plätze für den Ereignisstream (Scharfschaltung) sind belegt. Ein anderer Client hält den Platz (eine offene Weboberfläche, ein anderes Programm), oder das Gerät hat ihn für eine frühere Verbindung behalten, wie manche Rekorder nach einem Neustart von Home Assistant. Bis ein Platz frei ist, kommen keine Ereignisse; die Integration versucht es weiter. Ein Neustart des Geräts gibt den Platz frei. Der Webhook-Ereignisweg in den Optionen braucht keinen Platz."
     }
   },
   "exceptions": {

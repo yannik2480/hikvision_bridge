@@ -120,6 +120,7 @@
           "event_path": "Como os eventos chegam",
           "hold_seconds": "Manter as detecções ativas por (segundos)",
           "access_log_seconds": "Registro de acesso da estação de porta a cada (segundos)",
+          "door_contact_inverted": "Sensor de porta invertido",
           "rtsp_port": "Porta RTSP (opcional)",
           "rtsp_transport": "Transporte RTSP",
           "target_sensors": "Sensores separados para pessoas e veículos",
@@ -138,6 +139,7 @@
           "event_path": "O fluxo de eventos não exige mudanças no dispositivo. O webhook exige que o dispositivo envie para o Home Assistant.",
           "hold_seconds": "Os dispositivos só informam o início de muitas detecções; o sensor fica ativo por este tempo após o último aviso.",
           "access_log_seconds": "Estações de porta guardam eventos de violação e de acesso em um registro que o Home Assistant lê nesse intervalo (2 a 60 segundos). Menor significa eventos mais rápidos, mas mais requisições ao dispositivo.",
+          "door_contact_inverted": "Ative se o sensor mostrar aberta enquanto a porta está fechada. Depende do sensor e de como ele está ligado.",
           "playback": "As gravações são H.265 ou H.264. \"MP4 como gravado\" começa na hora, mas os navegadores só reproduzem H.265 com suporte de hardware. \"Converter para H.264\" funciona em qualquer lugar e exige muita CPU. \"Transmitir do dispositivo\" deixa o dispositivo reproduzir a gravação via RTSP. 'Com busca' mostra a duração inteira da gravação e permite ir a qualquer ponto, como o painel.",
           "recording_clock": "O relógio com que o dispositivo informa os horários das gravações. 'Automático' descobre isso. Se os horários na linha do tempo estiverem deslocados pelo fuso horário ou se você selecionar um horário e a reprodução começar em outro, escolha o outro relógio.",
           "stream_key": "Usado para descriptografar gravações e vídeo ao vivo H.264 local mantendo a criptografia do stream ativada. Digite aqui o código de verificação do dispositivo para ativar a descriptografia ao vivo; áudio e vídeo ao vivo H.265 criptografado não são suportados. As gravações também podem usar o código lido do dispositivo.",
@@ -313,6 +315,12 @@
       },
       "doorbell_ringing": {
         "name": "Campainha tocando"
+      },
+      "door_contact": {
+        "name": "Sensor de porta"
+      },
+      "door_contact_numbered": {
+        "name": "Sensor de porta {door}"
       }
     },
     "light": {
@@ -812,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: não é possível descriptografar o vídeo ao vivo",
       "description": "O dispositivo recusou o login do stream ao vivo, ofereceu apenas autenticação Basic sem criptografia, ou o código de verificação não corresponde ao stream. O vídeo ao vivo fica desligado para evitar um bloqueio de login. Verifique o código de verificação nas opções e as credenciais do dispositivo e recarregue a integração."
+    },
+    "event_slots_full": {
+      "title": "{source}: fluxo de eventos recusado, todas as vagas ocupadas",
+      "description": "O dispositivo recusa o fluxo de eventos com deployExceedMax: todas as vagas do fluxo de eventos (armar) estão ocupadas. Outro cliente ocupa a vaga (uma interface web aberta, outro programa), ou o dispositivo a manteve para uma conexão anterior, como alguns gravadores fazem após reiniciar o Home Assistant. Os eventos ficam parados até haver uma vaga livre; a integração continua tentando. Reiniciar o dispositivo libera a vaga. O caminho de eventos por webhook nas opções não precisa de vaga."
     }
   },
   "exceptions": {

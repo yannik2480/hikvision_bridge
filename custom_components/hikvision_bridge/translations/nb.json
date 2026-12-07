@@ -120,6 +120,7 @@
           "event_path": "Hvordan hendelser mottas",
           "hold_seconds": "Hold deteksjoner aktive i (sekunder)",
           "access_log_seconds": "Tilgangslogg for dørstasjon hvert (sekund)",
+          "door_contact_inverted": "Dørkontakten leses omvendt",
           "rtsp_port": "RTSP-port (valgfritt)",
           "rtsp_transport": "RTSP-transport",
           "target_sensors": "Egne sensorer for personer og kjøretøy",
@@ -138,6 +139,7 @@
           "event_path": "Hendelsesstrømmen krever ingen endring på enheten. Webhooken krever at enheten sender til Home Assistant.",
           "hold_seconds": "Enheter melder bare starten av mange deteksjoner; sensoren forblir på så lenge etter siste melding.",
           "access_log_seconds": "Dørstasjoner lagrer manipulerings- og tilgangshendelser i en logg som Home Assistant leser med dette intervallet (2 til 60 sekunder). Kortere gir raskere hendelser, men flere forespørsler til enheten.",
+          "door_contact_inverted": "Slå på hvis dørkontakten viser åpen mens døren er lukket. Det avhenger av kontakten og hvordan den er koblet.",
           "playback": "Opptak er H.265 eller H.264. «MP4 som tatt opp» starter med en gang, men nettlesere spiller bare H.265 med maskinvarestøtte. «Konverter til H.264» virker overalt og krever mye CPU. «Strøm fra enheten» lar enheten spille av opptaket via RTSP. 'Med spoling' viser hele lengden på opptaket og kan spole hvor som helst, som panelet.",
           "recording_clock": "Klokken enheten oppgir tidene for opptakene sine etter. 'Automatisk' finner det ut. Hvis tidslinjen og opptaket som spilles av er forskjøvet med tidssonens forskyvning, velg den andre klokken.",
           "stream_key": "Brukes til å dekryptere opptak og lokal H.264-livevideo mens strømkryptering forblir på. Skriv inn enhetens verifiseringskode her for å aktivere live-dekryptering; lyd og kryptert H.265-livevideo støttes ikke. Opptak kan også bruke koden som leses fra enheten.",
@@ -313,6 +315,12 @@
       },
       "doorbell_ringing": {
         "name": "Dørklokken ringer"
+      },
+      "door_contact": {
+        "name": "Dørkontakt"
+      },
+      "door_contact_numbered": {
+        "name": "Dørkontakt {door}"
       }
     },
     "light": {
@@ -812,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: livevideo kan ikke dekrypteres",
       "description": "Enheten avviste innloggingen til livestrømmen, tilbød bare ukryptert Basic-autentisering, eller verifiseringskoden passer ikke til strømmen. Livevideo forblir av for å unngå en innloggingssperre. Kontroller verifiseringskoden i alternativene og enhetens påloggingsinformasjon, og last deretter inn integrasjonen på nytt."
+    },
+    "event_slots_full": {
+      "title": "{source}: hendelsesstrøm avvist, alle plasser opptatt",
+      "description": "Enheten avviser hendelsesstrømmen med deployExceedMax: alle plassene for hendelsesstrømmen (aktivering) er opptatt. En annen klient holder plassen (et åpent webgrensesnitt, et annet program), eller enheten har beholdt den for en tidligere tilkobling, slik noen opptakere gjør etter en omstart av Home Assistant. Det kommer ingen hendelser før en plass er ledig; integrasjonen fortsetter å prøve. En omstart av enheten frigjør plassen. Webhook-hendelsesveien i alternativene trenger ingen plass."
     }
   },
   "exceptions": {
