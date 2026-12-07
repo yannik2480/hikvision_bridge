@@ -820,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: không thể giải mã video trực tiếp",
       "description": "Thiết bị đã từ chối đăng nhập luồng trực tiếp, chỉ cung cấp xác thực Basic không mã hóa, hoặc mã xác minh không khớp với luồng. Video trực tiếp vẫn tắt để tránh khóa đăng nhập. Kiểm tra mã xác minh trong tùy chọn và thông tin đăng nhập của thiết bị, sau đó tải lại tích hợp."
+    },
+    "event_slots_full": {
+      "title": "{source}: luồng sự kiện bị từ chối, tất cả vị trí đã đầy",
+      "description": "Thiết bị từ chối luồng sự kiện với deployExceedMax: tất cả vị trí luồng sự kiện (kích hoạt) đã bị chiếm. Một máy khách khác đang giữ vị trí (giao diện web đang mở, chương trình khác), hoặc thiết bị giữ nó cho kết nối trước đó, như một số đầu ghi làm sau khi Home Assistant khởi động lại. Sự kiện không đến cho tới khi có vị trí trống; tích hợp vẫn tiếp tục thử. Khởi động lại thiết bị sẽ giải phóng vị trí. Đường sự kiện qua webhook trong tùy chọn không cần vị trí."
     }
   },
   "exceptions": {

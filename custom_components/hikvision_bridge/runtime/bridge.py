@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 
 from aiohikvision.device import Device
-from aiohikvision.isapi.wire.faults import BadCredentials, LockedOut, Unsupported
+from aiohikvision.isapi.wire.faults import BadCredentials, DeviceRejected, LockedOut, Unsupported
 from aiohikvision.isapi.wire.feed import AlarmFeed, stream_missing
 from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
 from aiohikvision.isapi.wire.scrub import scrubbed_logger
@@ -72,6 +72,11 @@ from .tls import device_context
 _LOGGER = scrubbed_logger(__name__)
 MAIN_FEED = "main"
 RECORDER_ONLY = frozenset({Kind.VIDEO_LOSS})
+# What a device answers when all its event stream (arming) slots are taken (#110).
+SLOTS_FULL = "deployexceedmax"
+# Refusals in a row before it is reported: a recorder refuses everyone for about 30 s after
+# it started, and the retries wait 5, 10 and 20 s.
+SLOTS_FULL_REPORT_AFTER = 3
 
 
 class AuditFinding(StrEnum):
@@ -104,6 +109,13 @@ class AuditItem:
             )
             if p
         )
+
+
+def slots_full(fault: BaseException | None) -> bool:
+    """Whether the device refused the event stream because all its slots are taken (#110)."""
+    return (
+        isinstance(fault, DeviceRejected) and (fault.sub_status or "").strip().lower() == SLOTS_FULL
+    )
 
 
 def clock_skew_of(offset: timedelta, local_offset: timedelta) -> timedelta:
@@ -185,6 +197,8 @@ class DeviceBridge:
     access_log: AccessLog | None = field(default=None, init=False)
     _access_log_busy: bool = field(default=False, init=False)
     _access_log_unsub: CALLBACK_TYPE | None = field(default=None, init=False)
+    # Per feed: how often in a row the device said its event stream slots are taken (#110).
+    _slots_full: dict[str, int] = field(default_factory=dict, init=False)
 
     def __post_init__(self) -> None:
         self.refresher = StatusRefresher(self.hass, self.entry, self)
@@ -699,6 +713,46 @@ class DeviceBridge:
         ir.async_delete_issue(self.hass, DOMAIN, self._issue_id("live_decryption"))
 
     @callback
+    def feed_connected(self, name: str) -> None:
+        """A feed is up again: a refusal for taken slots is over."""
+        if self._slots_full.pop(name, 0) >= SLOTS_FULL_REPORT_AFTER:
+            _LOGGER.info("%s accepts the event stream again", self._feed_source(name))
+            ir.async_delete_issue(self.hass, DOMAIN, self._issue_id(f"event_slots_full_{name}"))
+
+    def _feed_source(self, name: str) -> str:
+        if name == MAIN_FEED:
+            return self.link.endpoint.host
+        channel_id = name.removeprefix("channel_")
+        route = self.routes.get(channel_id)
+        return route.link.endpoint.host if route else self._channel_name(channel_id)
+
+    @callback
+    def _report_slots_full(self, name: str) -> None:
+        """The device keeps refusing the event stream: all its arming slots are taken (#110).
+
+        Some recorders keep the slot of a connection that is gone (a restart of Home
+        Assistant) until they reboot; an open web interface takes one too. Without this the
+        only sign is the event connection sensor staying off.
+        """
+        count = self._slots_full.get(name, 0) + 1
+        self._slots_full[name] = count
+        if count != SLOTS_FULL_REPORT_AFTER:
+            return
+        _LOGGER.warning(
+            "%s refuses the event stream: all its event stream slots are taken "
+            "(deployExceedMax). Another client holds the slot, or the device kept it for an "
+            "earlier connection; events stay off until it is free (a reboot of the device frees "
+            "it) or the webhook event path is used. Still retrying",
+            self._feed_source(name),
+        )
+        channel_id = None if name == MAIN_FEED else name.removeprefix("channel_")
+        self._issue(
+            f"event_slots_full_{name}",
+            "event_slots_full",
+            {"source": self._channel_name(channel_id) or self.entry.title},
+        )
+
+    @callback
     def report_channel_fault(self, channel_id: str, err: BaseException) -> None:
         route = self.routes.get(channel_id)
         if route is None:
@@ -720,7 +774,9 @@ class DeviceBridge:
 
     @callback
     def report_feed_fault(self, name: str, fault: BridgeFault) -> None:
-        if isinstance(fault, LockedOut):
+        if slots_full(fault):
+            self._report_slots_full(name)
+        elif isinstance(fault, LockedOut):
             self.report_lockout(fault)
         elif isinstance(fault, BadCredentials):
             if name == MAIN_FEED:

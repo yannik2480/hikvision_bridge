@@ -820,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: no se puede descifrar el vídeo en directo",
       "description": "El dispositivo rechazó el inicio de sesión del flujo en directo, solo ofreció autenticación Basic sin cifrar o el código de verificación no corresponde al flujo. El vídeo en directo permanece desactivado para evitar un bloqueo de inicio de sesión. Comprueba el código de verificación en las opciones y las credenciales del dispositivo y vuelve a cargar la integración."
+    },
+    "event_slots_full": {
+      "title": "{source}: flujo de eventos rechazado, todas las plazas ocupadas",
+      "description": "El dispositivo rechaza el flujo de eventos con deployExceedMax: todas sus plazas de flujo de eventos (armado) están ocupadas. Otro cliente ocupa la plaza (una interfaz web abierta, otro programa), o el dispositivo la conservó para una conexión anterior, como hacen algunos grabadores tras reiniciar Home Assistant. No llegan eventos hasta que haya una plaza libre; la integración sigue intentándolo. Reiniciar el dispositivo libera la plaza. La ruta de eventos por webhook en las opciones no necesita plaza."
     }
   },
   "exceptions": {

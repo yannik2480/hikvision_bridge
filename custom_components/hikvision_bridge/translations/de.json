@@ -820,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: Livevideo kann nicht entschlüsselt werden",
       "description": "Das Gerät hat die Anmeldung für den Livestream abgelehnt, nur unverschlüsselte Basic-Anmeldung angeboten, oder der Verifizierungscode passt nicht zum Stream. Das Livevideo bleibt aus, um eine Anmeldesperre zu vermeiden. Prüfe den Verifizierungscode in den Optionen und die Zugangsdaten des Geräts und lade die Integration dann neu."
+    },
+    "event_slots_full": {
+      "title": "{source}: Ereignisstream abgelehnt, alle Plätze belegt",
+      "description": "Das Gerät lehnt den Ereignisstream mit deployExceedMax ab: Alle Plätze für den Ereignisstream (Scharfschaltung) sind belegt. Ein anderer Client hält den Platz (eine offene Weboberfläche, ein anderes Programm), oder das Gerät hat ihn für eine frühere Verbindung behalten, wie manche Rekorder nach einem Neustart von Home Assistant. Bis ein Platz frei ist, kommen keine Ereignisse; die Integration versucht es weiter. Ein Neustart des Geräts gibt den Platz frei. Der Webhook-Ereignisweg in den Optionen braucht keinen Platz."
     }
   },
   "exceptions": {

@@ -98,6 +98,7 @@ class EventRouter:
             self._feeds_unsupported.discard(name)
         if connected:
             self._feeds_down_since.pop(name, None)
+            self._bridge.feed_connected(name)
         else:
             self._feeds_down_since.setdefault(name, time.monotonic())
         async_dispatcher_send(self.hass, signal_state(self._bridge.entry.entry_id), None)

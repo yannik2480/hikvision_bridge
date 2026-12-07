@@ -820,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: canlı videonun şifresi çözülemiyor",
       "description": "Cihaz canlı akış oturum açmasını reddetti, yalnızca şifresiz Basic kimlik doğrulaması sundu veya doğrulama kodu akışa uymuyor. Oturum açma kilidini önlemek için canlı video kapalı kalır. Seçeneklerdeki doğrulama kodunu ve cihazın kimlik bilgilerini kontrol edin, ardından entegrasyonu yeniden yükleyin."
+    },
+    "event_slots_full": {
+      "title": "{source}: olay akışı reddedildi, tüm yuvalar dolu",
+      "description": "Cihaz olay akışını deployExceedMax ile reddediyor: olay akışı (kurma) yuvalarının tümü dolu. Yuvayı başka bir istemci tutuyor (açık bir web arayüzü, başka bir program) ya da cihaz, bazı kayıt cihazlarının Home Assistant yeniden başlatıldıktan sonra yaptığı gibi, yuvayı önceki bir bağlantı için tutuyor. Bir yuva boşalana kadar olay gelmez; entegrasyon denemeye devam eder. Cihazı yeniden başlatmak yuvayı boşaltır. Seçeneklerdeki webhook olay yolu yuva gerektirmez."
     }
   },
   "exceptions": {

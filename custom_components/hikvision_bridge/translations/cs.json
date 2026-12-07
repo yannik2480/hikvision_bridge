@@ -820,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: živé video nelze dešifrovat",
       "description": "Zařízení odmítlo přihlášení k živému streamu, nabídlo pouze nešifrované ověření Basic, nebo ověřovací kód neodpovídá streamu. Živé video zůstane vypnuté, aby nedošlo k zablokování přihlášení. Zkontrolujte ověřovací kód v možnostech a přihlašovací údaje zařízení a poté integraci znovu načtěte."
+    },
+    "event_slots_full": {
+      "title": "{source}: proud událostí odmítnut, všechna místa obsazena",
+      "description": "Zařízení odmítá proud událostí s kódem deployExceedMax: všechna jeho místa pro proud událostí (aktivace) jsou obsazena. Místo drží jiný klient (otevřené webové rozhraní, jiný program), nebo si ho zařízení ponechalo pro dřívější spojení, jak to dělají některé rekordéry po restartu Home Assistant. Události nepřicházejí, dokud se místo neuvolní; integrace to dál zkouší. Restart zařízení místo uvolní. Cesta událostí přes webhook v možnostech žádné místo nepotřebuje."
     }
   },
   "exceptions": {

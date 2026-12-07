@@ -820,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: livevideon salausta ei voi purkaa",
       "description": "Laite hylkäsi livevirran kirjautumisen, tarjosi vain salaamattoman Basic-todennuksen tai vahvistuskoodi ei sovi virtaan. Livevideo pysyy pois päältä kirjautumisen lukittumisen välttämiseksi. Tarkista vahvistuskoodi asetuksista ja laitteen tunnukset ja lataa integraatio sitten uudelleen."
+    },
+    "event_slots_full": {
+      "title": "{source}: tapahtumavirta hylätty, kaikki paikat varattu",
+      "description": "Laite hylkää tapahtumavirran viestillä deployExceedMax: kaikki sen tapahtumavirran (viritys) paikat ovat varattuja. Toinen asiakas pitää paikkaa (avoin verkkokäyttöliittymä, toinen ohjelma), tai laite on pitänyt sen aiemmalle yhteydelle, kuten jotkin tallentimet tekevät Home Assistantin uudelleenkäynnistyksen jälkeen. Tapahtumia ei tule, ennen kuin paikka vapautuu; integraatio yrittää edelleen. Laitteen uudelleenkäynnistys vapauttaa paikan. Asetusten webhook-tapahtumareitti ei tarvitse paikkaa."
     }
   },
   "exceptions": {

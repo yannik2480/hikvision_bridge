@@ -820,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}：无法解密实时视频",
       "description": "设备拒绝了实时流登录、只提供未加密的 Basic 认证，或验证码与码流不匹配。为避免登录被锁定，实时视频保持关闭。请检查选项中的验证码和设备凭据，然后重新加载集成。"
+    },
+    "event_slots_full": {
+      "title": "{source}：事件流被拒绝，所有名额已被占用",
+      "description": "设备以 deployExceedMax 拒绝了事件流：其事件流（布防）名额已全部占用。另一个客户端占用了名额（打开的网页界面或其他程序），或者设备仍为之前的连接保留着名额，某些录像机在 Home Assistant 重启后就会这样。在名额空出之前不会收到事件；集成会继续重试。重启设备可释放名额。选项中的 Webhook 事件路径不需要名额。"
     }
   },
   "exceptions": {

@@ -820,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: não é possível descriptografar o vídeo ao vivo",
       "description": "O dispositivo recusou o login do stream ao vivo, ofereceu apenas autenticação Basic sem criptografia, ou o código de verificação não corresponde ao stream. O vídeo ao vivo fica desligado para evitar um bloqueio de login. Verifique o código de verificação nas opções e as credenciais do dispositivo e recarregue a integração."
+    },
+    "event_slots_full": {
+      "title": "{source}: fluxo de eventos recusado, todas as vagas ocupadas",
+      "description": "O dispositivo recusa o fluxo de eventos com deployExceedMax: todas as vagas do fluxo de eventos (armar) estão ocupadas. Outro cliente ocupa a vaga (uma interface web aberta, outro programa), ou o dispositivo a manteve para uma conexão anterior, como alguns gravadores fazem após reiniciar o Home Assistant. Os eventos ficam parados até haver uma vaga livre; a integração continua tentando. Reiniciar o dispositivo libera a vaga. O caminho de eventos por webhook nas opções não precisa de vaga."
     }
   },
   "exceptions": {

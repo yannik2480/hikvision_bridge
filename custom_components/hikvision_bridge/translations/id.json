@@ -820,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: video langsung tidak dapat didekripsi",
       "description": "Perangkat menolak login stream langsung, hanya menawarkan autentikasi Basic tanpa enkripsi, atau kode verifikasi tidak cocok dengan stream. Video langsung tetap mati untuk menghindari penguncian login. Periksa kode verifikasi di opsi dan kredensial perangkat, lalu muat ulang integrasi."
+    },
+    "event_slots_full": {
+      "title": "{source}: aliran peristiwa ditolak, semua slot terpakai",
+      "description": "Perangkat menolak aliran peristiwa dengan deployExceedMax: semua slot aliran peristiwa (arming) terpakai. Klien lain memegang slot itu (antarmuka web yang terbuka, program lain), atau perangkat menyimpannya untuk koneksi sebelumnya, seperti yang dilakukan beberapa perekam setelah Home Assistant dimulai ulang. Peristiwa tidak masuk sampai ada slot kosong; integrasi terus mencoba. Memulai ulang perangkat membebaskan slot. Jalur peristiwa webhook di opsi tidak memerlukan slot."
     }
   },
   "exceptions": {

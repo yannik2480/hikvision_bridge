@@ -820,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device} : la vidéo en direct ne peut pas être déchiffrée",
       "description": "L'appareil a refusé la connexion au flux en direct, n'a proposé qu'une authentification Basic non chiffrée, ou le code de vérification ne correspond pas au flux. La vidéo en direct reste désactivée pour éviter un blocage de connexion. Vérifiez le code de vérification dans les options et les identifiants de l'appareil, puis rechargez l'intégration."
+    },
+    "event_slots_full": {
+      "title": "{source} : flux d'événements refusé, tous les emplacements sont pris",
+      "description": "L'appareil refuse le flux d'événements avec deployExceedMax : tous ses emplacements de flux d'événements (armement) sont pris. Un autre client occupe l'emplacement (une interface web ouverte, un autre programme), ou l'appareil l'a gardé pour une connexion précédente, comme certains enregistreurs après un redémarrage de Home Assistant. Aucun événement n'arrive tant qu'un emplacement n'est pas libre ; l'intégration continue d'essayer. Redémarrer l'appareil libère l'emplacement. Le chemin d'événements par webhook dans les options n'a pas besoin d'emplacement."
     }
   },
   "exceptions": {

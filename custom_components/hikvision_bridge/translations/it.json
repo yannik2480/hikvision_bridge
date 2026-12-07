@@ -820,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: impossibile decifrare il video live",
       "description": "Il dispositivo ha rifiutato l'accesso allo stream live, ha offerto solo l'autenticazione Basic non cifrata oppure il codice di verifica non corrisponde allo stream. Il video live resta disattivato per evitare un blocco dell'accesso. Controlla il codice di verifica nelle opzioni e le credenziali del dispositivo, poi ricarica l'integrazione."
+    },
+    "event_slots_full": {
+      "title": "{source}: flusso eventi rifiutato, tutti gli slot occupati",
+      "description": "Il dispositivo rifiuta il flusso eventi con deployExceedMax: tutti i suoi slot del flusso eventi (inserimento) sono occupati. Un altro client occupa lo slot (un'interfaccia web aperta, un altro programma), oppure il dispositivo lo ha tenuto per una connessione precedente, come fanno alcuni registratori dopo un riavvio di Home Assistant. Gli eventi restano fermi finché uno slot non è libero; l'integrazione continua a riprovare. Il riavvio del dispositivo libera lo slot. Il percorso eventi via webhook nelle opzioni non richiede uno slot."
     }
   },
   "exceptions": {

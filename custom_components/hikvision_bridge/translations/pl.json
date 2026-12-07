@@ -820,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: nie można odszyfrować wideo na żywo",
       "description": "Urządzenie odrzuciło logowanie do strumienia na żywo, zaoferowało tylko nieszyfrowane uwierzytelnianie Basic albo kod weryfikacyjny nie pasuje do strumienia. Wideo na żywo pozostaje wyłączone, aby uniknąć blokady logowania. Sprawdź kod weryfikacyjny w opcjach i dane logowania urządzenia, a następnie przeładuj integrację."
+    },
+    "event_slots_full": {
+      "title": "{source}: strumień zdarzeń odrzucony, wszystkie miejsca zajęte",
+      "description": "Urządzenie odrzuca strumień zdarzeń z kodem deployExceedMax: wszystkie jego miejsca strumienia zdarzeń (uzbrojenia) są zajęte. Inny klient zajmuje miejsce (otwarty interfejs WWW, inny program) albo urządzenie zachowało je dla wcześniejszego połączenia, jak robią niektóre rejestratory po ponownym uruchomieniu Home Assistant. Zdarzenia nie docierają, dopóki miejsce się nie zwolni; integracja ponawia próby. Ponowne uruchomienie urządzenia zwalnia miejsce. Ścieżka zdarzeń przez webhook w opcjach nie potrzebuje miejsca."
     }
   },
   "exceptions": {

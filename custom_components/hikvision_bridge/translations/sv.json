@@ -820,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: livevideo kan inte dekrypteras",
       "description": "Enheten avvisade inloggningen till liveströmmen, erbjöd bara okrypterad Basic-autentisering, eller så passar verifieringskoden inte strömmen. Livevideo förblir avstängd för att undvika en inloggningsspärr. Kontrollera verifieringskoden i alternativen och enhetens inloggningsuppgifter och läs sedan in integrationen igen."
+    },
+    "event_slots_full": {
+      "title": "{source}: händelseström nekad, alla platser upptagna",
+      "description": "Enheten nekar händelseströmmen med deployExceedMax: alla dess platser för händelseströmmen (tillkoppling) är upptagna. En annan klient håller platsen (ett öppet webbgränssnitt, ett annat program), eller så har enheten behållit den för en tidigare anslutning, som vissa inspelare gör efter en omstart av Home Assistant. Inga händelser kommer förrän en plats är ledig; integrationen fortsätter att försöka. En omstart av enheten frigör platsen. Webhook-händelsevägen i alternativen behöver ingen plats."
     }
   },
   "exceptions": {

@@ -820,6 +820,10 @@
     "live_decryption_failed": {
       "title": "{device}: livevideo kan niet worden ontsleuteld",
       "description": "Het apparaat heeft de aanmelding voor de livestream geweigerd, alleen onversleutelde Basic-aanmelding aangeboden, of de verificatiecode past niet bij de stream. Livevideo blijft uit om een aanmeldblokkade te voorkomen. Controleer de verificatiecode in de opties en de inloggegevens van het apparaat en laad de integratie daarna opnieuw."
+    },
+    "event_slots_full": {
+      "title": "{source}: gebeurtenisstroom geweigerd, alle plaatsen bezet",
+      "description": "Het apparaat weigert de gebeurtenisstroom met deployExceedMax: al zijn plaatsen voor de gebeurtenisstroom (inschakelen) zijn bezet. Een andere client houdt de plaats vast (een open webinterface, een ander programma), of het apparaat heeft hem bewaard voor een eerdere verbinding, zoals sommige recorders na een herstart van Home Assistant doen. Er komen geen gebeurtenissen tot er een plaats vrij is; de integratie blijft het proberen. Het apparaat herstarten maakt de plaats vrij. De webhook-gebeurtenisroute in de opties heeft geen plaats nodig."
     }
   },
   "exceptions": {
