@@ -91,7 +91,9 @@ class H264Decryptor:
         # H.264 encrypted wrapper: copied header + AES(original NAL) + clear tail.
         count = min(4096, (len(data) - 1) // 16 * 16)
         if count < 16:
-            raise LiveError("Encrypted H.264 unit is too short")
+            # No full AES block: the device leaves short units (PPS, SEI) clear even in a
+            # flagged packet, as the reference decoders assume (#112).
+            return data
         plain = self.cipher.decryptor().update(data[1 : 1 + count])
         if plain[0] != data[0]:
             raise LiveRejected("Live verification code does not fit the encrypted stream")
