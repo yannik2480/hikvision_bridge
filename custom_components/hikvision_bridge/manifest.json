@@ -99,5 +99,5 @@
   "issue_tracker": "https://github.com/yannik2480/hikvision_bridge/issues",
   "loggers": ["aiohikvision"],
   "requirements": ["aiohikvision[isapi,crypto]>=0.2.6,<0.3"],
-  "version": "0.9.27b2"
+  "version": "0.9.27b3"
 }
