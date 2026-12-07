@@ -280,8 +280,8 @@ whose device got a new IP address by DHCP follows it. Devices with a fixed addre
 * **Credentials per device**: every device has its own username and password. A recorder and its
   cameras may use different users.
 * **Each device once**: entries are keyed by serial number, not by address. A changed IP is fixed with
-  **Reconfigure** (DHCP addresses are followed by themselves, see Discovery) (three-dot menu of the entry); the integration refuses if the new address belongs to
-  a different device.
+  **Reconfigure** (three-dot menu of the entry; DHCP addresses are followed by themselves, see
+  Discovery); the integration refuses if the new address belongs to a different device.
 * **Login failed**: when a device rejects the stored credentials, the integration stops trying and
   Home Assistant asks you to re-authenticate the entry. Enter the current username and password there.
 
