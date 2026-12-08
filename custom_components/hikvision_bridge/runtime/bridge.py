@@ -618,6 +618,16 @@ class DeviceBridge:
         ringing_polled = self.profile.intercom is not None and self.profile.intercom.has_call_status
         zone = await self._device_zone() if frames else None
         for frame in (access.zoned(frame, zone) for frame in frames):
+            if access.is_own_operation(frame):
+                # A login, a status read and the like: the router drops it, so the log says so
+                # instead of listing it like an event (#109).
+                _LOGGER.debug(
+                    "Access event log of %s: %s (%s) left out, an operation on the device",
+                    self.link.endpoint.host,
+                    frame.raw_type,
+                    frame.description,
+                )
+                continue
             _LOGGER.debug(
                 "Access event log of %s: %s (%s)",
                 self.link.endpoint.host,

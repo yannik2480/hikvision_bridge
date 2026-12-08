@@ -5,9 +5,11 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime, timedelta, timezone
 import json
+import logging
 
 from aiohikvision.isapi.wire.feed import FeedFrame
 from homeassistant.core import HomeAssistant
+import pytest
 from pytest_homeassistant_custom_component.common import async_capture_events
 
 from custom_components.hikvision_bridge.const import BUS_EVENT
@@ -37,6 +39,7 @@ def _frame(major: int, minor: int, **fields) -> FeedFrame:
 def test_own_operations_are_told_from_door_commands() -> None:
     assert access.is_own_operation(_frame(3, 0x70))  # remote login
     assert access.is_own_operation(_frame(3, 0x78))  # remote: get status
+    assert access.is_own_operation(_frame(3, 0x405))  # logged after the device came back (#109)
     assert not access.is_own_operation(_frame(3, 0x400))  # remote open of a door
     assert not access.is_own_operation(_frame(5, 0x15))
     assert not access.is_own_operation(FeedFrame(raw_type="VMD", state="active"))
@@ -130,7 +133,9 @@ def _stream_event(when: str, major: int, minor: int) -> bytes:
     return xml_part(json.dumps(body), content_type="application/json")
 
 
-async def test_door_station_access_entries_end_to_end(hass: HomeAssistant, serve) -> None:
+async def test_door_station_access_entries_end_to_end(
+    hass: HomeAssistant, serve, caplog: pytest.LogCaptureFixture
+) -> None:
     # The stream posts the integration's own status read (#109) and an unlock; the log then
     # brings the unlock again, without a zone, and a lock of its own (#105).
     wall = datetime.now(UTC).replace(microsecond=0) + ZONE
@@ -196,11 +201,17 @@ async def test_door_station_access_entries_end_to_end(hass: HomeAssistant, serve
                 "serialNo": 3,
                 "doorNo": 1,
             },
+            # A remote login and another operation on the device: not events (#109).
+            {"major": 3, "minor": 112, "time": f"{later:%Y-%m-%dT%H:%M:%S}", "serialNo": 4},
+            {"major": 3, "minor": 1029, "time": f"{later:%Y-%m-%dT%H:%M:%S}", "serialNo": 5},
         ]
     )
+    caplog.set_level(logging.DEBUG, logger="custom_components.hikvision_bridge.runtime.bridge")
     await bridge.async_poll_access_log()
     await hass.async_block_till_done()
     assert [(e.data["raw_type"], e.data["state"]) for e in bus] == [("door_unlocked", "inactive")]
+    assert "acs_3_112 (major 3, minor 112) left out" in caplog.text
+    assert "acs_3_1029 (major 3, minor 1029) left out" in caplog.text
     assert bus[0].data["device_time"] == later.replace(tzinfo=timezone(ZONE)).isoformat()
 
     await hass.config_entries.async_unload(entry.entry_id)
