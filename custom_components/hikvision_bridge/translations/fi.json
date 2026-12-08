@@ -860,7 +860,7 @@
     },
     "event_slots_full": {
       "title": "{source}: tapahtumavirta hylätty, kaikki paikat varattu",
-      "description": "Laite hylkää tapahtumavirran viestillä deployExceedMax: kaikki sen tapahtumavirran (viritys) paikat ovat varattuja. Toinen asiakas pitää paikkaa (avoin verkkokäyttöliittymä, toinen ohjelma), tai laite on pitänyt sen aiemmalle yhteydelle, kuten jotkin tallentimet tekevät Home Assistantin uudelleenkäynnistyksen jälkeen. Tapahtumia ei tule, ennen kuin paikka vapautuu; integraatio yrittää edelleen. Laitteen uudelleenkäynnistys vapauttaa paikan. Asetusten webhook-tapahtumareitti ei tarvitse paikkaa."
+      "description": "Laite hylkää tapahtumavirran viestillä deployExceedMax: kaikki sen tapahtumavirran (viritys) paikat ovat varattuja. Toinen asiakas pitää paikkaa (avoin verkkokäyttöliittymä, toinen ohjelma), tai laite on pitänyt sen aiemmalle yhteydelle, kuten jotkin tallentimet tekevät Home Assistantin uudelleenkäynnistyksen jälkeen. Tapahtumia ei tule, ennen kuin paikka vapautuu; integraatio yrittää edelleen. Laitteen uudelleenkäynnistys vapauttaa paikan. Asetusten webhook-tapahtumareitti ei tarvitse paikkaa. Laitteen lokista näkee, mikä asiakas varasi paikan: \"Alarm Arming\" (viritys) -merkinnät kertovat kukin asiakkaan IP-osoitteen."
     }
   },
   "exceptions": {

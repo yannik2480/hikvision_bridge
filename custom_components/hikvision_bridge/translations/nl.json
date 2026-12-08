@@ -860,7 +860,7 @@
     },
     "event_slots_full": {
       "title": "{source}: gebeurtenisstroom geweigerd, alle plaatsen bezet",
-      "description": "Het apparaat weigert de gebeurtenisstroom met deployExceedMax: al zijn plaatsen voor de gebeurtenisstroom (inschakelen) zijn bezet. Een andere client houdt de plaats vast (een open webinterface, een ander programma), of het apparaat heeft hem bewaard voor een eerdere verbinding, zoals sommige recorders na een herstart van Home Assistant doen. Er komen geen gebeurtenissen tot er een plaats vrij is; de integratie blijft het proberen. Het apparaat herstarten maakt de plaats vrij. De webhook-gebeurtenisroute in de opties heeft geen plaats nodig."
+      "description": "Het apparaat weigert de gebeurtenisstroom met deployExceedMax: al zijn plaatsen voor de gebeurtenisstroom (inschakelen) zijn bezet. Een andere client houdt de plaats vast (een open webinterface, een ander programma), of het apparaat heeft hem bewaard voor een eerdere verbinding, zoals sommige recorders na een herstart van Home Assistant doen. Er komen geen gebeurtenissen tot er een plaats vrij is; de integratie blijft het proberen. Het apparaat herstarten maakt de plaats vrij. De webhook-gebeurtenisroute in de opties heeft geen plaats nodig. Het logboek van het apparaat laat zien welke client een plaats bezet: vermeldingen \"Alarm Arming\" (inschakelen) noemen elk het IP-adres van de client."
     }
   },
   "exceptions": {

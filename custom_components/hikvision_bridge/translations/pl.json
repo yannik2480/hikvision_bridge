@@ -860,7 +860,7 @@
     },
     "event_slots_full": {
       "title": "{source}: strumień zdarzeń odrzucony, wszystkie miejsca zajęte",
-      "description": "Urządzenie odrzuca strumień zdarzeń z kodem deployExceedMax: wszystkie jego miejsca strumienia zdarzeń (uzbrojenia) są zajęte. Inny klient zajmuje miejsce (otwarty interfejs WWW, inny program) albo urządzenie zachowało je dla wcześniejszego połączenia, jak robią niektóre rejestratory po ponownym uruchomieniu Home Assistant. Zdarzenia nie docierają, dopóki miejsce się nie zwolni; integracja ponawia próby. Ponowne uruchomienie urządzenia zwalnia miejsce. Ścieżka zdarzeń przez webhook w opcjach nie potrzebuje miejsca."
+      "description": "Urządzenie odrzuca strumień zdarzeń z kodem deployExceedMax: wszystkie jego miejsca strumienia zdarzeń (uzbrojenia) są zajęte. Inny klient zajmuje miejsce (otwarty interfejs WWW, inny program) albo urządzenie zachowało je dla wcześniejszego połączenia, jak robią niektóre rejestratory po ponownym uruchomieniu Home Assistant. Zdarzenia nie docierają, dopóki miejsce się nie zwolni; integracja ponawia próby. Ponowne uruchomienie urządzenia zwalnia miejsce. Ścieżka zdarzeń przez webhook w opcjach nie potrzebuje miejsca. Dziennik urządzenia pokazuje, który klient zajął miejsce: wpisy \"Alarm Arming\" (uzbrojenie) podają adres IP klienta."
     }
   },
   "exceptions": {

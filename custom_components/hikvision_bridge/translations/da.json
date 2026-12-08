@@ -860,7 +860,7 @@
     },
     "event_slots_full": {
       "title": "{source}: hændelsesstrøm afvist, alle pladser optaget",
-      "description": "Enheden afviser hændelsesstrømmen med deployExceedMax: alle dens pladser til hændelsesstrømmen (tilkobling) er optaget. En anden klient holder pladsen (en åben webgrænseflade, et andet program), eller enheden har beholdt den til en tidligere forbindelse, som nogle optagere gør efter en genstart af Home Assistant. Der kommer ingen hændelser, før en plads er ledig; integrationen bliver ved med at prøve. En genstart af enheden frigør pladsen. Webhook-hændelsesvejen i indstillingerne kræver ingen plads."
+      "description": "Enheden afviser hændelsesstrømmen med deployExceedMax: alle dens pladser til hændelsesstrømmen (tilkobling) er optaget. En anden klient holder pladsen (en åben webgrænseflade, et andet program), eller enheden har beholdt den til en tidligere forbindelse, som nogle optagere gør efter en genstart af Home Assistant. Der kommer ingen hændelser, før en plads er ledig; integrationen bliver ved med at prøve. En genstart af enheden frigør pladsen. Webhook-hændelsesvejen i indstillingerne kræver ingen plads. Enhedens log viser, hvilken klient der har taget en plads: posterne \"Alarm Arming\" (tilkobling) angiver hver klientens IP-adresse."
     }
   },
   "exceptions": {

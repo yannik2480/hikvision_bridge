@@ -860,7 +860,7 @@
     },
     "event_slots_full": {
       "title": "{source}: eseményfolyam elutasítva, minden hely foglalt",
-      "description": "Az eszköz deployExceedMax kóddal elutasítja az eseményfolyamot: az eseményfolyam (élesítés) minden helye foglalt. Egy másik kliens tartja a helyet (nyitott webes felület, másik program), vagy az eszköz megtartotta egy korábbi kapcsolatnak, ahogy egyes rögzítők teszik a Home Assistant újraindítása után. Amíg nincs szabad hely, nem érkeznek események; az integráció tovább próbálkozik. Az eszköz újraindítása felszabadítja a helyet. A beállításokban a webhookos eseményútnak nincs szüksége helyre."
+      "description": "Az eszköz deployExceedMax kóddal elutasítja az eseményfolyamot: az eseményfolyam (élesítés) minden helye foglalt. Egy másik kliens tartja a helyet (nyitott webes felület, másik program), vagy az eszköz megtartotta egy korábbi kapcsolatnak, ahogy egyes rögzítők teszik a Home Assistant újraindítása után. Amíg nincs szabad hely, nem érkeznek események; az integráció tovább próbálkozik. Az eszköz újraindítása felszabadítja a helyet. A beállításokban a webhookos eseményútnak nincs szüksége helyre. Az eszköz naplója megmutatja, melyik kliens foglalt le egy helyet: az \"Alarm Arming\" (élesítés) bejegyzések mindegyike tartalmazza a kliens IP-címét."
     }
   },
   "exceptions": {

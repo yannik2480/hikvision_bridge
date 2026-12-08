@@ -860,7 +860,7 @@
     },
     "event_slots_full": {
       "title": "{source}: flux de evenimente refuzat, toate locurile ocupate",
-      "description": "Dispozitivul refuză fluxul de evenimente cu deployExceedMax: toate locurile pentru fluxul de evenimente (armare) sunt ocupate. Un alt client ține locul (o interfață web deschisă, alt program) sau dispozitivul l-a păstrat pentru o conexiune anterioară, cum fac unele recordere după o repornire a Home Assistant. Nu sosesc evenimente până se eliberează un loc; integrarea încearcă în continuare. Repornirea dispozitivului eliberează locul. Calea de evenimente prin webhook din opțiuni nu are nevoie de loc."
+      "description": "Dispozitivul refuză fluxul de evenimente cu deployExceedMax: toate locurile pentru fluxul de evenimente (armare) sunt ocupate. Un alt client ține locul (o interfață web deschisă, alt program) sau dispozitivul l-a păstrat pentru o conexiune anterioară, cum fac unele recordere după o repornire a Home Assistant. Nu sosesc evenimente până se eliberează un loc; integrarea încearcă în continuare. Repornirea dispozitivului eliberează locul. Calea de evenimente prin webhook din opțiuni nu are nevoie de loc. Jurnalul dispozitivului arată ce client a ocupat un loc: intrările \"Alarm Arming\" (armare) indică fiecare adresa IP a clientului."
     }
   },
   "exceptions": {

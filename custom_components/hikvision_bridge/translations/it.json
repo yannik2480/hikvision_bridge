@@ -860,7 +860,7 @@
     },
     "event_slots_full": {
       "title": "{source}: flusso eventi rifiutato, tutti gli slot occupati",
-      "description": "Il dispositivo rifiuta il flusso eventi con deployExceedMax: tutti i suoi slot del flusso eventi (inserimento) sono occupati. Un altro client occupa lo slot (un'interfaccia web aperta, un altro programma), oppure il dispositivo lo ha tenuto per una connessione precedente, come fanno alcuni registratori dopo un riavvio di Home Assistant. Gli eventi restano fermi finché uno slot non è libero; l'integrazione continua a riprovare. Il riavvio del dispositivo libera lo slot. Il percorso eventi via webhook nelle opzioni non richiede uno slot."
+      "description": "Il dispositivo rifiuta il flusso eventi con deployExceedMax: tutti i suoi slot del flusso eventi (inserimento) sono occupati. Un altro client occupa lo slot (un'interfaccia web aperta, un altro programma), oppure il dispositivo lo ha tenuto per una connessione precedente, come fanno alcuni registratori dopo un riavvio di Home Assistant. Gli eventi restano fermi finché uno slot non è libero; l'integrazione continua a riprovare. Il riavvio del dispositivo libera lo slot. Il percorso eventi via webhook nelle opzioni non richiede uno slot. Il registro del dispositivo mostra quale client ha preso un posto: le voci \"Alarm Arming\" (inserimento) riportano ciascuna l'indirizzo IP del client."
     }
   },
   "exceptions": {

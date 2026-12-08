@@ -860,7 +860,7 @@
     },
     "event_slots_full": {
       "title": "{source}: aliran peristiwa ditolak, semua slot terpakai",
-      "description": "Perangkat menolak aliran peristiwa dengan deployExceedMax: semua slot aliran peristiwa (arming) terpakai. Klien lain memegang slot itu (antarmuka web yang terbuka, program lain), atau perangkat menyimpannya untuk koneksi sebelumnya, seperti yang dilakukan beberapa perekam setelah Home Assistant dimulai ulang. Peristiwa tidak masuk sampai ada slot kosong; integrasi terus mencoba. Memulai ulang perangkat membebaskan slot. Jalur peristiwa webhook di opsi tidak memerlukan slot."
+      "description": "Perangkat menolak aliran peristiwa dengan deployExceedMax: semua slot aliran peristiwa (arming) terpakai. Klien lain memegang slot itu (antarmuka web yang terbuka, program lain), atau perangkat menyimpannya untuk koneksi sebelumnya, seperti yang dilakukan beberapa perekam setelah Home Assistant dimulai ulang. Peristiwa tidak masuk sampai ada slot kosong; integrasi terus mencoba. Memulai ulang perangkat membebaskan slot. Jalur peristiwa webhook di opsi tidak memerlukan slot. Log perangkat menunjukkan klien mana yang mengambil tempat: setiap entri \"Alarm Arming\" (mempersenjatai) mencantumkan alamat IP klien."
     }
   },
   "exceptions": {

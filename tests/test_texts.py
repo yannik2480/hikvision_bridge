@@ -100,3 +100,9 @@ def test_recording_kinds_have_their_own_name_in_the_panel() -> None:
     script = (PACKAGE / "frontend" / "hikvision-bridge.js").read_text(encoding="utf-8")
     assert "selector.recording_legend.options." in script
     assert "this.t.kind(" not in script
+
+
+def test_slots_repair_points_to_the_device_log() -> None:
+    """Who holds the arming slots is in the device's log, under "Alarm Arming" (#110)."""
+    for language, tree in LANGUAGES.items():
+        assert '"Alarm Arming"' in tree["issues"]["event_slots_full"]["description"], language

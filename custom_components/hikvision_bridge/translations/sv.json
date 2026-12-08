@@ -860,7 +860,7 @@
     },
     "event_slots_full": {
       "title": "{source}: händelseström nekad, alla platser upptagna",
-      "description": "Enheten nekar händelseströmmen med deployExceedMax: alla dess platser för händelseströmmen (tillkoppling) är upptagna. En annan klient håller platsen (ett öppet webbgränssnitt, ett annat program), eller så har enheten behållit den för en tidigare anslutning, som vissa inspelare gör efter en omstart av Home Assistant. Inga händelser kommer förrän en plats är ledig; integrationen fortsätter att försöka. En omstart av enheten frigör platsen. Webhook-händelsevägen i alternativen behöver ingen plats."
+      "description": "Enheten nekar händelseströmmen med deployExceedMax: alla dess platser för händelseströmmen (tillkoppling) är upptagna. En annan klient håller platsen (ett öppet webbgränssnitt, ett annat program), eller så har enheten behållit den för en tidigare anslutning, som vissa inspelare gör efter en omstart av Home Assistant. Inga händelser kommer förrän en plats är ledig; integrationen fortsätter att försöka. En omstart av enheten frigör platsen. Webhook-händelsevägen i alternativen behöver ingen plats. Enhetens logg visar vilken klient som tog en plats: posterna \"Alarm Arming\" (tillkoppling) anger var och en klientens IP-adress."
     }
   },
   "exceptions": {

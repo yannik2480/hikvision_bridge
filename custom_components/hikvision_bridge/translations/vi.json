@@ -860,7 +860,7 @@
     },
     "event_slots_full": {
       "title": "{source}: luồng sự kiện bị từ chối, tất cả vị trí đã đầy",
-      "description": "Thiết bị từ chối luồng sự kiện với deployExceedMax: tất cả vị trí luồng sự kiện (kích hoạt) đã bị chiếm. Một máy khách khác đang giữ vị trí (giao diện web đang mở, chương trình khác), hoặc thiết bị giữ nó cho kết nối trước đó, như một số đầu ghi làm sau khi Home Assistant khởi động lại. Sự kiện không đến cho tới khi có vị trí trống; tích hợp vẫn tiếp tục thử. Khởi động lại thiết bị sẽ giải phóng vị trí. Đường sự kiện qua webhook trong tùy chọn không cần vị trí."
+      "description": "Thiết bị từ chối luồng sự kiện với deployExceedMax: tất cả vị trí luồng sự kiện (kích hoạt) đã bị chiếm. Một máy khách khác đang giữ vị trí (giao diện web đang mở, chương trình khác), hoặc thiết bị giữ nó cho kết nối trước đó, như một số đầu ghi làm sau khi Home Assistant khởi động lại. Sự kiện không đến cho tới khi có vị trí trống; tích hợp vẫn tiếp tục thử. Khởi động lại thiết bị sẽ giải phóng vị trí. Đường sự kiện qua webhook trong tùy chọn không cần vị trí. Nhật ký của thiết bị cho biết máy khách nào đã chiếm chỗ: mỗi mục \"Alarm Arming\" (kích hoạt) ghi địa chỉ IP của máy khách."
     }
   },
   "exceptions": {

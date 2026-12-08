@@ -860,7 +860,7 @@
     },
     "event_slots_full": {
       "title": "{source}: fluxo de eventos recusado, todas as vagas ocupadas",
-      "description": "O dispositivo recusa o fluxo de eventos com deployExceedMax: todas as vagas do fluxo de eventos (armar) estão ocupadas. Outro cliente ocupa a vaga (uma interface web aberta, outro programa), ou o dispositivo guardou-a para uma ligação anterior, como alguns gravadores fazem após reiniciar o Home Assistant. Os eventos ficam parados até haver uma vaga livre; a integração continua a tentar. Reiniciar o dispositivo liberta a vaga. O caminho de eventos por webhook nas opções não precisa de vaga."
+      "description": "O dispositivo recusa o fluxo de eventos com deployExceedMax: todas as vagas do fluxo de eventos (armar) estão ocupadas. Outro cliente ocupa a vaga (uma interface web aberta, outro programa), ou o dispositivo guardou-a para uma ligação anterior, como alguns gravadores fazem após reiniciar o Home Assistant. Os eventos ficam parados até haver uma vaga livre; a integração continua a tentar. Reiniciar o dispositivo liberta a vaga. O caminho de eventos por webhook nas opções não precisa de vaga. O registo do dispositivo mostra que cliente ocupou um lugar: as entradas \"Alarm Arming\" (armar) indicam cada uma o endereço IP do cliente."
     }
   },
   "exceptions": {
