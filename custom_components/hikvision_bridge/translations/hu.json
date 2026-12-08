@@ -1020,6 +1020,16 @@
         "other": "Egyéb"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "Folyamatos felvétel",
+        "motion": "Mozgásfelvétel",
+        "alarm": "Riasztási bemenet felvétele",
+        "event": "Eseményfelvétel",
+        "manual": "Kézi felvétel",
+        "other": "Egyéb felvétel"
+      }
+    },
     "ui": {
       "options": {
         "live": "Élő",

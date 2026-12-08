@@ -1020,6 +1020,16 @@
         "other": "Diğer"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "Sürekli kayıt",
+        "motion": "Hareket kaydı",
+        "alarm": "Alarm girişi kaydı",
+        "event": "Olay kaydı",
+        "manual": "Manuel kayıt",
+        "other": "Diğer kayıt"
+      }
+    },
     "ui": {
       "options": {
         "live": "Canlı",

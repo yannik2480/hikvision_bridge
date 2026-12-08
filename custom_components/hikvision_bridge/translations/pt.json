@@ -1020,6 +1020,16 @@
         "other": "Outra"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "Gravação contínua",
+        "motion": "Gravação por movimento",
+        "alarm": "Gravação por entrada de alarme",
+        "event": "Gravação por evento",
+        "manual": "Gravação manual",
+        "other": "Outra gravação"
+      }
+    },
     "ui": {
       "options": {
         "live": "Em direto",

@@ -1020,6 +1020,16 @@
         "other": "أخرى"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "تسجيل مستمر",
+        "motion": "تسجيل الحركة",
+        "alarm": "تسجيل دخل الإنذار",
+        "event": "تسجيل حدث",
+        "manual": "تسجيل يدوي",
+        "other": "تسجيل آخر"
+      }
+    },
     "ui": {
       "options": {
         "live": "مباشر",

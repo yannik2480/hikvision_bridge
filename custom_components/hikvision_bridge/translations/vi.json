@@ -1020,6 +1020,16 @@
         "other": "Khác"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "Bản ghi liên tục",
+        "motion": "Bản ghi chuyển động",
+        "alarm": "Bản ghi ngõ vào báo động",
+        "event": "Bản ghi sự kiện",
+        "manual": "Bản ghi thủ công",
+        "other": "Bản ghi khác"
+      }
+    },
     "ui": {
       "options": {
         "live": "Trực tiếp",

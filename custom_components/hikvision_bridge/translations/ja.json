@@ -1020,6 +1020,16 @@
         "other": "その他"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "常時録画",
+        "motion": "動き検知録画",
+        "alarm": "アラーム入力録画",
+        "event": "イベント録画",
+        "manual": "手動録画",
+        "other": "その他の録画"
+      }
+    },
     "ui": {
       "options": {
         "live": "ライブ",

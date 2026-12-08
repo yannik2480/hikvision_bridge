@@ -1020,6 +1020,16 @@
         "other": "Andet"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "Kontinuerlig optagelse",
+        "motion": "Bevægelsesoptagelse",
+        "alarm": "Alarmindgangsoptagelse",
+        "event": "Hændelsesoptagelse",
+        "manual": "Manuel optagelse",
+        "other": "Anden optagelse"
+      }
+    },
     "ui": {
       "options": {
         "live": "Live",

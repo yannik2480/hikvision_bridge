@@ -1020,6 +1020,16 @@
         "other": "Ostatní"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "Nepřetržitý záznam",
+        "motion": "Záznam pohybu",
+        "alarm": "Záznam z alarmového vstupu",
+        "event": "Záznam události",
+        "manual": "Ruční záznam",
+        "other": "Ostatní záznam"
+      }
+    },
     "ui": {
       "options": {
         "live": "Živě",

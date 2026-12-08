@@ -1020,6 +1020,16 @@
         "other": "Other"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "Continuous recording",
+        "motion": "Motion recording",
+        "alarm": "Alarm input recording",
+        "event": "Event recording",
+        "manual": "Manual recording",
+        "other": "Other recording"
+      }
+    },
     "ui": {
       "options": {
         "live": "Live",

@@ -8,6 +8,7 @@ import re
 
 from aiohikvision.parsers.vocabulary import SMART, SWITCHABLE
 
+from custom_components.hikvision_bridge.runtime import recordings
 from custom_components.hikvision_bridge.runtime.bridge import AuditFinding
 
 PACKAGE = Path(__file__).parent.parent / "custom_components" / "hikvision_bridge"
@@ -88,3 +89,14 @@ def test_panel_texts_are_translated() -> None:
     # The recording sources come from their own selector; "loading" has no translation yet.
     untranslated = defaults - set(selectors["ui"]["options"]) - {"loading"}
     assert untranslated <= set(selectors["recording_source"]["options"]), untranslated
+
+
+def test_recording_kinds_have_their_own_name_in_the_panel() -> None:
+    """The panel names a recording "Event recording", apart from the "Event" marker (#113)."""
+    selectors = EN["selector"]
+    assert set(selectors["recording_legend"]["options"]) == set(recordings.KINDS)
+    for kind, name in selectors["recording_legend"]["options"].items():
+        assert name != selectors["recording_kind"]["options"][kind]
+    script = (PACKAGE / "frontend" / "hikvision-bridge.js").read_text(encoding="utf-8")
+    assert "selector.recording_legend.options." in script
+    assert "this.t.kind(" not in script

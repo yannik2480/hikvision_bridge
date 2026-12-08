@@ -257,7 +257,12 @@ function makeTranslator(resources) {
   const prefix = `component.${DOMAIN}.`;
   return {
     ui: (key) => resources[`${prefix}selector.ui.options.${key}`] || TEXT[key] || key,
-    kind: (key) => resources[`${prefix}selector.recording_kind.options.${key}`] || key,
+    // A recording kind where it stands next to the event markers: "Event recording", so it is
+    // not taken for the "Event" marker of the same name (#113).
+    recording: (key) =>
+      resources[`${prefix}selector.recording_legend.options.${key}`] ||
+      resources[`${prefix}selector.recording_kind.options.${key}`] ||
+      key,
     // Markers the recorder gives (motion, alarm, event) have no sensor: they take the name of
     // the recording kind.
     event: (key) =>
@@ -2167,7 +2172,7 @@ class Viewer {
     this.calendar.language = this.hass?.language || "en";
     this.calendar.firstDay = firstWeekday(this.hass);
     this._dateLabel();
-    this.timeline.kindName = (k) => this.t.kind(k);
+    this.timeline.kindName = (k) => this.t.recording(k);
     this.timeline.eventName = (k) => this.t.event(k);
     this._qualityOptions();
     this._speedOptions();
@@ -2201,7 +2206,7 @@ class Viewer {
     const kinds = [...new Set(this.data.recordings.map((r) => r.kind))];
     const events = [...new Set(this.data.events.map((e) => e.kind))];
     this.root.querySelector(".legend").innerHTML = [
-      ...kinds.map((k) => `<span style="--c:${KIND_COLORS[k] || KIND_COLORS.other}">${this.t.kind(k)}</span>`),
+      ...kinds.map((k) => `<span style="--c:${KIND_COLORS[k] || KIND_COLORS.other}">${this.t.recording(k)}</span>`),
       ...events.map((k) => {
         const off = this.hiddenEvents.has(k);
         return `<button type="button" class="event${off ? " off" : ""}" data-kind="${k}" aria-pressed="${!off}" style="--c:${EVENT_COLORS[k] || "var(--hb-accent)"}">${symbolIcon(k)}${this.t.event(k)}</button>`;
@@ -2498,7 +2503,7 @@ class Viewer {
     box.innerHTML = this._clips
       .map((clip, index) => {
         const time = `${clock(new Date(clip.start))} - ${clock(new Date(clip.end))}`;
-        const kind = clip.events.length ? clip.events.map((k) => this.t.event(k)).join(", ") : this.t.kind(clip.kind);
+        const kind = clip.events.length ? clip.events.map((k) => this.t.event(k)).join(", ") : this.t.recording(clip.kind);
         const label = clip.events.length
           ? `<span class="clip-events">${clip.events
               .map((k) => `<span style="--c:${EVENT_COLORS[k] || "var(--hb-accent)"}">${symbolIcon(k)}</span>`)

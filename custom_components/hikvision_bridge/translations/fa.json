@@ -1020,6 +1020,16 @@
         "other": "سایر"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "ضبط پیوسته",
+        "motion": "ضبط حرکت",
+        "alarm": "ضبط ورودی هشدار",
+        "event": "ضبط رویداد",
+        "manual": "ضبط دستی",
+        "other": "ضبط دیگر"
+      }
+    },
     "ui": {
       "options": {
         "live": "زنده",

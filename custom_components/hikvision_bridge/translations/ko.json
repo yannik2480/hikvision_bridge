@@ -1020,6 +1020,16 @@
         "other": "기타"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "연속 녹화",
+        "motion": "동작 녹화",
+        "alarm": "알람 입력 녹화",
+        "event": "이벤트 녹화",
+        "manual": "수동 녹화",
+        "other": "기타 녹화"
+      }
+    },
     "ui": {
       "options": {
         "live": "실시간",

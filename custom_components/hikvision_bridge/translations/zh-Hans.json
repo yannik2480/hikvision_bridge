@@ -1020,6 +1020,16 @@
         "other": "其他"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "连续录像",
+        "motion": "移动侦测录像",
+        "alarm": "报警输入录像",
+        "event": "事件录像",
+        "manual": "手动录像",
+        "other": "其他录像"
+      }
+    },
     "ui": {
       "options": {
         "live": "实时",

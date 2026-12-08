@@ -1020,6 +1020,16 @@
         "other": "Muu"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "Jatkuva tallenne",
+        "motion": "Liiketallenne",
+        "alarm": "Hälytystulon tallenne",
+        "event": "Tapahtumatallenne",
+        "manual": "Manuaalinen tallenne",
+        "other": "Muu tallenne"
+      }
+    },
     "ui": {
       "options": {
         "live": "Live",

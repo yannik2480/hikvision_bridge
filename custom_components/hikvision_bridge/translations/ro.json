@@ -1020,6 +1020,16 @@
         "other": "Altele"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "Înregistrare continuă",
+        "motion": "Înregistrare la mișcare",
+        "alarm": "Înregistrare la intrare de alarmă",
+        "event": "Înregistrare la eveniment",
+        "manual": "Înregistrare manuală",
+        "other": "Altă înregistrare"
+      }
+    },
     "ui": {
       "options": {
         "live": "Live",

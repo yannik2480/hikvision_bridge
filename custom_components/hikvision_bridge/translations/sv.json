@@ -1020,6 +1020,16 @@
         "other": "Övrigt"
       }
     },
+    "recording_legend": {
+      "options": {
+        "continuous": "Kontinuerlig inspelning",
+        "motion": "Rörelseinspelning",
+        "alarm": "Larmingångsinspelning",
+        "event": "Händelseinspelning",
+        "manual": "Manuell inspelning",
+        "other": "Övrig inspelning"
+      }
+    },
     "ui": {
       "options": {
         "live": "Live",
