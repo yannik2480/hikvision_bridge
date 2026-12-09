@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from aiohikvision.isapi.wire.feed import FeedFrame
+from aiohikvision.parsers.vocabulary import canonical
 
 from custom_components.hikvision_bridge.runtime import router as router_module
 from custom_components.hikvision_bridge.runtime.profile import ChannelSource
@@ -116,4 +117,34 @@ def test_only_unlisted_dyn_ids_of_analog_inputs_move() -> None:
     assert set(router.unknown_channels) == {"33", "49", "40", "35"}
     assert router.is_active("17", "motion")
     assert not router.is_active("1", "motion")
+    assert not router.is_active("3", "motion")
+
+
+def _nvr_router():
+    """An NVR like the DS-7608NI-I2/8P of #114: IP cameras on channels 1-4."""
+    router = _router(set())
+    router._bridge.profile.channels = {
+        str(n): SimpleNamespace(source=ChannelSource.PROXY) for n in (1, 2, 3, 4)
+    }
+    return router
+
+
+def test_alarm_server_channel_above_32_is_the_ip_camera() -> None:
+    """The NVR posted its IP cameras 1-4 to the alarm server as channelID 33-36 (#114)."""
+    router = _nvr_router()
+    origin = Origin("webhook")
+    with (
+        patch.object(router_module, "async_dispatcher_send"),
+        patch.object(router_module, "async_call_later"),
+        patch.object(router_module.recordings, "note_event"),
+    ):
+        router._intake(origin, FeedFrame("fielddetection", "active", channel_id="33"))
+        router._intake(origin, FeedFrame("linedetection", "active", channel_id="34"))
+        # 37 - 32 = 5 is no camera of this NVR; a dynChannelID means an analog input (#87).
+        router._intake(origin, FeedFrame("VMD", "active", channel_id="37"))
+        router._intake(origin, _dyn("35"))
+    assert router.is_active("1", canonical("fielddetection").value)
+    assert router.is_active("2", canonical("linedetection").value)
+    assert router.recent["2"][-1]["channel"] == "34"
+    assert set(router.unknown_channels) == {"37", "35"}
     assert not router.is_active("3", "motion")

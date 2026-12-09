@@ -199,15 +199,20 @@ class EventRouter:
         An iDS-7216HQHI-M2/S sent the motion of A1 as dynChannelID 33 and of A2 as 34, while
         its inputs are 1-16 and its IP cameras sit at 17 and up. Only an id the device never
         listed, sent without a ``channelID``, whose input minus 32 is a local channel, moves.
+
+        A DS-7608NI-I2/8P posted the detections of its IP cameras 1-4 to the alarm server as
+        ``channelID`` 33-36 (#114). A plain ``channelID`` above 32 that the device never listed
+        moves to the IP camera at that id minus 32; an analog input there keeps it unknown.
         """
         channels = self._bridge.profile.channels
-        if channel in channels or not frame.extra.get(DYN_KEY) or not channel.isdigit():
+        if channel in channels or not channel.isdigit():
             return None
         number = int(channel) - DYN_ANALOG_OFFSET
         if number < 1:
             return None
         target = channels.get(str(number))
-        if getattr(target, "source", None) != ChannelSource.LOCAL:
+        wanted = ChannelSource.LOCAL if frame.extra.get(DYN_KEY) else ChannelSource.PROXY
+        if getattr(target, "source", None) != wanted:
             return None
         return str(number)
 
