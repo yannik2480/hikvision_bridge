@@ -468,6 +468,37 @@ async def test_door_station_logged_motion_is_motion_not_access(hass: HomeAssista
     await hass.async_block_till_done()
 
 
+async def test_door_station_without_motion_trigger_has_a_motion_sensor(
+    hass: HomeAssistant, serve
+) -> None:
+    # #109: the DS-KD8003-IME1(B) lists no motion trigger, but logs its camera's motion.
+    device = FakeDevice("camera_g2")
+    device.documents.update(
+        {
+            "/ISAPI/System/deviceInfo": DEVICE_INFO_INTERCOM,
+            "/ISAPI/VideoIntercom/capabilities": INTERCOM_CAPS,
+            "/ISAPI/AccessControl/RemoteControl/door/capabilities": DOOR_CAPS,
+            "/ISAPI/VideoIntercom/callStatus?format=json": json.dumps(
+                {"CallStatus": {"status": "idle"}}
+            ),
+        }
+    )
+    device.overrides["/ISAPI/Event/triggers"] = (404, "")
+    _access_log(device, [_log_entry(1, 5, 75)])
+    server = await serve(device)
+    entry = device_entry(server, device)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    bridge: DeviceBridge = entry.runtime_data
+    assert Kind.MOTION in bridge.profile.channels["1"].kinds
+    motion = _entity(hass, entry, "binary_sensor", "_motion")
+    assert hass.states.get(motion.entity_id).state == STATE_OFF
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
 async def test_door_station_stream_access_event_reaches_the_access_event_entity(
     hass: HomeAssistant, serve, caplog
 ) -> None:

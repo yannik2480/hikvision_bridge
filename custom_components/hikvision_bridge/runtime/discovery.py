@@ -222,6 +222,10 @@ async def discover(device: Device, *, probe_switches: bool = True) -> DeviceProf
     if profile.intercom and profile.intercom.doors:
         profile.door_contacts = await _door_contacts(device, profile.intercom.doors)
         await _hide_silent_ports(device, profile)
+        if camera := local.get("1"):
+            # A door station logs its camera's motion in the access log, which arrives as
+            # motion of channel 1, also where its event triggers list no motion (#109).
+            camera.kinds.add(Kind.MOTION)
     if not shape.records:
         profile.talk = await read_talk(device.link)
 
