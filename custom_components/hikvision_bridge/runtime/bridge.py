@@ -312,7 +312,7 @@ class DeviceBridge:
         profile.health = await read_status(self.link, memory_in_mb=records) is not None
         if records:
             profile.recording = bool(await read_recording(self.link))
-        armed = await IO(self.link).armed()
+        armed = await IO(self.link).armed() or {}
         profile.armable_inputs = tuple(p for p in armed if p in profile.inputs)
         profile.holidays = await self._read_holidays()
         for channel in profile.channels.values():
@@ -340,7 +340,7 @@ class DeviceBridge:
                     status = await read_status(link, memory_in_mb=False)
                     channel.health = status is not None
                     channel.storage = storage_units(await Storage(link).disks())
-                    channel.armable_inputs = tuple(await IO(link).armed())
+                    channel.armable_inputs = tuple(await IO(link).armed() or ())
             except (BadCredentials, LockedOut) as err:
                 if self.is_main_link_fault(channel_id):
                     raise

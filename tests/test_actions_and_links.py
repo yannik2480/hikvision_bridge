@@ -372,3 +372,35 @@ async def test_channel_link_changes_reload_without_update_listener(
         hass.config_entries.async_remove_subentry(entry, link.subentry_id)
         await hass.async_block_till_done()
     reload.assert_called_with(entry.entry_id)
+
+
+async def test_direct_link_to_camera_without_inputs_loads(
+    hass: HomeAssistant, recorder, serve
+) -> None:
+    """A camera that does not answer for its alarm inputs has none to arm; setup goes on."""
+    _, entry = recorder
+    camera = FakeDevice("camera_g3", password="camera-own-pass")
+    camera.overrides["/ISAPI/System/IO/inputs"] = (404, "")
+    server = await serve(camera)
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, SUBENTRY_CHANNEL_LINK), context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"],
+        {
+            "channel_id": "1",
+            CONF_HOST: server.host,
+            CONF_PORT: server.port,
+            "connection": "http",
+            "verify_tls": True,
+            "reuse_recorder_credentials": False,
+            CONF_USERNAME: camera.username,
+            CONF_PASSWORD: camera.password,
+            "event_source": "recorder",
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is config_entries.ConfigEntryState.LOADED
+    assert entry.runtime_data.profile.channels["1"].armable_inputs == ()
