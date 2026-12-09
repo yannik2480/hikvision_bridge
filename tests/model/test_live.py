@@ -105,6 +105,22 @@ def test_short_flagged_nal_passes_unchanged(nal: bytes) -> None:
     assert payload(result) == slice_
 
 
+def test_short_wrapped_nal_loses_the_header_copy() -> None:
+    """A short unit run through the wrapper has its header twice; the copy goes (#112)."""
+    pps = b"\x68\xce\x3c\x80"
+    assert encrypt(pps) == b"\x68" + pps  # no AES block: only the header copy is added
+    decryptor = H264Decryptor(CODE)
+    (result,) = decryptor.feed(frame(encrypt(pps)))
+    assert payload(result) == pps
+    sps = b"\x67" + b"a" * 45
+    stap = b"\x78" + len(encrypt(pps)).to_bytes(2, "big") + encrypt(pps)
+    stap += len(encrypt(sps)).to_bytes(2, "big") + encrypt(sps)
+    (result,) = decryptor.feed(frame(stap, 2))
+    assert payload(result) == (
+        b"\x78" + len(pps).to_bytes(2, "big") + pps + len(sps).to_bytes(2, "big") + sps
+    )
+
+
 def test_incomplete_fragments_are_discarded() -> None:
     decryptor = H264Decryptor(CODE)
     assert decryptor.feed(frame(b"\x7c\x85" + b"a" * 30)) == []

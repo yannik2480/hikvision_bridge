@@ -91,8 +91,11 @@ class H264Decryptor:
         # H.264 encrypted wrapper: copied header + AES(original NAL) + clear tail.
         count = min(4096, (len(data) - 1) // 16 * 16)
         if count < 16:
-            # No full AES block: the device leaves short units (PPS, SEI) clear even in a
-            # flagged packet, as the reference decoders assume (#112).
+            # No full AES block, so nothing is encrypted (#112). If the wrapper still puts its
+            # copy of the header in front, the header is there twice (a PPS as 68 68 ..) and
+            # no frame decodes ("No dts"); drop the copy. A unit without it stays as it is.
+            if len(data) > 1 and data[0] == data[1]:
+                return data[1:]
             return data
         plain = self.cipher.decryptor().update(data[1 : 1 + count])
         if plain[0] != data[0]:
