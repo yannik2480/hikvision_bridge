@@ -300,6 +300,7 @@ class EventRouter:
                 "major": None,
                 "minor": None,
                 "access": None,
+                "card": None,
                 **access.details(frame),
             },
         )

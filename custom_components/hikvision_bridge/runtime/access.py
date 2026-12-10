@@ -7,8 +7,9 @@ door commands among them (remote open, close, held open or closed) are kept.
 
 The log gives its times without a zone, in the device's wall clock; aiohikvision reads them
 as UTC. :func:`zoned` puts the device's offset on them (#105). An access controller event
-takes the name its log entry has (``door_unlocked``, ``exit_button``), and entries that come
-both ways are let through once (#105).
+takes the name its log entry has (``door_unlocked``, ``exit_button``, ``acs_5_1`` for a code
+without a name), and entries that come both ways are let through once (#105). The stream also
+names the card of a card access; the log entries come without it.
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ from aiohikvision.services.intercom.access_log import (
     access_event_of,
     frame_from_entry,
 )
+
+from .raw_events import CARD_KEY
 
 STREAM_TYPE: Final = "accesscontrollerevent"
 # How long an entry from one source holds back the same entry from the other.
@@ -66,6 +69,7 @@ def details(frame: FeedFrame) -> dict[str, Any]:
         "major": found[0],
         "minor": found[1],
         "access": access.kind.value if access is not None else None,
+        "card": frame.extra.get(CARD_KEY),
     }
 
 
@@ -75,8 +79,8 @@ def named(frame: FeedFrame) -> FeedFrame:
     if found is None or frame.raw_type.lower() != STREAM_TYPE:
         return frame
     entry = frame_from_entry({"major": found[0], "minor": found[1]})
-    if entry is None or entry.raw_type.startswith("acs_"):
-        return frame  # a code without a name keeps the stream's
+    if entry is None:
+        return frame
     return replace(frame, raw_type=entry.raw_type, state=entry.state)
 
 
@@ -101,26 +105,35 @@ def _wall(stamp: datetime) -> str:
 
 
 class SameEntries:
-    """Lets an access entry through once when the stream and the log both bring it."""
+    """Lets an access entry through once when the stream and the log both bring it.
+
+    Entries of two doors in the same second are two entries; one that names no door may be
+    either door's, so it counts as the same entry as one that names a door.
+    """
 
     def __init__(self) -> None:
-        self._seen: OrderedDict[tuple[int, int, str], tuple[str, float]] = OrderedDict()
+        self._seen: OrderedDict[tuple[int, int, str, int | None], tuple[str, float]] = OrderedDict()
 
     def first(self, source: str, frame: FeedFrame) -> bool:
         """False if another source brought this entry a moment ago."""
         found = codes(frame)
         if found is None or frame.device_time is None:
             return True
-        key = (*found, _wall(frame.device_time))
+        door = _whole(frame.extra.get("door")) or None
+        key = (*found, _wall(frame.device_time), door)
         now = time.monotonic()
         while self._seen and (
             len(self._seen) > MAX_REMEMBERED
             or next(iter(self._seen.values()))[1] + SAME_ENTRY_SECONDS < now
         ):
             self._seen.popitem(last=False)
-        earlier = self._seen.get(key)
-        if earlier is not None and earlier[0] != source:
-            return False
+        for other, (earlier, _) in self._seen.items():
+            if (
+                earlier != source
+                and other[:3] == key[:3]
+                and (door is None or other[3] is None or door == other[3])
+            ):
+                return False
         self._seen[key] = (source, now)
         self._seen.move_to_end(key)
         return True

@@ -12,7 +12,8 @@ number (channel and port ids) or a flag.
 It also marks a frame whose channel came from ``dynChannelID`` alone, without a
 ``channelID``: a hybrid DVR numbers its analog inputs there with an offset (#87), and keeps
 the major and minor type and the door of an access controller event, which the parsed frame
-leaves out, under the keys the access log uses (#105, #109).
+leaves out, under the keys the access log uses (#105, #109), and the number of the card it
+names, for the bus and the access entity (it stays masked in the kept text, #105).
 """
 
 from __future__ import annotations
@@ -69,16 +70,19 @@ _ACCESS_FIELD = {
     for name in _ACCESS_FIELDS
 }
 
+# The card of a card access, as the device sends it (digits, at times letters).
+_CARD = re.compile(r'<(?:\w+:)?cardNo>\s*([^<\s]+)\s*<|"cardNo"\s*:\s*"?([^",}\s]+)')
+CARD_KEY = "card"
+
 _parse_part = feed.frame_from_part
 
 
 def _shown(name: str, value: str) -> bool:
     value = value.strip()
-    return (
-        not value
-        or name.rsplit(":", 1)[-1].lower() in SHOWN_FIELDS
-        or _SHORT.fullmatch(value) is not None
-    )
+    name = name.rsplit(":", 1)[-1].lower()
+    if name == "cardno":
+        return not value  # even a short card number stays out of the diagnostics
+    return not value or name in SHOWN_FIELDS or _SHORT.fullmatch(value) is not None
 
 
 def _element(match: re.Match[str]) -> str:
@@ -119,6 +123,12 @@ def access_codes(body: bytes) -> dict[str, int]:
     return found if "major" in found and "minor" in found else {}
 
 
+def card_number(body: bytes) -> str | None:
+    """The card an access controller event names; None when it names none."""
+    match = _CARD.search(decode(body))
+    return (match[1] or match[2]) if match else None
+
+
 def frame_from_part(part: Part) -> FeedFrame | bytes | None:
     """``feed.frame_from_part`` that also keeps the masked text of event parts."""
     item = _parse_part(part)
@@ -126,8 +136,11 @@ def frame_from_part(part: Part) -> FeedFrame | bytes | None:
         item.extra[RAW_KEY] = masked(part.body)
         if item.channel_id is not None and only_dyn_channel(part.body):
             item.extra[DYN_KEY] = True
-        for key, value in access_codes(part.body).items():
-            item.extra.setdefault(key, value)
+        if codes := access_codes(part.body):
+            for key, value in codes.items():
+                item.extra.setdefault(key, value)
+            if card := card_number(part.body):
+                item.extra.setdefault(CARD_KEY, card)
     return item
 
 
