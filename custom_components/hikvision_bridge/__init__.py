@@ -41,7 +41,7 @@ from .const import (
     RECORDING_CLOCK_UTC,
 )
 from .panel import async_register_frontend
-from .runtime import event_reads, recordings, sessions, spool, vod
+from .runtime import event_reads, image_fallback, recordings, sessions, spool, vod
 from .runtime.bridge import DeviceBridge, build_link
 from .runtime.discovery import discover
 from .runtime.faults import BridgeFault
@@ -80,6 +80,7 @@ type BridgeConfigEntry = ConfigEntry[DeviceBridge]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    image_fallback.install()
     await event_reads.async_load(hass)
     async_register_services(hass)
     async_register_views(hass)
