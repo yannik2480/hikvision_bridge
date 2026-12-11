@@ -26,7 +26,7 @@ from yarl import URL
 
 from . import retention
 from .const import DOMAIN, OPT_WEBHOOK_ID
-from .runtime import recordings
+from .runtime import ptz_proxy, recordings
 from .runtime.faults import BridgeFault
 
 FIELD_DRY_RUN = "dry_run"
@@ -165,7 +165,14 @@ async def _ptz_move(call: ServiceCall) -> None:
     if channel is None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="channel_needed")
     link, remote = bridge.route(channel)
+    profile = bridge.profile.channels.get(channel)
     try:
+        if profile is not None and profile.ptz is not None and profile.ptz.proxy:
+            # Through an older recorder's proxy calls only the zoom moves (#101).
+            await ptz_proxy.move_for(
+                link, remote, "zoom", call.data[FIELD_ZOOM], call.data[FIELD_DURATION]
+            )
+            return
         await Ptz(link).move_for(
             call.data[FIELD_DURATION],
             int(remote),

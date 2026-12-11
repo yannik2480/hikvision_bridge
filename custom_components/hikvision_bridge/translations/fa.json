@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ کوچک‌نمایی"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ فوکوس +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ فوکوس -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ فوکوس خودکار"
+      },
       "open_door": {
         "name": "باز کردن در"
       },

@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ uitzoomen"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ scherpstelling +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ scherpstelling -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ autofocus"
+      },
       "open_door": {
         "name": "Deur openen"
       },

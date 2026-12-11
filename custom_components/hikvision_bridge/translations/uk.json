@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ віддалити"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ фокус +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ фокус -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ автофокус"
+      },
       "open_door": {
         "name": "Відкрити двері"
       },

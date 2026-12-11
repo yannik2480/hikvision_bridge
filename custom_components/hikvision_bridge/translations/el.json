@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ σμίκρυνση"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ εστίαση +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ εστίαση -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ αυτόματη εστίαση"
+      },
       "open_door": {
         "name": "Άνοιγμα πόρτας"
       },

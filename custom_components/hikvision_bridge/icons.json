@@ -74,7 +74,10 @@
       "ptz_tilt_up": { "default": "mdi:pan-up" },
       "ptz_tilt_down": { "default": "mdi:pan-down" },
       "ptz_zoom_in": { "default": "mdi:magnify-plus-outline" },
-      "ptz_zoom_out": { "default": "mdi:magnify-minus-outline" }
+      "ptz_zoom_out": { "default": "mdi:magnify-minus-outline" },
+      "ptz_focus_plus": { "default": "mdi:image-filter-center-focus" },
+      "ptz_focus_minus": { "default": "mdi:image-filter-center-focus-weak" },
+      "ptz_autofocus": { "default": "mdi:focus-auto" }
     },
     "event": {
       "detection": { "default": "mdi:cctv" },

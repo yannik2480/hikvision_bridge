@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ oddálit"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ ostření +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ ostření -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ automatické ostření"
+      },
       "open_door": {
         "name": "Otevřít dveře"
       },

@@ -58,11 +58,12 @@ from ..const import (
     STREAM_SOURCE_RECORDER,
     SUBENTRY_CHANNEL_LINK,
 )
-from . import access, door_contacts, event_log, identity, raw_events, recordings
+from . import access, door_contacts, event_log, identity, ptz_proxy, raw_events, recordings
 from .faults import BridgeFault
 from .hookin import webhook_wanted
 from .live import LiveRelay
 from .profile import (
+    ChannelSource,
     CloudLinkState,
     DeviceProfile,
     ImageCapability,
@@ -336,6 +337,15 @@ class DeviceBridge:
                     )
                 channel.image = found
                 channel.ptz = await _ptz_capability(link, remote)
+                if (
+                    channel.ptz is None
+                    and link is self.link
+                    and profile.shape.records
+                    and channel.source == ChannelSource.PROXY
+                    and await ptz_proxy.has_proxy_ptz(link, remote)
+                ):
+                    # Older recorders zoom and focus their cameras only through proxy calls.
+                    channel.ptz = PtzProfile(pan_tilt=False, zoom=True, proxy=True)
                 if link is not self.link:
                     status = await read_status(link, memory_in_mb=False)
                     channel.health = status is not None

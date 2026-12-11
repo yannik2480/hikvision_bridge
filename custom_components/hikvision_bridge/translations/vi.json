@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ thu nhỏ"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ lấy nét +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ lấy nét -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ tự động lấy nét"
+      },
       "open_door": {
         "name": "Mở cửa"
       },

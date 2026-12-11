@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ kicsinyítés"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ fókusz +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ fókusz -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ automatikus fókusz"
+      },
       "open_door": {
         "name": "Ajtó nyitása"
       },

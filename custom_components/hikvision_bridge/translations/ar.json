@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ تصغير"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ تركيز +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ تركيز -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ تركيز تلقائي"
+      },
       "open_door": {
         "name": "فتح الباب"
       },

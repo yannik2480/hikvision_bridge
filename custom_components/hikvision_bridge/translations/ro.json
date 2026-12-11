@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ micșorare"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ focalizare +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ focalizare -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ focalizare automată"
+      },
       "open_door": {
         "name": "Deschide ușa"
       },

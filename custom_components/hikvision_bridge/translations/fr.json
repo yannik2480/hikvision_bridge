@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ zoom arrière"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ mise au point +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ mise au point -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ mise au point auto"
+      },
       "open_door": {
         "name": "Ouvrir la porte"
       },

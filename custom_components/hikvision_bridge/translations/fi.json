@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ loitonna"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ tarkennus +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ tarkennus -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ automaattitarkennus"
+      },
       "open_door": {
         "name": "Avaa ovi"
       },

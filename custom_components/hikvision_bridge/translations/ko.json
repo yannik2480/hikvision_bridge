@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ 축소"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ 초점 +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ 초점 -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ 자동 초점"
+      },
       "open_door": {
         "name": "문 열기"
       },

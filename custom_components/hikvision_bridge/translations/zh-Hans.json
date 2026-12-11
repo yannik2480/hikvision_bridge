@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ 缩小"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ 聚焦 +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ 聚焦 -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ 自动聚焦"
+      },
       "open_door": {
         "name": "开门"
       },

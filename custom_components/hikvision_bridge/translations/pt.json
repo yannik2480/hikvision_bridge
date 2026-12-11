@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ afastar"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ foco +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ foco -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ focagem automática"
+      },
       "open_door": {
         "name": "Abrir porta"
       },

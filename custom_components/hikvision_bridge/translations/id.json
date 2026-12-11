@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ perkecil"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ fokus +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ fokus -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ fokus otomatis"
+      },
       "open_door": {
         "name": "Buka pintu"
       },

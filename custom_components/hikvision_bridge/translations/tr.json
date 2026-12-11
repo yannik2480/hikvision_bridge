@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ uzaklaştır"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ odak +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ odak -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ otomatik odak"
+      },
       "open_door": {
         "name": "Kapıyı aç"
       },

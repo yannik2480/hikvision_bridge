@@ -13,6 +13,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import CONF_ENTRY_KIND, DOMAIN, KIND_CLOUD
 from .entity import BridgeEntity, add_entities, drop_entities
+from .runtime import ptz_proxy
 from .runtime.bridge import DeviceBridge
 from .runtime.faults import BridgeFault
 
@@ -30,7 +31,7 @@ async def async_setup_entry(
     bridge: DeviceBridge = entry.runtime_data
     entities: list[BridgeEntity] = [RestartButton(bridge), RescanButton(bridge)]
     entities.extend(
-        PtzButton(bridge, channel.channel_id, direction)
+        PtzButton(bridge, channel.channel_id, direction, proxy=channel.ptz.proxy)
         for channel in bridge.profile.channels.values()
         if channel.ptz is not None
         for direction in channel.ptz.directions
@@ -56,6 +57,9 @@ async def async_setup_entry(
                 "tilt_down",
                 "zoom_in",
                 "zoom_out",
+                "focus_plus",
+                "focus_minus",
+                "autofocus",
             )
             if channel.ptz is None or direction not in channel.ptz.directions
         ),
@@ -98,17 +102,30 @@ class RescanButton(BridgeEntity, ButtonEntity):
 
 
 class PtzButton(BridgeEntity, ButtonEntity):
-    """Moves a PTZ channel a short step in one direction."""
+    """Moves a PTZ channel a short step in one direction.
 
-    def __init__(self, bridge: DeviceBridge, channel_id: str, direction: str) -> None:
+    Through a recorder's proxy calls (#101) it zooms or focuses; those buttons start disabled,
+    as the recorder does not say whether the camera has a motorized lens.
+    """
+
+    def __init__(
+        self, bridge: DeviceBridge, channel_id: str, direction: str, *, proxy: bool = False
+    ) -> None:
         super().__init__(bridge, channel_id, f"ptz_{direction}")
         self.direction = direction
+        self.proxy = proxy
         self._attr_translation_key = f"ptz_{direction}"
+        self._attr_entity_registry_enabled_default = not proxy
 
     async def async_press(self) -> None:
         link, remote = self.bridge.route(self.channel_id)
         try:
-            await Ptz(link).step(self.direction, int(remote))
+            if not self.proxy:
+                await Ptz(link).step(self.direction, int(remote))
+            elif self.direction == "autofocus":
+                await ptz_proxy.autofocus(link, remote)
+            else:
+                await ptz_proxy.step(link, remote, self.direction)
         except BridgeFault as err:
             raise _fail(err) from err
 

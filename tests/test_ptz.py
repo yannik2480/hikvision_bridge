@@ -177,3 +177,119 @@ async def test_park_action_entities(hass: HomeAssistant, serve) -> None:
 
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+# The proxy PTZ capabilities of an older recorder (#101): PTZ control on, no movement spaces.
+PROXY_CAPS = (
+    '<PTZChannelCap xmlns="http://www.hikvision.com/ver20/XMLSchema" version="1.0">'
+    '<id min="1" max="0">1</id><enabled opt="true,false">true</enabled>'
+    '<videoInputID>1</videoInputID><controlProtocol opt="PELCO-D,HIKVISION">HIKVISION'
+    "</controlProtocol><isSupportPosition3D>true</isSupportPosition3D></PTZChannelCap>"
+)
+PROXY_BUTTONS = {
+    "_ptz_zoom_in",
+    "_ptz_zoom_out",
+    "_ptz_focus_plus",
+    "_ptz_focus_minus",
+    "_ptz_autofocus",
+}
+
+
+async def test_recorder_proxy_zoom_and_focus(hass: HomeAssistant, serve, monkeypatch) -> None:
+    """An older recorder that refuses PTZCtrl zooms and focuses through its proxy calls."""
+    monkeypatch.setattr(lib_media, "STEP_SECONDS", 0)
+    device = FakeDevice("nvr")
+    device.documents["/ISAPI/ContentMgmt/PTZCtrlProxy/channels/1/capabilities"] = PROXY_CAPS
+    server = await serve(device)
+    entry = device_entry(server, device)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    bridge = entry.runtime_data
+
+    def proxy_buttons() -> list[er.RegistryEntry]:
+        return [
+            e
+            for e in er.async_entries_for_config_entry(registry, entry.entry_id)
+            if e.domain == "button" and "_ptz_" in e.unique_id
+        ]
+
+    # Only channel 1 offers them, and they start disabled: the recorder does not say whether
+    # the camera has a motorized lens.
+    found = proxy_buttons()
+    assert {
+        suffix for suffix in PROXY_BUTTONS if any(e.unique_id.endswith(suffix) for e in found)
+    } == PROXY_BUTTONS
+    assert len(found) == len(PROXY_BUTTONS)
+    assert all(e.disabled_by is er.RegistryEntryDisabler.INTEGRATION for e in found)
+    assert {bridge.ha_device_id("1")} == {e.device_id for e in found}
+
+    for item in found:
+        registry.async_update_entity(item.entity_id, disabled_by=None)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    async def press(suffix: str) -> list[tuple[str, str, str]]:
+        device.writes.clear()
+        await hass.services.async_call(
+            "button",
+            "press",
+            {"entity_id": _entity(hass, entry, "button", suffix).entity_id},
+            blocking=True,
+        )
+        return list(device.writes)
+
+    zoom = "/ISAPI/ContentMgmt/PTZCtrlProxy/channels/1/continuous"
+    assert await press("_ptz_zoom_in") == [
+        ("PUT", zoom, "<PTZData><zoom>60</zoom></PTZData>"),
+        ("PUT", zoom, "<PTZData><zoom>0</zoom></PTZData>"),
+    ]
+    assert (await press("_ptz_zoom_out"))[0][2] == "<PTZData><zoom>-60</zoom></PTZData>"
+    focus = "/ISAPI/ContentMgmt/InputProxy/channels/1/video/focus"
+    assert await press("_ptz_focus_plus") == [
+        ("PUT", focus, "<FocusData><focus>60</focus></FocusData>"),
+        ("PUT", focus, "<FocusData><focus>0</focus></FocusData>"),
+    ]
+    assert (await press("_ptz_focus_minus"))[0][2] == "<FocusData><focus>-60</focus></FocusData>"
+    assert await press("_ptz_autofocus") == [
+        ("PUT", "/ISAPI/PTZCtrl/channels/1/onepushfoucs/start", "")
+    ]
+
+    # The move action zooms through the same call; pan and tilt have nothing to move.
+    device.writes.clear()
+    await hass.services.async_call(
+        "hikvision_bridge",
+        "ptz_move",
+        {"device_id": bridge.device_ids["1"], "pan": 30, "zoom": -40, "duration": 0.1},
+        blocking=True,
+    )
+    assert device.writes == [
+        ("PUT", zoom, "<PTZData><zoom>-40</zoom></PTZData>"),
+        ("PUT", zoom, "<PTZData><zoom>0</zoom></PTZData>"),
+    ]
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_recorder_without_proxy_ptz_has_no_buttons(hass: HomeAssistant, serve) -> None:
+    """A proxy PTZ switched off (or not answered) makes no zoom or focus buttons."""
+    device = FakeDevice("nvr")
+    device.documents["/ISAPI/ContentMgmt/PTZCtrlProxy/channels/1/capabilities"] = (
+        PROXY_CAPS.replace("true</enabled>", "false</enabled>")
+    )
+    server = await serve(device)
+    entry = device_entry(server, device)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    assert not [
+        e
+        for e in er.async_entries_for_config_entry(registry, entry.entry_id)
+        if "_ptz_" in e.unique_id
+    ]
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ ज़ूम आउट"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ फ़ोकस +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ फ़ोकस -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ ऑटोफ़ोकस"
+      },
       "open_door": {
         "name": "दरवाजा खोलें"
       },

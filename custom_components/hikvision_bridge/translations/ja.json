@@ -566,6 +566,15 @@
       "ptz_zoom_out": {
         "name": "PTZ ズームアウト"
       },
+      "ptz_focus_plus": {
+        "name": "PTZ フォーカス +"
+      },
+      "ptz_focus_minus": {
+        "name": "PTZ フォーカス -"
+      },
+      "ptz_autofocus": {
+        "name": "PTZ オートフォーカス"
+      },
       "open_door": {
         "name": "ドアを開ける"
       },
