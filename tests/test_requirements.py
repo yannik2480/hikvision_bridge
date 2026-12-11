@@ -6,6 +6,10 @@ lacks something the integration calls leaves that release in place and the integ
 fails to set up; so the floor is what CI tests on too (tests.yml), and it must accept
 the release Hikvision Virtual Indoor Station pins, or Home Assistant reinstalls the
 library over the other integration's at each start.
+
+The ceiling may reach one minor past the next: aiohikvision says in its changelog
+("Deprecated") what its next minor removes, and once the integration uses none of it the
+range opens to that minor, so that the other integration can move to it first.
 """
 
 from __future__ import annotations
@@ -53,9 +57,10 @@ def test_the_tests_require_what_the_manifest_does() -> None:
     assert _manifest_line() in tested
 
 
-def test_the_range_stops_below_the_next_minor() -> None:
+def test_the_range_stops_below_a_minor() -> None:
     floor, ceiling = _floor_and_ceiling()
-    assert ceiling == Version(f"{floor.major}.{floor.minor + 1}")
+    minors = tuple(Version(f"{floor.major}.{floor.minor + step}") for step in (1, 2))
+    assert ceiling in minors
 
 
 def test_the_tests_run_on_a_release_of_the_range() -> None:
