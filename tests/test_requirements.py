@@ -36,12 +36,12 @@ def _manifest_line() -> str:
 
 
 def _floor_and_ceiling() -> tuple[Version, Version]:
-    """The range's lowest release (`>=`) and the one it stops below (`<`)."""
+    """The range's lowest release (`>=`) and its highest (`<=`)."""
     operators = {
         spec.operator: Version(spec.version) for spec in Requirement(_manifest_line()).specifier
     }
-    assert set(operators) == {">=", "<"}, f"{_manifest_line()} is not a range >=X,<Y"
-    return operators[">="], operators["<"]
+    assert set(operators) == {">=", "<="}, f"{_manifest_line()} is not a range >=X,<=Y"
+    return operators[">="], operators["<="]
 
 
 def test_the_tests_require_what_the_manifest_does() -> None:
@@ -53,9 +53,10 @@ def test_the_tests_require_what_the_manifest_does() -> None:
     assert _manifest_line() in tested
 
 
-def test_the_range_stops_below_the_next_minor() -> None:
+def test_the_range_ends_at_a_release_of_the_same_minor() -> None:
     floor, ceiling = _floor_and_ceiling()
-    assert ceiling == Version(f"{floor.major}.{floor.minor + 1}")
+    assert floor <= ceiling
+    assert (ceiling.major, ceiling.minor) == (floor.major, floor.minor)
 
 
 def test_the_tests_run_on_a_release_of_the_range() -> None:
