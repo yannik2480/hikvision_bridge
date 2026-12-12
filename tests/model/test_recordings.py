@@ -485,8 +485,10 @@ async def test_recent_search_of_today_asks_only_for_its_last_minutes(
         updated = await recordings.recent_search(link, "101", day_start, day_end, fresh=True)
         assert [r.name for r in updated] == ["a", "b", "c"]
         assert updated[1].end == now + timedelta(minutes=4)
-        # Only the last minutes were asked for.
-        assert f"<startTime>{now - timedelta(minutes=5):%Y-%m-%dT%H:%M:%SZ}" in asked()[-1]
+        # Only the last minutes were asked for, counted from the search (a little after ``now``).
+        start = asked()[-1].split("<startTime>")[1].split("<")[0]
+        late = datetime.fromisoformat(start) - (now - timedelta(minutes=5))
+        assert timedelta(0) <= late < timedelta(seconds=30)
         # After a while the whole day is searched again.
         monkeypatch.setattr(recordings, "FULL_SEARCH_SECONDS", 0)
         await recordings.recent_search(link, "101", day_start, day_end, fresh=True)
