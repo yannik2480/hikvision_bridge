@@ -21,7 +21,7 @@ from aiohikvision.services.streaming import STREAMING_PROXY
 from aiohikvision.services.system import System
 
 from . import door_contacts
-from .faults import BridgeFault
+from .faults import BadCredentials, BridgeFault, LockedOut
 from .profile import (
     BridgePort,
     ChannelProfile,
@@ -36,6 +36,7 @@ from .profile import (
 _RECORDER_TYPES = {"nvr", "dvr", "hvr", "dvs", "hybridnvr", "netvideorecorder"}
 CLOUD_PATH = "/ISAPI/System/Network/EZVIZ"
 PROXY_STATUS = "/ISAPI/ContentMgmt/InputProxy/channels/status"
+ZERO_CHANNELS = "/ISAPI/ContentMgmt/ZeroVideo/channels"
 _VIDEO_CODECS = {"h264": "H.264", "h265": "H.265", "mjpeg": "MJPEG"}
 
 
@@ -226,13 +227,31 @@ async def discover(device: Device, *, probe_switches: bool = True) -> DeviceProf
             # A door station logs its camera's motion in the access log, which arrives as
             # motion of channel 1, also where its event triggers list no motion (#109).
             camera.kinds.add(Kind.MOTION)
-    if not shape.records:
+    if shape.records:
+        profile.zero_channel = await _zero_channel(device)
+    else:
         profile.talk = await read_talk(device.link)
 
     if probe_switches:
         await _probe_switches(device, profile)
         await _probe_privacy(device, profile)
     return profile
+
+
+async def _zero_channel(device: Device) -> bool:
+    """Whether the recorder's zero channel (its cameras in one picture) is switched on (#119)."""
+    try:
+        listing = await device.link.read_xml(ZERO_CHANNELS, optional=True)
+    except (BadCredentials, LockedOut):
+        raise
+    except BridgeFault:
+        return False
+    if listing is None:
+        return False
+    return any(
+        node.text("id") == "1" and node.flag("enabled")
+        for node in listing.children("ZeroVideoChannel")
+    )
 
 
 async def _door_contacts(device: Device, doors: tuple[int, ...]) -> tuple[int, ...]:

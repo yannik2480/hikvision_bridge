@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "Harmadik stream"
+      },
+      "zero_channel": {
+        "name": "Kombinált nézet"
       }
     },
     "event": {

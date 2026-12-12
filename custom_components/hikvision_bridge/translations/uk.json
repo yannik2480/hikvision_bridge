@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "Третій потік"
+      },
+      "zero_channel": {
+        "name": "Спільний вигляд"
       }
     },
     "event": {

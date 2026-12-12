@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "جریان سوم"
+      },
+      "zero_channel": {
+        "name": "نمای ترکیبی"
       }
     },
     "event": {

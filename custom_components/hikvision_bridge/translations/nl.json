@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "Derde stream"
+      },
+      "zero_channel": {
+        "name": "Gecombineerde weergave"
       }
     },
     "event": {

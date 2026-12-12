@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "Tercera transmisión"
+      },
+      "zero_channel": {
+        "name": "Vista combinada"
       }
     },
     "event": {

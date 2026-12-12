@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "Terzo flusso"
+      },
+      "zero_channel": {
+        "name": "Vista combinata"
       }
     },
     "event": {

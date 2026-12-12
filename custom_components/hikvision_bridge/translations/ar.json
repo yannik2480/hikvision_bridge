@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "البث الثالث"
+      },
+      "zero_channel": {
+        "name": "العرض المجمّع"
       }
     },
     "event": {

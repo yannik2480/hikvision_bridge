@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "Τρίτη ροή"
+      },
+      "zero_channel": {
+        "name": "Συνδυασμένη προβολή"
       }
     },
     "event": {

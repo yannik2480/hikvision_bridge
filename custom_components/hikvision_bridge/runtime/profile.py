@@ -240,6 +240,8 @@ class DeviceProfile:
     # Ports a door station lists but serves no state for; left out as entities (#109).
     silent_ports: list[BridgePort] = field(default_factory=list)
     talk: TalkChannel | None = None
+    # The recorder's zero channel, its cameras in one picture, is switched on (#119).
+    zero_channel: bool = False
     # Holidays of the device's recording and arming schedules (System/Holidays).
     holidays: tuple[Holiday, ...] = ()
 

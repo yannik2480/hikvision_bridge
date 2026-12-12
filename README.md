@@ -150,6 +150,7 @@ four ways at once, so you can pick whatever suits the automation:
 | --- | --- |
 | Detections | Binary sensor per channel and detection kind (motion, line crossing, intrusion, region entrance/exit, tamper, video loss, scene change, defocus, audio exception); optional person/vehicle sensors |
 | Event entities | One per channel, fires on every smart detection (good for automations that must not miss repeated triggers) |
+| Combined view | A camera on recorders with the zero channel switched on (several cameras in one picture, set up in the recorder's web interface); disabled by default |
 | Device triggers | Every detection a camera or channel reports, the doorbell of a door station and the alarm inputs of a recorder can be picked in the automation editor as a device trigger, without an entity id |
 | Detection picture | *Last detection* image per channel (disabled by default): a still taken from the camera entity when a detection starts, with the detection kind as attribute |
 | Plate recognition (ANPR) | On channels that report plate events: last plate as a sensor (country, direction, confidence, plate and vehicle colour, allow/block list as attributes), vehicle picture and plate close-up (close-up disabled by default); the plate details are also on the event entity and the `hikvision_bridge_event` bus event |

@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "تیسری اسٹریم"
+      },
+      "zero_channel": {
+        "name": "مشترکہ منظر"
       }
     },
     "event": {

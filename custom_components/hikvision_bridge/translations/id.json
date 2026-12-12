@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "Stream ketiga"
+      },
+      "zero_channel": {
+        "name": "Tampilan gabungan"
       }
     },
     "event": {

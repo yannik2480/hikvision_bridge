@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "तीसरी स्ट्रीम"
+      },
+      "zero_channel": {
+        "name": "संयुक्त दृश्य"
       }
     },
     "event": {

@@ -23,6 +23,7 @@ from .const import (
     SUBENTRY_CHANNEL_LINK,
 )
 from .entity import BridgeEntity, add_entities
+from .runtime import identity
 from .runtime.bridge import DeviceBridge
 from .runtime.faults import BridgeFault
 from .runtime.live import LiveRelay
@@ -30,6 +31,8 @@ from .runtime.profile import StreamSpec
 
 _LOGGER = scrubbed_logger(__name__)
 PARALLEL_UPDATES = 0
+# The main stream of a recorder's zero channel, all its cameras in one picture.
+ZERO_STREAM = "001"
 
 
 async def async_setup_entry(
@@ -45,13 +48,15 @@ async def async_setup_entry(
             if stream.rank > 3:
                 continue
             entities.append(ChannelCamera(bridge, channel.channel_id, stream))
+    if bridge.profile.zero_channel:
+        entities.append(ZeroChannelCamera(bridge))
     add_entities(bridge, async_add_entities, entities)
 
 
 class ChannelCamera(BridgeEntity, Camera):
     _needs_video = True
 
-    def __init__(self, bridge: DeviceBridge, channel_id: str, stream: StreamSpec) -> None:
+    def __init__(self, bridge: DeviceBridge, channel_id: str | None, stream: StreamSpec) -> None:
         BridgeEntity.__init__(self, bridge, channel_id, f"stream_{stream.rank}")
         Camera.__init__(self)
         self._stream = stream
@@ -227,3 +232,21 @@ class ChannelCamera(BridgeEntity, Camera):
                 detail(refused),
             )
         return None
+
+
+class ZeroChannelCamera(ChannelCamera):
+    """The zero channel of a recorder: several of its cameras in one picture (#119).
+
+    Stills come from the stream: the recorder this was checked on refuses snapshots of the zero
+    channel (it was switched off there). Disabled by default, as many will not need it.
+    """
+
+    def __init__(self, bridge: DeviceBridge) -> None:
+        super().__init__(bridge, None, StreamSpec(ZERO_STREAM))
+        self._attr_unique_id = identity.entity_uid(bridge.profile, None, "zero_channel")
+        self._attr_translation_key = "zero_channel"
+        self._attr_entity_registry_enabled_default = False
+
+    @property
+    def use_stream_for_stills(self) -> bool:
+        return True

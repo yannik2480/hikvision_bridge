@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "Al treilea flux"
+      },
+      "zero_channel": {
+        "name": "Vizualizare combinată"
       }
     },
     "event": {

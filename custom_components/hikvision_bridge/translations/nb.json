@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "Tredje strøm"
+      },
+      "zero_channel": {
+        "name": "Kombinert visning"
       }
     },
     "event": {

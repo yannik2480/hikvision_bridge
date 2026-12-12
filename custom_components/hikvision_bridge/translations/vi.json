@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "Luồng thứ ba"
+      },
+      "zero_channel": {
+        "name": "Chế độ xem kết hợp"
       }
     },
     "event": {

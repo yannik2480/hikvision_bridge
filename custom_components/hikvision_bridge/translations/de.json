@@ -423,6 +423,9 @@
       },
       "third_stream": {
         "name": "Drittstream"
+      },
+      "zero_channel": {
+        "name": "Kombinierte Ansicht"
       }
     },
     "event": {
