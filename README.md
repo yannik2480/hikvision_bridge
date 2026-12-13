@@ -22,6 +22,7 @@
   <img src="https://img.shields.io/badge/languages-30-7d8aa6?style=flat-square&logo=googletranslate&logoColor=white" alt="30 languages">
   <a href="https://github.com/yannik2480/hikvision_bridge/blob/main/LICENSE"><img src="https://img.shields.io/github/license/yannik2480/hikvision_bridge?style=flat-square&color=1f3f7a" alt="Apache 2.0 license"></a>
   <a href="https://github.com/yannik2480/hikvision_bridge/stargazers"><img src="https://img.shields.io/github/stars/yannik2480/hikvision_bridge?style=flat-square&logo=github&color=f2b01e" alt="GitHub stars"></a>
+  <a href="https://analytics.home-assistant.io"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&query=%24.hikvision_bridge.total&style=flat-square&label=used%20by&suffix=%20installs&logo=homeassistant&logoColor=white&color=18BCF2" alt="Active installs"></a>
   <a href="https://github.com/yannik2480/hikvision_bridge/commits/main"><img src="https://img.shields.io/github/last-commit/yannik2480/hikvision_bridge/main?style=flat-square&color=5b6780" alt="Last commit"></a>
 </p>
 
