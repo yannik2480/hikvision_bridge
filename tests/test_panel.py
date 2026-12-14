@@ -1426,6 +1426,20 @@ def test_controls_split_evenly_around_the_playback_buttons() -> None:
     assert ".day-bar { display: contents; }" in narrow[: narrow.index("\n  }\n")]
 
 
+def test_ptz_buttons_on_the_live_picture() -> None:
+    """The PTZ buttons sit on the picture (so also in full screen) and only while live (#101);
+    a press on them is no tap or pan of the digital zoom."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    stage = script[script.index('<div class="stage">') : script.index('<div class="clip" hidden>')]
+    assert '<div class="ptz" hidden></div>' in stage
+    update = script[script.index("  update() {") :]
+    assert "ptz.hidden = !live" in update[: update.index("\n  }\n")]
+    seek = script[script.index("  async seek(date) {") :]
+    assert '.ptz").hidden = true' in seek[: seek.index("\n  }\n")]
+    assert 'for (const type of ["pointerdown", "pointerup", "dblclick", "wheel"])' in script
+    assert 'callService("button", "press", { entity_id: entity })' in script
+
+
 def test_no_day_after_today() -> None:
     """The next-day arrow is off on today and checked again on every update (#96)."""
     script = PANEL_SCRIPT.read_text(encoding="utf-8")

@@ -370,6 +370,7 @@ picture in the middle and a timeline of the day at the bottom.
 | **Step** | The buttons step through the starts of the clips and of the events with video (in the clip list from clip to clip), or 10 seconds back and forward. *Live* returns to the live picture |
 | **Download** | Saves the recording that is playing |
 | **Sound** | Speaker button and volume slider (the browser remembers it; phones and tablets use their own volume buttons). The viewer starts muted, because browsers only play sound after a click on the page |
+| **PTZ** | The camera's PTZ buttons that are enabled (pan/tilt, zoom, focus, autofocus) sit on the live picture, also in full screen. A button enabled later shows after the panel is opened again |
 | **Robust playback** | When a recording stops on a part the browser cannot decode, the viewer skips a few seconds past it and plays on |
 
 Quality defaults to **Auto**:

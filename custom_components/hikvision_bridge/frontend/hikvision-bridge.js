@@ -270,6 +270,8 @@ function makeTranslator(resources) {
       resources[`${prefix}selector.recording_kind.options.${key}`] ||
       key.replace(/_/g, " "),
     source: (key) => resources[`${prefix}selector.recording_source.options.${key}`] || TEXT[key] || key,
+    // A PTZ move by the name of its button entity.
+    ptz: (direction) => resources[`${prefix}entity.button.ptz_${direction}.name`] || PTZ_TEXT[direction] || direction,
   };
 }
 
@@ -310,6 +312,39 @@ const ICONS = {
   calendar: icon("M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 16H5V9h14v11M7 11h5v5H7v-5z"),
   caret: icon("M7 10l5 5 5-5H7z"),
   camsTop: icon("M3 3h18v18H3V3m2 2v5h14V5H5m0 7v7h14v-7H5z"),
+};
+// PTZ buttons on the live picture (#101): one group per kind of move, in this order. Only the
+// moves whose button entity is on are shown.
+const PTZ_GROUPS = [
+  ["pan_left", "tilt_up", "tilt_down", "pan_right"],
+  ["zoom_out", "zoom_in"],
+  ["focus_minus", "focus_plus", "autofocus"],
+];
+const PTZ_TEXT = {
+  pan_left: "PTZ pan left",
+  pan_right: "PTZ pan right",
+  tilt_up: "PTZ tilt up",
+  tilt_down: "PTZ tilt down",
+  zoom_in: "PTZ zoom in",
+  zoom_out: "PTZ zoom out",
+  focus_plus: "PTZ focus +",
+  focus_minus: "PTZ focus -",
+  autofocus: "PTZ autofocus",
+};
+// A magnifier and a focus frame, with a plus, a minus or a dot inside.
+const MAGNIFIER =
+  "M9.5 3a6.5 6.5 0 0 1 6.5 6.5c0 1.61-.59 3.09-1.57 4.23l.27.27h.8l5 5-1.5 1.5-5-5v-.8l-.27-.27A6.5 6.5 0 1 1 9.5 3m0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z";
+const FRAME = "M3 3h6v2H5v4H3V3m12 0h6v6h-2V5h-4V3M3 15h2v4h4v2H3v-6m16 0h2v6h-6v-2h4v-4z";
+const PTZ_ICONS = {
+  pan_left: ICONS.left,
+  pan_right: ICONS.right,
+  tilt_up: icon("M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6 1.41 1.41z"),
+  tilt_down: icon("M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"),
+  zoom_in: icon(`${MAGNIFIER}M9 7h1v2h2v1h-2v2H9v-2H7V9h2V7z`),
+  zoom_out: icon(`${MAGNIFIER}M7 9h5v1H7V9z`),
+  focus_plus: icon(`${FRAME}M11 8h2v3h3v2h-3v3h-2v-3H8v-2h3V8z`),
+  focus_minus: icon(`${FRAME}M8 11h8v2H8v-2z`),
+  autofocus: icon(`${FRAME}M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z`),
 };
 const symbolIcon = (kind) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${eventSymbol(kind)}"/></svg>`;
 
@@ -380,6 +415,15 @@ const STYLE = `
   .badges { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; pointer-events: none; }
   .badge { background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 10px; letter-spacing: .02em; }
   .badge.live { background: #e5484d; }
+  /* PTZ buttons on the live picture, bottom right; also there in full screen (#101). */
+  .ptz { position: absolute; right: 10px; bottom: 10px; max-width: calc(100% - 20px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; touch-action: manipulation; }
+  .ptz[hidden] { display: none; }
+  .ptz .group { display: flex; background: rgba(0,0,0,.55); border-radius: 18px; padding: 2px; }
+  .ptz button { width: 32px; height: 32px; padding: 4px; color: #fff; }
+  .ptz button:hover { background: rgba(255,255,255,.18); }
+  .ptz button svg { width: 22px; height: 22px; }
+  .ptz button.busy { opacity: .5; }
+  .ptz button.failed { color: var(--hb-error); }
   .viewer { container-type: inline-size; --hb-h: 28px; }
   /* Live badges on the picture: shown for a moment when the stream changes, then faded out. */
   .badges { opacity: 0; transition: opacity .5s; }
@@ -1815,6 +1859,7 @@ class Viewer {
           <video playsinline muted></video>
           <div class="badges"></div>
           <div class="overlay"></div>
+          <div class="ptz" hidden></div>
         </div>
         <div class="clip" hidden><span class="clip-at">0:00</span><input type="range" min="0" max="1" step="0.1" value="0"><span class="clip-length">0:00</span></div>
         <div class="controls">
@@ -1883,6 +1928,13 @@ class Viewer {
     // only loading, and not when the list is scrolled to it with previous or next.
     this._readTimer = null;
     root.querySelector(".controls").addEventListener("click", (e) => this._click(e));
+    // The PTZ buttons sit on the picture: a press there is no tap, pan or pinch of the digital
+    // zoom (which would also capture the pointer and take the click away from the button).
+    const ptz = root.querySelector(".ptz");
+    for (const type of ["pointerdown", "pointerup", "dblclick", "wheel"]) {
+      ptz.addEventListener(type, (e) => e.stopPropagation());
+    }
+    ptz.addEventListener("click", (e) => this._ptzPress(e.target.closest("[data-ptz]")));
     // Event kinds switched off in the legend leave the timeline and the previous/next buttons.
     this.hiddenEvents = new Set();
     try {
@@ -2178,6 +2230,46 @@ class Viewer {
     this._speedOptions();
     this._legend();
     this._unreadBar();
+    this._ptzButtons();
+  }
+
+  // The PTZ buttons of the camera whose button entities are on (#101), shown on the live picture.
+  _ptzButtons() {
+    const box = this.root.querySelector(".ptz");
+    const moves = this.camera?.ptz || {};
+    box.innerHTML = PTZ_GROUPS.map((group) => group.filter((direction) => moves[direction]))
+      .filter((group) => group.length)
+      .map(
+        (group) =>
+          `<div class="group">${group
+            .map((direction) => `<button class="icon-button" data-ptz="${direction}">${PTZ_ICONS[direction]}</button>`)
+            .join("")}</div>`,
+      )
+      .join("");
+    for (const button of box.querySelectorAll("[data-ptz]")) {
+      const label = this.t.ptz(button.dataset.ptz);
+      button.title = label;
+      button.setAttribute("aria-label", label);
+    }
+    box.hidden = this.mode !== "live" || !box.childElementCount;
+  }
+
+  // One press of a PTZ button: the button entity moves the camera a short step. Presses while
+  // one is still under way are dropped, so the camera does not go on moving after the last one.
+  async _ptzPress(button) {
+    const entity = button && this.camera?.ptz?.[button.dataset.ptz];
+    if (!entity || button.classList.contains("busy")) return;
+    button.classList.add("busy");
+    button.classList.remove("failed");
+    try {
+      await this.hass.callService("button", "press", { entity_id: entity });
+      button.title = this.t.ptz(button.dataset.ptz);
+    } catch (err) {
+      button.classList.add("failed");
+      button.title = `${this.t.ptz(button.dataset.ptz)}: ${err?.message || err}`;
+    } finally {
+      button.classList.remove("busy");
+    }
   }
 
   _speedOptions() {
@@ -2258,6 +2350,7 @@ class Viewer {
     await this.player.stop();
     this.camera = camera;
     this._zoomTo(VIDEO_ZOOM_MIN); // another camera starts with the whole picture
+    this._ptzButtons();
     if (!camera) {
       this.showMessage(this.t.ui("select_camera"));
       return;
@@ -2637,6 +2730,7 @@ class Viewer {
     if (view.span < DAY && (time < view.viewStart || time > view.viewStart + view.span * 0.9)) view.center(time);
     view.draw();
     this.mode = "playback";
+    this.root.querySelector(".ptz").hidden = true; // a recording cannot be moved
     if (wasLive) {
       await this.player.stop();
       this._qualityOptions();
@@ -2953,7 +3047,10 @@ class Viewer {
     const live = this.mode === "live";
     const t = this.t.ui;
     this.root.querySelector(".live-button").classList.toggle("active", live);
-    const toggle = this.root.querySelector('[data-action="toggle"]');
+    // PTZ moves only make sense on the live picture.
+    const ptz = this.root.querySelector(".ptz");
+    ptz.hidden = !live || !ptz.childElementCount;
+    const toggle =this.root.querySelector('[data-action="toggle"]');
     toggle.innerHTML = this.video.paused ? ICONS.play : ICONS.pause;
     toggle.title = t(this.video.paused ? "play" : "pause");
     const recorded = Boolean(this.camera && this.camera.sources.length);

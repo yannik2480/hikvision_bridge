@@ -293,3 +293,44 @@ async def test_recorder_without_proxy_ptz_has_no_buttons(hass: HomeAssistant, se
     ]
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_panel_lists_the_ptz_buttons_that_are_on(
+    hass: HomeAssistant, serve, hass_ws_client
+) -> None:
+    """The panel shows a camera's PTZ buttons on the live picture once they are on (#101)."""
+    device = FakeDevice("nvr")
+    device.documents["/ISAPI/ContentMgmt/PTZCtrlProxy/channels/1/capabilities"] = PROXY_CAPS
+    server = await serve(device)
+    entry = device_entry(server, device)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+
+    async def ptz() -> dict[str, dict[str, str]]:
+        await client.send_json_auto_id({"type": "hikvision_bridge/cameras"})
+        answer = await client.receive_json()
+        assert answer["success"]
+        return {c["channel_id"]: c["ptz"] for c in answer["result"]["cameras"]}
+
+    # The proxy buttons start disabled, so the panel has none yet.
+    assert not any((await ptz()).values())
+
+    registry = er.async_get(hass)
+    zoom = {
+        suffix: _entity(hass, entry, "button", f"_ptz_{suffix}").entity_id
+        for suffix in ("zoom_in", "zoom_out")
+    }
+    for entity_id in zoom.values():
+        registry.async_update_entity(entity_id, disabled_by=None)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    found = await ptz()
+    assert found["1"] == zoom
+    assert list(found["1"]) == ["zoom_in", "zoom_out"]
+    assert not any(moves for channel, moves in found.items() if channel != "1")
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

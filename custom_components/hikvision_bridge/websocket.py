@@ -28,6 +28,7 @@ from .runtime import event_log, event_reads, identity, recordings, sessions
 from .runtime.bridge import DeviceBridge
 from .runtime.faults import BridgeFault
 from .runtime.playback import pick_source, sources
+from .runtime.profile import DeviceProfile
 from .views import encode_token
 
 _LOGGER = scrubbed_logger(__name__)
@@ -102,11 +103,20 @@ def ws_cameras(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
                 continue
             live = {}
             for rank, quality in ((1, "high"), (2, "low")):
-                uid = identity.entity_uid(profile, channel.channel_id, f"stream_{rank}")
-                entity_id = registry.async_get_entity_id(Platform.CAMERA, DOMAIN, uid)
-                entry = registry.async_get(entity_id) if entity_id else None
-                if entry is not None and entry.disabled_by is None:
+                entity_id = _enabled(
+                    registry, Platform.CAMERA, profile, channel.channel_id, f"stream_{rank}"
+                )
+                if entity_id is not None:
                     live[quality] = entity_id
+            # PTZ buttons the user has on, for the live view of the panel (#101): direction ->
+            # button entity, in the order the buttons are made.
+            ptz = {}
+            for direction in channel.ptz.directions if channel.ptz is not None else ():
+                entity_id = _enabled(
+                    registry, Platform.BUTTON, profile, channel.channel_id, f"ptz_{direction}"
+                )
+                if entity_id is not None:
+                    ptz[direction] = entity_id
             main = channel.main_stream
             cameras.append(
                 {
@@ -117,6 +127,7 @@ def ws_cameras(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
                     "online": channel.online is not False,
                     "sources": [s.key for s in sources(bridge, channel.channel_id)],
                     "live": live,
+                    "ptz": ptz,
                     "audio": {str(s.rank): s.audio for s in channel.streams if s.rank <= 2},
                     "audio_codec": {
                         str(s.rank): s.audio_codec for s in channel.streams if s.rank <= 2
@@ -126,6 +137,20 @@ def ws_cameras(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
                 }
             )
     connection.send_result(msg["id"], {"cameras": cameras})
+
+
+def _enabled(
+    registry: er.EntityRegistry,
+    platform: Platform,
+    profile: DeviceProfile,
+    channel_id: str,
+    feature: str,
+) -> str | None:
+    """The entity id of a channel's entity, unless it is missing or switched off."""
+    uid = identity.entity_uid(profile, channel_id, feature)
+    entity_id = registry.async_get_entity_id(platform, DOMAIN, uid)
+    entry = registry.async_get(entity_id) if entity_id else None
+    return entity_id if entry is not None and entry.disabled_by is None else None
 
 
 def _event_entities(hass: HomeAssistant, bridge: DeviceBridge, channel_id: str) -> dict[str, str]:
