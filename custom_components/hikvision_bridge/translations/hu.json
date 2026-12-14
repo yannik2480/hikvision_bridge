@@ -350,6 +350,9 @@
     "siren": {
       "alarm": {
         "name": "Riasztó sziréna"
+      },
+      "strobe": {
+        "name": "Stroboszkóp"
       }
     },
     "switch": {

@@ -336,6 +336,9 @@ class DeviceBridge:
                         }
                     )
                 channel.image = found
+                channel.strobe_trigger = reaches_camera and any(
+                    key.startswith("strobe_") for key in found
+                )
                 channel.ptz = await _ptz_capability(link, remote)
                 if (
                     channel.ptz is None

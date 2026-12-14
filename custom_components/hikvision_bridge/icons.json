@@ -20,7 +20,8 @@
       "white_light": { "default": "mdi:light-flood-down" }
     },
     "siren": {
-      "alarm": { "default": "mdi:bullhorn-outline" }
+      "alarm": { "default": "mdi:bullhorn-outline" },
+      "strobe": { "default": "mdi:alarm-light" }
     },
     "switch": {
       "holiday": { "default": "mdi:calendar-star" },

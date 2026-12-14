@@ -350,6 +350,9 @@
     "siren": {
       "alarm": {
         "name": "Sirene alarm"
+      },
+      "strobe": {
+        "name": "Lampu strobo"
       }
     },
     "switch": {

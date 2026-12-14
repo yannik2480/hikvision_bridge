@@ -350,6 +350,9 @@
     "siren": {
       "alarm": {
         "name": "Sirenă de alarmă"
+      },
+      "strobe": {
+        "name": "Lumină stroboscopică"
       }
     },
     "switch": {

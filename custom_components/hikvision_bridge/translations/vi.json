@@ -350,6 +350,9 @@
     "siren": {
       "alarm": {
         "name": "Còi báo động"
+      },
+      "strobe": {
+        "name": "Đèn nháy"
       }
     },
     "switch": {

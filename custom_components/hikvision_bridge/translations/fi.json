@@ -350,6 +350,9 @@
     "siren": {
       "alarm": {
         "name": "Hälytyssireeni"
+      },
+      "strobe": {
+        "name": "Välkkyvalo"
       }
     },
     "switch": {

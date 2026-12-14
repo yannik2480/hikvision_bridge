@@ -137,6 +137,9 @@ class ChannelProfile:
     storage: list[StorageUnit] = field(default_factory=list)
     health: bool = False
     armable_inputs: tuple[str, ...] = ()
+    # The camera's strobe light can be started and stopped by request (#122): it has strobe
+    # settings and is reached directly, as the trigger names no channel.
+    strobe_trigger: bool = False
 
     @property
     def main_stream(self) -> StreamSpec | None:

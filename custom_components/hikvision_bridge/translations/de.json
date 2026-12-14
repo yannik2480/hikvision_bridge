@@ -350,6 +350,9 @@
     "siren": {
       "alarm": {
         "name": "Alarmsirene"
+      },
+      "strobe": {
+        "name": "Blitzlicht"
       }
     },
     "switch": {

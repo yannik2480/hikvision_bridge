@@ -350,6 +350,9 @@
     "siren": {
       "alarm": {
         "name": "Alarm sireni"
+      },
+      "strobe": {
+        "name": "Flaşör"
       }
     },
     "switch": {

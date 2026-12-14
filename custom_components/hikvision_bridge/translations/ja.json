@@ -350,6 +350,9 @@
     "siren": {
       "alarm": {
         "name": "警報サイレン"
+      },
+      "strobe": {
+        "name": "ストロボライト"
       }
     },
     "switch": {

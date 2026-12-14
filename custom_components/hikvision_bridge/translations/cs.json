@@ -350,6 +350,9 @@
     "siren": {
       "alarm": {
         "name": "Poplachová siréna"
+      },
+      "strobe": {
+        "name": "Stroboskop"
       }
     },
     "switch": {

@@ -157,7 +157,7 @@ four ways at once, so you can pick whatever suits the automation:
 | Plate recognition (ANPR) | On channels that report plate events: last plate as a sensor (country, direction, confidence, plate and vehicle colour, allow/block list as attributes), vehicle picture and plate close-up (close-up disabled by default); the plate details are also on the event entity and the `hikvision_bridge_event` bus event |
 | Switches | Detections on/off including video loss on recorders (only the `enabled` flag is written back, everything else stays byte-identical); alarm outputs; arm/disarm alarm inputs; schedule holidays on/off (named holidays enabled, unused `HolidayN` slots disabled by default; start and end date as attributes); privacy mask on/off for cameras whose mask covers the whole frame (drawing it stays on the device) |
 | Image settings | Day/night, supplement light, colour, WDR and more per channel (see [Image settings](#image-settings)) |
-| Deterrence and audio | White light as a light entity (switches the supplement light to white light and back, with brightness), strobe light duration and frequency, alarm siren on/off, siren sound, volume and repeats, speaker and microphone volume (cameras that have them) |
+| Deterrence and audio | White light as a light entity (switches the supplement light to white light and back, with brightness), strobe light on/off, duration and frequency, alarm siren on/off, siren sound, volume and repeats, speaker and microphone volume (cameras that have them) |
 | Cameras | Main/sub stream per channel, snapshots, codec and resolution as attributes and as codec sensors per stream (diagnostic, disabled by default) |
 | PTZ | Pan/tilt/zoom step buttons and a preset select per PTZ channel (also through a recorder); motorised zoom lenses get the zoom buttons only. Behind older recorders that refuse the PTZ request (e.g. DS-7604NI-K1, V3.4) zoom, focus and autofocus buttons come through the recorder's proxy calls; they start disabled, since the recorder doesn't say which camera has a motorised lens. Park action: switch, idle time, action type (preset, patrol, pattern, scans) and its number, chosen from the stored presets, patrols 1–8 or patterns 1–4 (none for scans) |
 | Recorder | One HA device per channel below the recorder, channel connected, recording per channel, storage status/free/capacity, alarm inputs |
@@ -186,7 +186,7 @@ entity list when you need them).
 | White balance | White balance mode, red and blue gain | select, number |
 | Exposure | Exposure mode, shutter, gain limit, overexposure suppression | select, number, switch |
 | Other | Power line frequency, image flip and direction, image stabilization, lens distortion correction | select, switch |
-| Strobe light | **Strobe light duration**, **strobe light frequency** (high, medium, low, steady on) | number, select |
+| Strobe light | **Strobe light** (on flashes it for the set duration, off stops it; needs an admin account), **strobe light duration**, **strobe light frequency** (high, medium, low, steady on) | siren, number, select |
 | Siren | **Alarm siren** (on plays the siren sound until turned off; cameras with an audible alarm), **siren sound** (names as the camera reports them), **siren volume**, siren repeats | siren, select, number |
 | Two-way audio | **Speaker volume**, **microphone volume** | number |
 
@@ -199,7 +199,7 @@ How it behaves:
 * **Conflicts are reported, not resolved.** If the camera refuses a combination (for example WDR together
   with backlight compensation), you get an error message and nothing else changes.
 * **Behind a recorder** the settings go through the recorder, or straight to the camera when a direct
-  camera connection exists. Siren and two-way audio need a direct camera connection.
+  camera connection exists. Siren, strobe light on/off and two-way audio need a direct camera connection.
 
 ## Installation
 
