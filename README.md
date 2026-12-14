@@ -668,6 +668,7 @@ actions:
 | Type | Model | Firmware |
 | --- | --- | --- |
 | NVR | DS-7608NXI-I2/8P/S | V5.04.066 |
+| NVR | DS-7608NXI-I2/8P/4S | V4.1.18 build 200120 |
 | DVR | DS-7104HQHI-K1 (stream encryption) | V3.5.37 build 180928 |
 | Camera | DS-2CD2387G3-LIS2UY/SL (ColorVu G3, strobe light and speaker) | V5.8.32 |
 | Camera | DS-2CD2T166G3-IS2UY/SL (G3, strobe light and speaker) | V5.8.3 |
