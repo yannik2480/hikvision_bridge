@@ -897,6 +897,9 @@
     "write_failed": {
       "message": "Urządzenie nie przyjęło zmiany ({reason})."
     },
+    "write_forbidden": {
+      "message": "Urządzenie nie pozwala na to kontu użytkownika integracji. Nadaj kontu to uprawnienie w urządzeniu lub użyj konta administratora."
+    },
     "unknown_device": {
       "message": "Wybrane urządzenie nie należy do Hikvision Bridge."
     },

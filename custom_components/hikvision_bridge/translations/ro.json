@@ -897,6 +897,9 @@
     "write_failed": {
       "message": "Dispozitivul nu a acceptat modificarea ({reason})."
     },
+    "write_forbidden": {
+      "message": "Dispozitivul nu permite acest lucru contului de utilizator al integrării. Acordați contului dreptul pe dispozitiv sau folosiți un cont de administrator."
+    },
     "unknown_device": {
       "message": "Dispozitivul selectat nu aparține Hikvision Bridge."
     },

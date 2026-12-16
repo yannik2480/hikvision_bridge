@@ -547,8 +547,9 @@ See [Encrypted live video implementation](#encrypted-live-video-implementation) 
 
 ### User rights
 
-Use a dedicated user per device (an *Operator* is enough). Do not share the user with another
-integration: some devices invalidate a login when another client of the same user logs in.
+Use a dedicated user per device (an *Operator* is enough, except for the strobe light). Do not share the
+user with another integration: some devices invalidate a login when another client of the same user logs
+in. When the account lacks a right, Home Assistant says so in the error of the action.
 
 | Function | Remote right needed |
 | --- | --- |
@@ -557,6 +558,7 @@ integration: some devices invalidate a login when another client of the same use
 | Detection switches, image settings, alarm outputs, repairs that tick linkage | Remote: Parameters settings |
 | PTZ buttons, preset select and actions | Remote: PTZ control |
 | Park action | Remote: PTZ control and Remote: Parameters settings |
+| Strobe light on/off | An administrator account: cameras refuse it to operators, whatever rights they have |
 | Recordings: browse, play, save | Remote: Playback/Download (on the camera too when its memory card is used) |
 | Restart button (disabled by default) | Remote: Shutdown/Reboot |
 
@@ -677,6 +679,7 @@ actions:
 | Camera | DS-2CD20126G3-IUY (G3) | V5.8.3 |
 | Camera | DS-2CD2387G2P-LSU/SL (ColorVu G2) | V5.7.20 |
 | Camera | DS-2CD2T87G2-L (ColorVu G2) | V5.7.23 |
+| Camera | DS-2CD2346G2-ISU/SL (AcuSense G2, strobe light and speaker) | V5.7.23 build 260320 |
 | PTZ | DS-2DE5425IW-AE(T5)(B) | V5.8.13 build 260402 |
 | Camera | DS-2CD2023G2-IU | V5.7.0 build 241023 |
 | Camera | DS-I253M(C) | V5.7.3 build 260403 |

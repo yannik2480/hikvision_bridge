@@ -897,6 +897,9 @@
     "write_failed": {
       "message": "设备未接受此更改（{reason}）。"
     },
+    "write_forbidden": {
+      "message": "设备不允许此集成使用的用户账户执行该操作。请在设备上为该账户授予权限，或使用管理员账户。"
+    },
     "unknown_device": {
       "message": "所选设备不属于 Hikvision Bridge。"
     },

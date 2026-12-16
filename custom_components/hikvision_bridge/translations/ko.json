@@ -897,6 +897,9 @@
     "write_failed": {
       "message": "장치가 변경을 수락하지 않았습니다({reason})."
     },
+    "write_forbidden": {
+      "message": "장치가 통합구성요소의 사용자 계정에 이 작업을 허용하지 않습니다. 장치에서 계정에 권한을 부여하거나 관리자 계정을 사용하세요."
+    },
     "unknown_device": {
       "message": "선택한 장치는 Hikvision Bridge에 속하지 않습니다."
     },

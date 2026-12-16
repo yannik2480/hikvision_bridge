@@ -8,14 +8,13 @@ from homeassistant.components.button import ButtonDeviceClass, ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import CONF_ENTRY_KIND, DOMAIN, KIND_CLOUD
+from .const import CONF_ENTRY_KIND, KIND_CLOUD
 from .entity import BridgeEntity, add_entities, drop_entities
 from .runtime import ptz_proxy
 from .runtime.bridge import DeviceBridge
-from .runtime.faults import BridgeFault
+from .runtime.faults import BridgeFault, write_error
 
 PARALLEL_UPDATES = 1
 
@@ -66,14 +65,6 @@ async def async_setup_entry(
     )
 
 
-def _fail(err: BridgeFault) -> HomeAssistantError:
-    return HomeAssistantError(
-        translation_domain=DOMAIN,
-        translation_key="write_failed",
-        translation_placeholders={"reason": type(err).__name__},
-    )
-
-
 class RestartButton(BridgeEntity, ButtonEntity):
     _attr_device_class = ButtonDeviceClass.RESTART
     _attr_entity_category = EntityCategory.CONFIG
@@ -87,7 +78,7 @@ class RestartButton(BridgeEntity, ButtonEntity):
         try:
             await self.bridge.link.write_xml("/ISAPI/System/reboot", "")
         except BridgeFault as err:
-            raise _fail(err) from err
+            raise write_error(err) from err
 
 
 class RescanButton(BridgeEntity, ButtonEntity):
@@ -127,7 +118,7 @@ class PtzButton(BridgeEntity, ButtonEntity):
             else:
                 await ptz_proxy.step(link, remote, self.direction)
         except BridgeFault as err:
-            raise _fail(err) from err
+            raise write_error(err) from err
 
 
 class DoorUnlockButton(BridgeEntity, ButtonEntity):
@@ -144,4 +135,4 @@ class DoorUnlockButton(BridgeEntity, ButtonEntity):
         try:
             await remote_open_door(self.bridge.link, self._door_no)
         except BridgeFault as err:
-            raise _fail(err) from err
+            raise write_error(err) from err

@@ -131,9 +131,28 @@ async def test_refused_strobe_reports_an_error(hass: HomeAssistant, serve) -> No
     entry = await _set_up(hass, serve, device)
     (entity,) = _strobes(hass, entry)
 
-    with pytest.raises(HomeAssistantError):
+    with pytest.raises(HomeAssistantError) as error:
         await hass.services.async_call("siren", "turn_on", {"entity_id": entity}, blocking=True)
+    # The message names the missing right, not just a refused change.
+    assert error.value.translation_key == "write_forbidden"
     assert hass.states.get(entity).state == STATE_OFF
+    await _tear_down(hass, entry)
+
+
+async def test_other_refusals_keep_the_general_message(hass: HomeAssistant, serve) -> None:
+    device = _with_strobe(FakeDevice("camera_g3"))
+    device.responders[TRIGGER] = lambda method, body: web.Response(
+        status=400,
+        text=json.dumps({"statusCode": 6, "subStatusCode": "badParameters"}),
+        content_type="application/json",
+    )
+    entry = await _set_up(hass, serve, device)
+    (entity,) = _strobes(hass, entry)
+
+    with pytest.raises(HomeAssistantError) as error:
+        await hass.services.async_call("siren", "turn_on", {"entity_id": entity}, blocking=True)
+    assert error.value.translation_key == "write_failed"
+    assert error.value.translation_placeholders == {"reason": "DeviceRejected"}
     await _tear_down(hass, entry)
 
 

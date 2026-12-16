@@ -897,6 +897,9 @@
     "write_failed": {
       "message": "Az eszköz nem fogadta el a módosítást ({reason})."
     },
+    "write_forbidden": {
+      "message": "Az eszköz ezt nem engedélyezi az integráció felhasználói fiókjának. Adja meg a fióknak a jogosultságot az eszközön, vagy használjon rendszergazdai fiókot."
+    },
     "unknown_device": {
       "message": "A kiválasztott eszköz nem tartozik a Hikvision Bridge-hez."
     },

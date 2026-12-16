@@ -8,13 +8,11 @@ from aiohikvision.services.settings.park import DEFAULT_NUMBER, action_numbers
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN
 from .entity import BridgeEntity, ImageSettingEntity, add_entities, image_entities
 from .runtime.bridge import DeviceBridge
-from .runtime.faults import BridgeFault
+from .runtime.faults import BridgeFault, write_error
 from .runtime.profile import ImageCapability
 
 PARALLEL_UPDATES = 1
@@ -132,8 +130,4 @@ class PtzPresetSelect(BridgeEntity, SelectEntity):
         try:
             await Ptz(link).goto(int(self._preset_id[option]), int(remote))
         except BridgeFault as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="write_failed",
-                translation_placeholders={"reason": type(err).__name__},
-            ) from err
+            raise write_error(err) from err

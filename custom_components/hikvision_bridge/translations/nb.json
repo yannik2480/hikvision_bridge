@@ -897,6 +897,9 @@
     "write_failed": {
       "message": "Enheten godtok ikke endringen ({reason})."
     },
+    "write_forbidden": {
+      "message": "Enheten tillater ikke dette for integrasjonens brukerkonto. Gi kontoen rettigheten på enheten, eller bruk en administratorkonto."
+    },
     "unknown_device": {
       "message": "Den valgte enheten tilhører ikke Hikvision Bridge."
     },

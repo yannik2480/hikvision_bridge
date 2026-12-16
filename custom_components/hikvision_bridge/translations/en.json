@@ -897,6 +897,9 @@
     "write_failed": {
       "message": "The device did not accept the change ({reason})."
     },
+    "write_forbidden": {
+      "message": "The device does not allow this for the user account of the integration. Give the account the right on the device, or use an administrator account."
+    },
     "unknown_device": {
       "message": "The selected device does not belong to Hikvision Bridge."
     },

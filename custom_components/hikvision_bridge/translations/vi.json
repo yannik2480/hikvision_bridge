@@ -897,6 +897,9 @@
     "write_failed": {
       "message": "Thiết bị không chấp nhận thay đổi ({reason})."
     },
+    "write_forbidden": {
+      "message": "Thiết bị không cho phép tài khoản người dùng của tích hợp thực hiện việc này. Hãy cấp quyền cho tài khoản trên thiết bị hoặc dùng tài khoản quản trị viên."
+    },
     "unknown_device": {
       "message": "Thiết bị đã chọn không thuộc Hikvision Bridge."
     },

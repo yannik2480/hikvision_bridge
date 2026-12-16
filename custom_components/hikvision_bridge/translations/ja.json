@@ -897,6 +897,9 @@
     "write_failed": {
       "message": "デバイスが変更を受け付けませんでした（{reason}）。"
     },
+    "write_forbidden": {
+      "message": "デバイスは、この統合のユーザーアカウントにこの操作を許可していません。デバイスでアカウントに権限を付与するか、管理者アカウントを使用してください。"
+    },
     "unknown_device": {
       "message": "選択したデバイスは Hikvision Bridge に属していません。"
     },

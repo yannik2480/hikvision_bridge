@@ -29,7 +29,7 @@ from .entity import (
     image_entities,
 )
 from .runtime.bridge import DeviceBridge
-from .runtime.faults import BridgeFault
+from .runtime.faults import BridgeFault, write_error
 from .runtime.profile import IoPort
 
 PARALLEL_UPDATES = 1
@@ -81,14 +81,6 @@ def _default_holiday_name(name: str | None) -> bool:
     return not name or bool(re.fullmatch(r"holiday\s*\d*", name.strip(), flags=re.IGNORECASE))
 
 
-def _raise_write_error(err: BridgeFault) -> None:
-    raise HomeAssistantError(
-        translation_domain=DOMAIN,
-        translation_key="write_failed",
-        translation_placeholders={"reason": type(err).__name__},
-    ) from err
-
-
 class PrivacyMaskSwitch(PolledEntity, SwitchEntity):
     """Hides or shows the areas masked on the camera; the areas themselves are set up there."""
 
@@ -116,8 +108,7 @@ class PrivacyMaskSwitch(PolledEntity, SwitchEntity):
             # The device the mask was found on at discovery, also for channels reached directly.
             state = await Privacy(self.bridge.link).switch(int(self.channel_id), on=on)
         except BridgeFault as err:
-            _raise_write_error(err)
-            return
+            raise write_error(err) from err
         self.coordinator.data.privacy[self.channel_id] = state
         self.async_write_ha_state()
 
@@ -169,8 +160,7 @@ class DetectionSwitch(PolledEntity, SwitchEntity):
                     translation_placeholders={"reason": "VerifyMismatch"},
                 )
         except BridgeFault as err:
-            _raise_write_error(err)
-            return
+            raise write_error(err) from err
         self.coordinator.data.detections[(self.channel_id, self._kind)] = state
         self.async_write_ha_state()
         self.bridge.refresher.request_full()
@@ -208,8 +198,7 @@ class AlarmOutputSwitch(PolledEntity, SwitchEntity):
                 link = self.bridge.route(self._port.channel_id)[0]
             await IO(link).switch(port, on=on)
         except BridgeFault as err:
-            _raise_write_error(err)
-            return
+            raise write_error(err) from err
         self.coordinator.data.outputs[self._port.port_id] = on
         self.async_write_ha_state()
 
@@ -276,8 +265,7 @@ class HolidaySwitch(PolledEntity, SwitchEntity):
         try:
             await System(self.bridge.link).set_holiday(self._holiday_id, enabled=on)
         except BridgeFault as err:
-            _raise_write_error(err)
-            return
+            raise write_error(err) from err
         self.coordinator.data.holidays[self._holiday_id] = on
         self.async_write_ha_state()
 
@@ -325,8 +313,7 @@ class InputArmSwitch(PolledEntity, SwitchEntity):
             await IO(link).arm(port, on=on)
             armed = await IO(link).armed()
         except BridgeFault as err:
-            _raise_write_error(err)
-            return
+            raise write_error(err) from err
         if (armed or {}).get(self._port_id) is not on:
             # Read back as before 0.2: a device that keeps its value has not taken the change.
             raise HomeAssistantError(

@@ -897,6 +897,9 @@
     "write_failed": {
       "message": "Het apparaat heeft de wijziging niet geaccepteerd ({reason})."
     },
+    "write_forbidden": {
+      "message": "Het apparaat staat dit niet toe voor het gebruikersaccount van de integratie. Geef het account het recht op het apparaat of gebruik een beheerdersaccount."
+    },
     "unknown_device": {
       "message": "Het gekozen apparaat hoort niet bij Hikvision Bridge."
     },

@@ -20,7 +20,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .runtime import identity
 from .runtime.bridge import DeviceBridge
-from .runtime.faults import BridgeFault
+from .runtime.faults import BridgeFault, write_error
 from .runtime.profile import ImageCapability
 from .runtime.refresh import StatusRefresher
 from .runtime.router import signal_state
@@ -131,11 +131,7 @@ async def async_write_setting(bridge: DeviceBridge, channel_id: str, key: str, v
             written = value.lower() == "true"
         await Settings(link).write(setting, written, current=current)
     except BridgeFault as err:
-        raise HomeAssistantError(
-            translation_domain=DOMAIN,
-            translation_key="write_failed",
-            translation_placeholders={"reason": type(err).__name__},
-        ) from err
+        raise write_error(err) from err
     values = dict(refresher.data.image.get(channel_id, {}))
     values[key] = SettingValue(current.field, value)
     refresher.data.image[channel_id] = values

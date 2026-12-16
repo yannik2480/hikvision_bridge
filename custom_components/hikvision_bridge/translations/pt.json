@@ -897,6 +897,9 @@
     "write_failed": {
       "message": "O dispositivo não aceitou a alteração ({reason})."
     },
+    "write_forbidden": {
+      "message": "O dispositivo não permite isto à conta de utilizador da integração. Conceda a permissão à conta no dispositivo ou utilize uma conta de administrador."
+    },
     "unknown_device": {
       "message": "O dispositivo selecionado não pertence ao Hikvision Bridge."
     },

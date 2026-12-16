@@ -17,14 +17,13 @@ from aiohikvision.services.settings.signals import trigger_siren
 from homeassistant.components.siren import SirenEntity, SirenEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 
 from .const import DOMAIN
 from .entity import BridgeEntity, add_entities
 from .runtime.bridge import DeviceBridge
-from .runtime.faults import BridgeFault
+from .runtime.faults import BridgeFault, write_error
 
 PARALLEL_UPDATES = 1
 # Seconds between triggers while the siren is on. A trigger that comes while the sound still
@@ -92,11 +91,7 @@ class ChannelSiren(BridgeEntity, SirenEntity):
         except BridgeFault as err:
             # A sound that is still playing (say, from before a restart) counts as on.
             if not _still_playing(err):
-                raise HomeAssistantError(
-                    translation_domain=DOMAIN,
-                    translation_key="write_failed",
-                    translation_placeholders={"reason": type(err).__name__},
-                ) from err
+                raise write_error(err) from err
         self._sounding = self.hass.async_create_background_task(
             self._keep_sounding(), f"{DOMAIN} siren {self.channel_id}"
         )
@@ -175,11 +170,7 @@ class StrobeSiren(BridgeEntity, SirenEntity):
                 content_type="application/json",
             )
         except BridgeFault as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="write_failed",
-                translation_placeholders={"reason": type(err).__name__},
-            ) from err
+            raise write_error(err) from err
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self._trigger("start")

@@ -897,6 +897,9 @@
     "write_failed": {
       "message": "Laite ei hyväksynyt muutosta ({reason})."
     },
+    "write_forbidden": {
+      "message": "Laite ei salli tätä integraation käyttäjätilille. Anna tilille oikeus laitteessa tai käytä järjestelmänvalvojan tiliä."
+    },
     "unknown_device": {
       "message": "Valittu laite ei kuulu Hikvision Bridgeen."
     },

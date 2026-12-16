@@ -27,7 +27,7 @@ from yarl import URL
 from . import retention
 from .const import DOMAIN, OPT_WEBHOOK_ID
 from .runtime import ptz_proxy, recordings
-from .runtime.faults import BridgeFault
+from .runtime.faults import BridgeFault, write_error
 
 FIELD_DRY_RUN = "dry_run"
 FIELD_KINDS = "kinds"
@@ -91,6 +91,8 @@ def _fail(err: BridgeFault, key: str = "write_failed") -> HomeAssistantError:
         reason = f"{reason}: {err.element}"
         if err.actual is not None:
             reason = f"{reason} reads back as {err.actual!r}"
+    if key == "write_failed":
+        return write_error(err, reason)
     return HomeAssistantError(
         translation_domain=DOMAIN,
         translation_key=key,

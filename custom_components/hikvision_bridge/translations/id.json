@@ -897,6 +897,9 @@
     "write_failed": {
       "message": "Perangkat tidak menerima perubahan ({reason})."
     },
+    "write_forbidden": {
+      "message": "Perangkat tidak mengizinkan ini untuk akun pengguna integrasi. Berikan hak tersebut kepada akun di perangkat, atau gunakan akun administrator."
+    },
     "unknown_device": {
       "message": "Perangkat yang dipilih bukan milik Hikvision Bridge."
     },
