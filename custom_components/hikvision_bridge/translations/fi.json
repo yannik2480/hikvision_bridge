@@ -1097,6 +1097,8 @@
         "select_camera": "Valitse kamera.",
         "cameras_top": "Kamerat videon yläpuolella",
         "cameras_left": "Kamerat videon vieressä",
+        "all_devices": "Kaikki laitteet",
+        "device_filter": "Näytä tämän laitteen kamerat",
         "pick_day": "Valitse päivä",
         "previous_month": "Edellinen kuukausi",
         "next_month": "Seuraava kuukausi",

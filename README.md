@@ -365,6 +365,7 @@ picture in the middle and a timeline of the day at the bottom.
 
 | | |
 | --- | --- |
+| **Cameras** | With several recorders or cameras set up, a filter above the camera list shows the cameras of one device only; the browser remembers it |
 | **Timeline** | Recordings coloured by kind and the detections of the event sensors (from Home Assistant's history). Events the recorder kept no video of are drawn faded. Events count as seen once the video plays them |
 | **Navigate** | Click or drag to jump in time; scroll or pinch with two fingers to zoom from 24 hours down to about 2 minutes. After scrolling or zooming by hand the view stays put and follows the playhead again after 15 seconds |
 | **Step** | The buttons step through the starts of the clips and of the events with video (in the clip list from clip to clip), or 10 seconds back and forward. *Live* returns to the live picture |

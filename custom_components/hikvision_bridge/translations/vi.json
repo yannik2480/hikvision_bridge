@@ -1097,6 +1097,8 @@
         "select_camera": "Hãy chọn một camera.",
         "cameras_top": "Camera phía trên video",
         "cameras_left": "Camera bên cạnh video",
+        "all_devices": "Tất cả thiết bị",
+        "device_filter": "Hiển thị camera của thiết bị này",
         "pick_day": "Chọn ngày",
         "previous_month": "Tháng trước",
         "next_month": "Tháng sau",

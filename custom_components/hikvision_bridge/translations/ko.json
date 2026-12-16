@@ -1097,6 +1097,8 @@
         "select_camera": "카메라를 선택하세요.",
         "cameras_top": "카메라를 동영상 위에 표시",
         "cameras_left": "카메라를 동영상 옆에 표시",
+        "all_devices": "모든 장치",
+        "device_filter": "이 장치의 카메라 표시",
         "pick_day": "날짜 선택",
         "previous_month": "이전 달",
         "next_month": "다음 달",

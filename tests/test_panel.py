@@ -1622,3 +1622,20 @@ def test_undecodable_part_of_a_recording_is_skipped() -> None:
     assert "if (this.player.decodeProblem()) this.onDecodeError(this.video.error);" in _method(
         script, "  _frame() {"
     )
+
+
+def test_camera_list_can_show_one_device() -> None:
+    """The panel filters its camera list by device and keeps the choice (#124)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    panel = script[script.index("class HikvisionBridgePanel") :]
+    aside = panel[panel.index("<aside>") : panel.index("</aside>")]
+    assert '<select class="device-filter" hidden></select>' in aside
+    fill = panel[panel.index("  _fillFilter(devices) {") :]
+    fill = fill[: fill.index("\n  }\n")]
+    # Only with several devices of which one has several cameras.
+    assert "select.hidden = devices.size < 2 || devices.size === this.cameras.length" in fill
+    # A remembered device that is gone must not leave an empty list.
+    assert 'devices.has(stored) ? stored : ""' in fill
+    assert "localStorage.setItem(DEVICE_KEY, device)" in panel
+    # .cam sets display, which would win over the hidden attribute.
+    assert ".cam[hidden], .device-filter[hidden] { display: none; }" in panel

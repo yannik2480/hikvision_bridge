@@ -78,6 +78,8 @@ const TEXT = {
   select_camera: "Select a camera.",
   cameras_top: "Cameras above the video",
   cameras_left: "Cameras beside the video",
+  all_devices: "All devices",
+  device_filter: "Show the cameras of this device",
   pick_day: "Choose a day",
   previous_month: "Previous month",
   next_month: "Next month",
@@ -137,6 +139,8 @@ const JOIN_GAP = 10e3;
 // Event kinds the viewer switched off in the legend, kept in this browser.
 const HIDDEN_EVENTS_KEY = "hikvision-bridge.hidden-events";
 const VOLUME_KEY = "hikvision-bridge.volume";
+// The device whose cameras the panel's list shows (its entry id), kept in this browser (#124).
+const DEVICE_KEY = "hikvision-bridge.device";
 // A click on an event badge starts the event's recording file from its beginning when the event comes at
 // most this long after it (the pre-record time of event recordings); else at the event.
 const EVENT_LEAD_MAX = 60e3;
@@ -3237,6 +3241,8 @@ class HikvisionBridgePanel extends HTMLElement {
         .cam .name { font-size: 14px; }
         .cam .sub { font-size: 12px; color: var(--hb-muted); }
         .cam.offline { opacity: .5; }
+        .cam[hidden], .device-filter[hidden] { display: none; }
+        .device-filter { display: block; box-sizing: border-box; width: calc(100% - 24px); margin: 0 12px 8px; text-overflow: ellipsis; }
         main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
         .viewer { display: flex; flex-direction: column; height: 100%; min-height: 0; }
         .stage { flex: 1; }
@@ -3261,12 +3267,15 @@ class HikvisionBridgePanel extends HTMLElement {
         :host([no-header][cams-top]:not([narrow])) .layout { grid-template-rows: auto minmax(0, 1fr); }
         :host([no-header][cams-top]:not([narrow])) aside { display: flex; align-items: center; }
         :host([no-header][cams-top]:not([narrow])) .list { flex: 1; min-width: 0; overflow-x: auto; }
+        :host([no-header][cams-top]:not([narrow])) .device-filter { flex: none; max-width: 200px; margin: 0 0 0 8px; }
         :host([no-header][cams-top]:not([narrow])) .aside-head { order: 2; position: sticky; right: 0; }
         /* Cameras above the video, in a row: chosen, or on narrow screens. */
         :host([cams-top]) .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px auto minmax(0, 1fr); }
         :host([cams-top]) aside { border-right: 0; border-bottom: 1px solid var(--hb-line); overflow-x: auto; overflow-y: hidden; }
         :host([cams-top]) aside h2 { display: none; }
-        :host([cams-top]) .list { display: flex; }
+        /* The row of cameras scrolls on its own, so the device filter above it stays in place. */
+        :host([cams-top]) .list { display: flex; overflow-x: auto; }
+        :host([cams-top]) .device-filter { width: auto; max-width: calc(100% - 16px); margin: 8px 8px 0; }
         :host([cams-top]) .cam { flex-direction: column; width: auto; min-width: 120px; border-left: 0; border-bottom: 3px solid transparent; padding: 8px; text-align: center; }
         :host([cams-top]) .cam.active { border-bottom-color: var(--hb-accent); }
         :host([cams-top]) .cam .sub { display: none; }
@@ -3281,7 +3290,8 @@ class HikvisionBridgePanel extends HTMLElement {
           :host([no-header]) .aside-head .layout-toggle { display: none; }
           aside { border-right: 0; border-bottom: 1px solid var(--hb-line); overflow-x: auto; overflow-y: hidden; }
           aside h2 { display: none; }
-          .list { display: flex; }
+          .list { display: flex; overflow-x: auto; }
+          .device-filter { width: auto; max-width: calc(100% - 12px); margin: 6px 6px 0; }
           .cam { flex-direction: column; width: auto; min-width: 96px; border-left: 0; border-bottom: 3px solid transparent; padding: 6px; gap: 4px; text-align: center; }
           .cam img, .cam .noimg { width: 80px; height: 45px; }
           .cam .name { font-size: 12px; }
@@ -3306,7 +3316,7 @@ class HikvisionBridgePanel extends HTMLElement {
           <span class="spacer"></span>
           <button class="icon-button layout-toggle"></button>
         </header>
-        <aside><div class="aside-head"><h2></h2><button class="icon-button layout-toggle"></button></div><div class="list"></div></aside>
+        <aside><div class="aside-head"><h2></h2><button class="icon-button layout-toggle"></button></div><select class="device-filter" hidden></select><div class="list"></div></aside>
         <main></main>
       </div>`;
     this.shadowRoot.querySelector(".menu").addEventListener("click", () => {
@@ -3330,7 +3340,18 @@ class HikvisionBridgePanel extends HTMLElement {
     loadTexts(this._hass).then((r) => {
       this.texts = makeTranslator(r);
       this.shadowRoot.querySelector("aside h2").textContent = this.texts.ui("cameras");
+      this._labelFilter();
       this._camsTop(this.hasAttribute("cams-top"));
+    });
+    this.shadowRoot.querySelector(".device-filter").addEventListener("change", (event) => {
+      const device = event.target.value;
+      try {
+        localStorage.setItem(DEVICE_KEY, device);
+      } catch (_err) {
+        /* private mode */
+      }
+      this._filter(device);
+      this._thumbs(true);
     });
     this._load();
     this._thumbTimer = setInterval(() => this._thumbs(true), 10e3);
@@ -3350,7 +3371,8 @@ class HikvisionBridgePanel extends HTMLElement {
       this.viewer.setCamera(null);
       return;
     }
-    const devices = new Set(cameras.map((c) => c.entry_id)).size;
+    // Devices by entry id, in the order of the list.
+    const devices = new Map(cameras.map((c) => [c.entry_id, c.device]));
     list.innerHTML = cameras
       .map(
         (c, i) => `
@@ -3363,13 +3385,43 @@ class HikvisionBridgePanel extends HTMLElement {
     list.querySelectorAll(".cam").forEach((button, i) => {
       const camera = cameras[i];
       button.querySelector(".name").textContent = camera.name;
-      button.querySelector(".sub").textContent = [devices > 1 ? camera.device : null, camera.resolution].filter(Boolean).join(" · ");
+      button.querySelector(".sub").textContent = [devices.size > 1 ? camera.device : null, camera.resolution].filter(Boolean).join(" · ");
       button.addEventListener("click", () => this._select(i));
     });
+    this._fillFilter(devices);
     const saved = this._stored("hikvision-bridge-camera");
     const index = Math.max(0, cameras.findIndex((c) => `${c.entry_id}/${c.channel_id}` === saved));
     this._select(index);
     this._thumbs(true);
+  }
+
+  // The device filter above the camera list. It only helps when there is more than one device
+  // and one of them has several cameras; else it would repeat the list.
+  _fillFilter(devices) {
+    const select = this.shadowRoot.querySelector(".device-filter");
+    select.hidden = devices.size < 2 || devices.size === this.cameras.length;
+    select.replaceChildren(new Option("", ""), ...[...devices].map(([id, name]) => new Option(name, id)));
+    this._labelFilter();
+    const stored = this._stored(DEVICE_KEY);
+    // A device that was removed since shows all cameras again.
+    const device = !select.hidden && devices.has(stored) ? stored : "";
+    select.value = device;
+    this._filter(device);
+  }
+
+  _labelFilter() {
+    const select = this.shadowRoot.querySelector(".device-filter");
+    if (select.options.length) select.options[0].textContent = this.texts.ui("all_devices");
+    select.title = this.texts.ui("device_filter");
+    select.setAttribute("aria-label", select.title);
+  }
+
+  // Shows the cameras of one device ("" for all). The camera that plays goes on, also when it
+  // belongs to another device.
+  _filter(device) {
+    this.shadowRoot.querySelectorAll(".cam").forEach((button, i) => {
+      button.hidden = Boolean(device) && this.cameras[i].entry_id !== device;
+    });
   }
 
   _stored(key) {
@@ -3405,6 +3457,7 @@ class HikvisionBridgePanel extends HTMLElement {
   _thumbs(refresh = false) {
     if (!this.shadowRoot || !this.cameras.length) return;
     this.shadowRoot.querySelectorAll(".cam").forEach((button, i) => {
+      if (button.hidden) return;
       const camera = this.cameras[i];
       const entity = camera.live.low || camera.live.high;
       const state = entity && this._hass.states[entity];

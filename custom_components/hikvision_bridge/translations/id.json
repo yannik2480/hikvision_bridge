@@ -1097,6 +1097,8 @@
         "select_camera": "Pilih kamera.",
         "cameras_top": "Kamera di atas video",
         "cameras_left": "Kamera di samping video",
+        "all_devices": "Semua perangkat",
+        "device_filter": "Tampilkan kamera perangkat ini",
         "pick_day": "Pilih hari",
         "previous_month": "Bulan sebelumnya",
         "next_month": "Bulan berikutnya",

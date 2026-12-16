@@ -1097,6 +1097,8 @@
         "select_camera": "یک دوربین انتخاب کنید.",
         "cameras_top": "دوربین‌ها بالای ویدیو",
         "cameras_left": "دوربین‌ها کنار ویدیو",
+        "all_devices": "همه دستگاه‌ها",
+        "device_filter": "نمایش دوربین‌های این دستگاه",
         "pick_day": "انتخاب روز",
         "previous_month": "ماه قبل",
         "next_month": "ماه بعد",

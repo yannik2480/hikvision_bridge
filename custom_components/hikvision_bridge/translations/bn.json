@@ -1097,6 +1097,8 @@
         "select_camera": "একটি ক্যামেরা বেছে নিন।",
         "cameras_top": "ক্যামেরা ভিডিওর উপরে",
         "cameras_left": "ক্যামেরা ভিডিওর পাশে",
+        "all_devices": "সব ডিভাইস",
+        "device_filter": "যে ডিভাইসের ক্যামেরা দেখানো হবে",
         "pick_day": "দিন বেছে নিন",
         "previous_month": "আগের মাস",
         "next_month": "পরের মাস",

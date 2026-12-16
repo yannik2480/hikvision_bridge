@@ -1097,6 +1097,8 @@
         "select_camera": "एक कैमरा चुनें।",
         "cameras_top": "कैमरे वीडियो के ऊपर",
         "cameras_left": "कैमरे वीडियो के बगल में",
+        "all_devices": "सभी डिवाइस",
+        "device_filter": "इस डिवाइस के कैमरे दिखाएं",
         "pick_day": "दिन चुनें",
         "previous_month": "पिछला महीना",
         "next_month": "अगला महीना",

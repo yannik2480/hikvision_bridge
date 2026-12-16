@@ -1097,6 +1097,8 @@
         "select_camera": "Välj en kamera.",
         "cameras_top": "Kameror ovanför videon",
         "cameras_left": "Kameror bredvid videon",
+        "all_devices": "Alla enheter",
+        "device_filter": "Visa kamerorna för den här enheten",
         "pick_day": "Välj en dag",
         "previous_month": "Föregående månad",
         "next_month": "Nästa månad",

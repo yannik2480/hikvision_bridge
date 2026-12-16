@@ -1097,6 +1097,8 @@
         "select_camera": "カメラを選択してください。",
         "cameras_top": "カメラを動画の上に表示",
         "cameras_left": "カメラを動画の横に表示",
+        "all_devices": "すべてのデバイス",
+        "device_filter": "このデバイスのカメラを表示",
         "pick_day": "日を選択",
         "previous_month": "前の月",
         "next_month": "次の月",

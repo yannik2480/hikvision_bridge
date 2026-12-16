@@ -1097,6 +1097,8 @@
         "select_camera": "请选择摄像机。",
         "cameras_top": "摄像机显示在视频上方",
         "cameras_left": "摄像机显示在视频旁边",
+        "all_devices": "所有设备",
+        "device_filter": "显示此设备的摄像机",
         "pick_day": "选择日期",
         "previous_month": "上个月",
         "next_month": "下个月",

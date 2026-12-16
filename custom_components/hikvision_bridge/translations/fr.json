@@ -1097,6 +1097,8 @@
         "select_camera": "Choisissez une caméra.",
         "cameras_top": "Caméras au-dessus de la vidéo",
         "cameras_left": "Caméras à côté de la vidéo",
+        "all_devices": "Tous les appareils",
+        "device_filter": "Afficher les caméras de cet appareil",
         "pick_day": "Choisir un jour",
         "previous_month": "Mois précédent",
         "next_month": "Mois suivant",

@@ -1097,6 +1097,8 @@
         "select_camera": "Alege o cameră.",
         "cameras_top": "Camere deasupra videoclipului",
         "cameras_left": "Camere lângă videoclip",
+        "all_devices": "Toate dispozitivele",
+        "device_filter": "Afișează camerele acestui dispozitiv",
         "pick_day": "Alegeți o zi",
         "previous_month": "Luna anterioară",
         "next_month": "Luna următoare",

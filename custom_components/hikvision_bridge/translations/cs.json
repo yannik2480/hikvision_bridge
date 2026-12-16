@@ -1097,6 +1097,8 @@
         "select_camera": "Vyberte kameru.",
         "cameras_top": "Kamery nad videem",
         "cameras_left": "Kamery vedle videa",
+        "all_devices": "Všechna zařízení",
+        "device_filter": "Zobrazit kamery zařízení",
         "pick_day": "Vyberte den",
         "previous_month": "Předchozí měsíc",
         "next_month": "Další měsíc",

@@ -1097,6 +1097,8 @@
         "select_camera": "Bir kamera seçin.",
         "cameras_top": "Kameralar videonun üstünde",
         "cameras_left": "Kameralar videonun yanında",
+        "all_devices": "Tüm cihazlar",
+        "device_filter": "Bu cihazın kameralarını göster",
         "pick_day": "Gün seçin",
         "previous_month": "Önceki ay",
         "next_month": "Sonraki ay",

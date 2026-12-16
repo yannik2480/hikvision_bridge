@@ -1097,6 +1097,8 @@
         "select_camera": "اختر كاميرا.",
         "cameras_top": "الكاميرات فوق الفيديو",
         "cameras_left": "الكاميرات بجانب الفيديو",
+        "all_devices": "كل الأجهزة",
+        "device_filter": "إظهار كاميرات جهاز",
         "pick_day": "اختر يومًا",
         "previous_month": "الشهر السابق",
         "next_month": "الشهر التالي",

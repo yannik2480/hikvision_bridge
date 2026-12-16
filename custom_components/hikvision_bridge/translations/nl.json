@@ -1097,6 +1097,8 @@
         "select_camera": "Kies een camera.",
         "cameras_top": "Camera's boven de video",
         "cameras_left": "Camera's naast de video",
+        "all_devices": "Alle apparaten",
+        "device_filter": "Camera's van dit apparaat tonen",
         "pick_day": "Kies een dag",
         "previous_month": "Vorige maand",
         "next_month": "Volgende maand",

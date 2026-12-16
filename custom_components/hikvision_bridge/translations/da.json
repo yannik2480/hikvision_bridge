@@ -1097,6 +1097,8 @@
         "select_camera": "Vælg et kamera.",
         "cameras_top": "Kameraer over videoen",
         "cameras_left": "Kameraer ved siden af videoen",
+        "all_devices": "Alle enheder",
+        "device_filter": "Vis kameraer fra enhed",
         "pick_day": "Vælg en dag",
         "previous_month": "Forrige måned",
         "next_month": "Næste måned",

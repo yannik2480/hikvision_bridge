@@ -1097,6 +1097,8 @@
         "select_camera": "Válassz kamerát.",
         "cameras_top": "Kamerák a videó felett",
         "cameras_left": "Kamerák a videó mellett",
+        "all_devices": "Minden eszköz",
+        "device_filter": "Az eszköz kameráinak megjelenítése",
         "pick_day": "Nap kiválasztása",
         "previous_month": "Előző hónap",
         "next_month": "Következő hónap",
