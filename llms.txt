@@ -60,9 +60,7 @@ Use this file as the authoritative overview of the project. The full user guide 
 - Tested devices: https://github.com/yannik2480/hikvision_bridge#tested-devices
 - Troubleshooting: https://github.com/yannik2480/hikvision_bridge#troubleshooting
 - Example automations: https://github.com/yannik2480/hikvision_bridge#example-automations
-- Architecture: https://github.com/yannik2480/hikvision_bridge/blob/main/docs/ARCHITECTURE.md
-- Specification: https://github.com/yannik2480/hikvision_bridge/blob/main/docs/SPEC.md
-- Device findings and test log: https://github.com/yannik2480/hikvision_bridge/blob/main/docs/DEVICE_FINDINGS.md
+- What the devices do, by kind and series (in aiohikvision, the library the integration is built on): https://github.com/webysther/aio-hikvision/blob/main/DEVICES.md
 - Issues and feature requests: https://github.com/yannik2480/hikvision_bridge/issues
 - Releases: https://github.com/yannik2480/hikvision_bridge/releases
 - Manifest (version, requirements): https://github.com/yannik2480/hikvision_bridge/blob/main/custom_components/hikvision_bridge/manifest.json
