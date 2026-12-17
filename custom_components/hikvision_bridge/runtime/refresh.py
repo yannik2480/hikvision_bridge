@@ -13,19 +13,20 @@ from aiohikvision.isapi.wire.scrub import scrubbed_logger
 from aiohikvision.models.detections import Detection, DetectionState
 from aiohikvision.models.io import Port, PortKind
 from aiohikvision.models.settings import SettingValue
-from aiohikvision.parsers.ids import numeric_id
+from aiohikvision.parsers.ids import numeric_id, seg
 from aiohikvision.parsers.io import SYSTEM_IO, parse_state, parse_states, port_path
 from aiohikvision.parsers.vocabulary import Kind
 from aiohikvision.services.detections import Detections
 from aiohikvision.services.health import DeviceHealth, read_recording, read_status
 from aiohikvision.services.io import IO
 from aiohikvision.services.privacy import Privacy, PrivacyState
-from aiohikvision.services.settings import SOURCES
+from aiohikvision.services.settings import SOURCES, image as image_settings
 from aiohikvision.services.storage import Storage
 from aiohikvision.services.system import System
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from ..const import (
@@ -34,9 +35,10 @@ from ..const import (
     FAST_INTERVAL,
     GRACE_BEFORE_UNAVAILABLE,
 )
+from . import identity
 from .discovery import CLOUD_PATH, cloud_state
 from .faults import BridgeFault
-from .profile import StorageUnit, storage_units
+from .profile import ChannelProfile, ChannelSource, StorageUnit, storage_units
 
 if TYPE_CHECKING:
     from aiohikvision.isapi.wire.link import IsapiLink
@@ -327,7 +329,7 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
             previous = snapshot.image.get(channel.channel_id, {})
             values: dict[str, SettingValue] = {}
             readable = failed = False
-            for source in SOURCES.values():
+            for name, source in SOURCES.items():
                 wanted = keys & {s.key for s in source.settings}
                 if not wanted:
                     continue
@@ -341,10 +343,75 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
                 elif found is not None:
                     readable = True
                     values.update(found)
+                    if name == "image" and link is self._bridge.link:
+                        values.update(
+                            await self._read_image_sections(channel, wanted, found, previous)
+                        )
             if readable or not failed:
                 self._settle("image", snapshot.image, channel.channel_id, True, values or None)
             else:
                 self._settle("image", snapshot.image, channel.channel_id, False, None)
+
+    async def _read_image_sections(
+        self,
+        channel: ChannelProfile,
+        wanted: set[str],
+        found: dict[str, SettingValue],
+        previous: dict[str, SettingValue],
+    ) -> dict[str, SettingValue]:
+        """Settings of a recorder's camera whose section its image document lacks (#126).
+
+        A DS-7732NI-I4 (V4.61.030) offers the supplement light and WDR of its cameras in their
+        capabilities, but leaves both sections out of the image document; each section is then
+        read where it is written. Only sections with an entity in use are asked for: a large
+        recorder would otherwise get hundreds of requests per refresh.
+        """
+        if channel.source is not ChannelSource.PROXY:
+            return {}
+        by_key = image_settings.BY_KEY
+        present = {by_key[key].section for key in found}
+        missing = {
+            by_key[key].section: by_key[key].resource
+            for key in wanted
+            if by_key[key].section not in present and self._setting_in_use(channel, key)
+        }
+        if not missing:
+            return {}
+        link, channel_id = self._bridge.link, channel.channel_id
+        base = image_settings.IMAGE_PATH.format(ch=seg(channel_id))
+        answers = await asyncio.gather(
+            *(
+                self._try_read(link.read_xml(f"{base}/{resource}", optional=True), channel_id)
+                for resource in missing.values()
+            )
+        )
+        values: dict[str, SettingValue] = {}
+        for section, (ok, document) in zip(missing, answers, strict=True):
+            for key in wanted:
+                spec = by_key[key]
+                if spec.section != section:
+                    continue
+                if not ok:
+                    if key in previous:
+                        values[key] = previous[key]
+                    continue
+                for field_path in spec.fields if document is not None else ():
+                    text = document.text(field_path)
+                    if text is not None:
+                        values[key] = SettingValue(field_path, text)
+                        break
+        return values
+
+    def _setting_in_use(self, channel: ChannelProfile, key: str) -> bool:
+        """Whether a setting's entity is on: by default, or because the user enabled it."""
+        setting = channel.image[key].setting
+        if setting.enabled_default:
+            return True
+        registry = er.async_get(self.hass)
+        uid = identity.entity_uid(self._bridge.profile, channel.channel_id, f"image_{key}")
+        entity_id = registry.async_get_entity_id(setting.platform, DOMAIN, uid)
+        entry = registry.async_get(entity_id) if entity_id else None
+        return entry is not None and entry.disabled_by is None
 
     async def _read_health(self, snapshot: Snapshot) -> None:
         bridge = self._bridge

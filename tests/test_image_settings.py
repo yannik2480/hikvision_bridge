@@ -171,6 +171,78 @@ async def test_image_settings_read_and_write_one_section(hass: HomeAssistant, se
     await hass.async_block_till_done()
 
 
+WDR = f"""<?xml version="1.0" encoding="UTF-8"?>
+<WDR {NS}>
+<mode>close</mode>
+</WDR>
+"""
+
+
+async def test_recorder_image_document_without_light_and_wdr(hass: HomeAssistant, serve) -> None:
+    """Sections a recorder leaves out of the image document are read on their own (#126)."""
+    device = _image_device()
+    device.documents[f"{BASE}/capabilities"] = CAPS.replace(
+        "</ImageChannel>", '<WDR><mode opt="open,close">close</mode></WDR></ImageChannel>'
+    )
+    hlc = f"<HLC {NS}>\n<enabled>false</enabled>\n</HLC>\n"
+    device.documents[BASE] = IMAGE.replace(LIGHT.split("?>", 1)[1], "").replace(hlc, "")
+    assert "Light" not in device.documents[BASE]
+    assert "HLC" not in device.documents[BASE]
+    device.documents[f"{BASE}/WDR"] = WDR
+    server = await serve(device)
+    entry = device_entry(server, device)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    mode = _entity_id(hass, entry, "select", "_ch1_image_supplement_light")
+    ir = _entity_id(hass, entry, "number", "_ch1_image_ir_light_brightness")
+    wdr = _entity_id(hass, entry, "select", "_ch1_image_wdr")
+    light = _entity_id(hass, entry, "light", "_ch1_white_light")
+    brightness = _entity_id(hass, entry, "number", "_ch1_image_brightness")
+    assert hass.states.get(mode).state == "irlight"
+    assert float(hass.states.get(ir).state) == 30
+    assert hass.states.get(wdr).state == "close"
+    assert hass.states.get(light).state == "off"
+    assert float(hass.states.get(brightness).state) == 40
+    asked = [path for method, path in device.requests if method == "GET"]
+    # HLC is missing too, but its entity is off by default: not asked for. Nor is a section the
+    # document has.
+    assert f"{BASE}/HLC" not in asked
+    assert f"{BASE}/color" not in asked
+
+    device.writes.clear()
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": wdr, "option": "open"}, blocking=True
+    )
+    method, path, body = device.writes[0]
+    assert (method, path) == ("PUT", f"{BASE}/WDR")
+    assert "<mode>open</mode>" in body
+
+    # A failed read keeps the last value; the other sections go on.
+    device.overrides[f"{BASE}/supplementLight"] = (
+        503,
+        "<x><subStatusCode>busy</subStatusCode></x>",
+    )
+    refresher = entry.runtime_data.refresher
+    refresher.request_full()
+    await refresher.async_refresh()
+    assert hass.states.get(mode).state == "irlight"
+    assert hass.states.get(wdr).state == "open"
+    device.overrides.clear()
+
+    # Once its entity is on, the missing section of a setting is asked for as well.
+    device.documents[f"{BASE}/HLC"] = '<?xml version="1.0"?>' + hlc
+    hlc_switch = _entity_id(hass, entry, "switch", "_ch1_image_hlc")
+    er.async_get(hass).async_update_entity(hlc_switch, disabled_by=None)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(hlc_switch).state == "off"
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
 async def test_linked_channel_device_belongs_to_its_subentry(hass: HomeAssistant, serve) -> None:
     recorder = FakeDevice("nvr")
     recorder_server = await serve(recorder)
