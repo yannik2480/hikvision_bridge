@@ -12,7 +12,6 @@ from aiohikvision.models.streaming import Stream
 from aiohikvision.parsers.io import SYSTEM_IO, parse_state, parse_states, port_path
 from aiohikvision.parsers.streaming import parse_streams
 from aiohikvision.parsers.vocabulary import SWITCHABLE, Kind, canonical
-from aiohikvision.patterns.hikvision import Hikvision
 from aiohikvision.services.intercom.capabilities import read_capabilities
 from aiohikvision.services.intercom.talk import read as read_talk
 from aiohikvision.services.linkage import parse_triggers
@@ -83,11 +82,19 @@ def _stream_spec(stream: Stream) -> StreamSpec:
     )
 
 
-def _streams(hik: Hikvision) -> dict[str, list[StreamSpec]]:
-    result: dict[str, list[StreamSpec]] = defaultdict(list)
-    for camera in hik.cameras:
-        result[str(camera.channel)].extend(_stream_spec(stream) for stream in camera.streams)
-    return result
+async def _listed_streams(device: Device) -> dict[str, list[Stream]]:
+    """The streams of each channel the device lists; channel 1 alone when it lists none.
+
+    Read here, not through the library's ``Hikvision`` object: for a door station that one also
+    reads its touch screen, call buttons, outputs and door names. Nothing here uses them, and
+    one such read the door station fails or leaves unanswered failed the whole setup (#127).
+    """
+    if device.streaming is None:
+        return {}
+    result: dict[str, list[Stream]] = defaultdict(list)
+    for stream in await device.streaming.streams():
+        result[str(stream.id.channel)].append(stream)
+    return dict(sorted(result.items(), key=lambda item: int(item[0]))) or {"1": []}
 
 
 async def _add_relayed_streams(
@@ -117,17 +124,20 @@ async def _read_proxy_online(device: Device, local: dict[str, ChannelProfile]) -
 
 async def discover(device: Device, *, probe_switches: bool = True) -> DeviceProfile:
     """Read the Bridge-specific channel details using the new level-2 and level-3 APIs."""
-    hik = await Hikvision.from_device(device)
-    stream_map = _streams(hik)
+    listed = await _listed_streams(device)
+    stream_map = {
+        channel_id: [_stream_spec(stream) for stream in streams]
+        for channel_id, streams in listed.items()
+    }
     local = {
-        str(camera.channel): ChannelProfile(
-            str(camera.channel),
-            camera.name or device.identity.name,
+        channel_id: ChannelProfile(
+            channel_id,
+            next((stream.name for stream in streams if stream.name), None) or device.identity.name,
             ChannelSource.LOCAL,
             online=True,
-            streams=stream_map.get(str(camera.channel), []),
+            streams=stream_map[channel_id],
         )
-        for camera in hik.cameras
+        for channel_id, streams in listed.items()
     }
     proxy_channels = await device.system.proxy_channels()
     shape = _shape(device, len(proxy_channels), len(local))
