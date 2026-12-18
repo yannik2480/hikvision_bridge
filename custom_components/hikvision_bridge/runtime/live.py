@@ -358,7 +358,11 @@ class _Session:
         }:
             raise LiveError("Unsupported RTSP method")
         if method == "SETUP" and "RTP/AVP/TCP" not in msg.get("Transport").upper():
-            raise LiveError("Encrypted live streaming requires RTSP over TCP")
+            # 461 lets clients that try UDP first (ffmpeg, e.g. HomeKit) retry over TCP.
+            reply = Message("RTSP/1.0 461 Unsupported Transport", [("CSeq", msg.get("CSeq"))])
+            self.local.write(reply.encode())
+            await self.local.drain()
+            return
         target = self.relay.target(uri)
         headers = [(k, v) for k, v in msg.headers if k.lower() not in {"authorization", "host"}]
         if self.signer:

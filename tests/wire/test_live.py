@@ -306,6 +306,41 @@ async def test_non_h264_sdp_passes_through_without_reconnect_error(socket_enable
             await writer.wait_closed()
 
 
+async def test_udp_setup_gets_461_and_tcp_retry_plays(socket_enabled, caplog):
+    # ffmpeg (HomeKit) tries UDP first and falls back to TCP on 461.
+    async with fake_recorder() as (relay, url, requests):
+        reader, writer = await connect(relay)
+        try:
+            assert (await request(reader, writer, "DESCRIBE", url)).line == "RTSP/1.0 200 OK"
+            reply = await request(
+                reader,
+                writer,
+                "SETUP",
+                url + "/trackID=1",
+                2,
+                [("Transport", "RTP/AVP/UDP;unicast;client_port=5000-5001")],
+            )
+            assert reply.line == "RTSP/1.0 461 Unsupported Transport"
+            assert reply.get("CSeq") == "2"
+            assert not any(msg.line.startswith("SETUP ") for msg in requests)
+            reply = await request(
+                reader,
+                writer,
+                "SETUP",
+                url + "/trackID=1",
+                3,
+                [("Transport", "RTP/AVP/TCP;unicast;interleaved=0-1")],
+            )
+            assert reply.line == "RTSP/1.0 200 OK"
+            await request(reader, writer, "PLAY", url, 4)
+            assert payload(await read_message(reader)) == b"\x65" + b"x" * 100
+            assert relay.failure is None
+            assert "requires RTSP over TCP" not in caplog.text
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+
 @pytest.mark.parametrize("repeat_stale", [False, True])
 async def test_stale_nonce_retries_once_per_request(socket_enabled, repeat_stale):
     async with fake_recorder(stale=True, repeat_stale=repeat_stale) as (relay, url, requests):
