@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import urlsplit
 
 from aiohttp import web
@@ -20,6 +21,7 @@ from custom_components.hikvision_bridge.const import (
     DOMAIN,
     EVENT_PATH_BOTH,
     OPT_EVENT_PATH,
+    OPT_TRY_ENCRYPTED_STREAM,
     OPT_WEBHOOK_ID,
     SUBENTRY_CHANNEL_LINK,
 )
@@ -277,9 +279,8 @@ async def test_direct_link_refuses_wrong_camera(hass: HomeAssistant, recorder, s
     assert result["errors"] == {"base": "wrong_camera"}
 
 
-async def _stream_source_of_direct_link(
-    hass: HomeAssistant, entry, serve, extra: dict
-) -> tuple[str, int]:
+async def _direct_link_camera(hass: HomeAssistant, entry, serve, extra: dict) -> tuple[Any, int]:
+    """The main stream camera of channel 1 after linking it to a camera of its own."""
     camera = FakeDevice("camera_g3", password="camera-own-pass")
     server = await serve(camera)
     result = await hass.config_entries.subentries.async_init(
@@ -311,7 +312,14 @@ async def _stream_source_of_direct_link(
         for e in p.entities.values()
     ]
     main = next(e for e in cameras if e.channel_id == "1" and e._stream.rank == 1)
-    return await main.stream_source(), server.port
+    return main, server.port
+
+
+async def _stream_source_of_direct_link(
+    hass: HomeAssistant, entry, serve, extra: dict
+) -> tuple[str, int]:
+    main, port = await _direct_link_camera(hass, entry, serve, extra)
+    return await main.stream_source(), port
 
 
 async def test_direct_link_streams_through_recorder_port_forwarding(
@@ -354,6 +362,53 @@ async def test_direct_link_can_leave_live_stream_on_recorder(
     assert bridge.route("1")[0] is bridge.routes["1"].link
     (link,) = [s for s in entry.subentries.values() if s.subentry_type == SUBENTRY_CHANNEL_LINK]
     assert link.data["stream_source"] == "recorder"
+
+
+async def test_running_stream_follows_channel_to_recorder(
+    hass: HomeAssistant, recorder, serve
+) -> None:
+    """A stream opened on the camera moves to the recorder when the direct link fails."""
+    nvr, entry = recorder
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, OPT_TRY_ENCRYPTED_STREAM: True}
+    )
+    main, port = await _direct_link_camera(hass, entry, serve, {})
+    main.stream = MagicMock()
+    assert f":{port}/" in await main.stream_source()
+    bridge = entry.runtime_data
+    bridge.refresher.async_update_listeners()
+    await hass.async_block_till_done()
+    main.stream.update_source.assert_not_called()
+
+    bridge.report_channel_fault("1", TimeoutError())
+    bridge.refresher.async_update_listeners()
+    bridge.refresher.async_update_listeners()
+    await hass.async_block_till_done()
+    (source,), _ = main.stream.update_source.call_args
+    url = urlsplit(source)
+    assert (url.username, url.password) == (nvr.username, nvr.password)
+    assert f":{port}/" not in source
+    assert source.endswith("/Streaming/Channels/101")
+    assert main.stream.update_source.call_count == 1
+
+
+async def test_running_stream_stops_when_recorder_stream_is_encrypted(
+    hass: HomeAssistant, recorder, serve
+) -> None:
+    """Without the direct link the encrypted recorder stream cannot play: the stream stops."""
+    _, entry = recorder
+    main, _ = await _direct_link_camera(hass, entry, serve, {})
+    stream = MagicMock(stop=AsyncMock())
+    main.stream = stream
+    await main.stream_source()
+    bridge = entry.runtime_data
+    bridge.report_channel_fault("1", TimeoutError())
+    bridge.refresher.async_update_listeners()
+    await hass.async_block_till_done()
+    stream.stop.assert_awaited_once()
+    stream.update_source.assert_not_called()
+    assert main.stream is None
+    assert await main.stream_source() is None
 
 
 async def test_channel_link_changes_reload_without_update_listener(

@@ -68,6 +68,8 @@ class ChannelCamera(BridgeEntity, Camera):
         transport = bridge.entry.options.get(OPT_RTSP_TRANSPORT, RTSP_TCP)
         self.stream_options["rtsp_transport"] = transport
         self._was_playable = self._playable
+        # Where the last stream source pointed (address and stream id), to follow a change.
+        self._source_used: tuple[str, str] | None = None
 
     @property
     def _decryption_code(self) -> str | None:
@@ -114,14 +116,42 @@ class ChannelCamera(BridgeEntity, Camera):
 
     @callback
     def _on_refresh(self) -> None:
-        if self._playable == self._was_playable:
-            return
-        self._was_playable = self._playable
-        self.hass.async_create_task(self._async_playable_changed())
+        if self._playable != self._was_playable:
+            self._was_playable = self._playable
+            self.hass.async_create_task(self._async_playable_changed())
+        elif self._source_moved():
+            self.hass.async_create_task(self._async_follow_source())
 
     async def _async_playable_changed(self) -> None:
+        if not self._playable and self.stream is not None:
+            # Its source is gone (the direct link failed, the recorder's stream is encrypted).
+            stream, self.stream = self.stream, None
+            self._source_used = None
+            await stream.stop()
         await self.async_refresh_providers(write_state=False)
         self.async_write_ha_state()
+
+    def _source_key(self) -> tuple[str, str]:
+        link, stream_id, _ = self._live_source()
+        return link.endpoint.base, stream_id
+
+    def _source_moved(self) -> bool:
+        """A running stream still reads a source the channel no longer uses.
+
+        Home Assistant asks for the source once, when it opens the stream, and keeps retrying
+        that address. When the direct camera link fails later, the channel moves to the
+        recorder, but the stream would stay on the camera that does not answer.
+        """
+        if self.stream is None or self._source_used is None or not self._playable:
+            return False
+        return self._source_key() != self._source_used
+
+    async def _async_follow_source(self) -> None:
+        self._source_used = self._source_key()  # a refresh before the source is ready: once
+        source = await self.stream_source()
+        if source and self.stream is not None:
+            _LOGGER.debug("Stream of channel %s moves to its new source", self.channel_id)
+            self.stream.update_source(source)
 
     def _source(self) -> tuple[IsapiLink, str, dict]:
         """Link, stream id and credentials to use (direct camera link if configured)."""
@@ -147,6 +177,7 @@ class ChannelCamera(BridgeEntity, Camera):
         if not self._playable:
             return None
         link, stream_id, data = self._live_source()
+        self._source_used = (link.endpoint.base, stream_id)
         if link is self.bridge.link:
             port = (
                 self.bridge.entry.options.get(OPT_RTSP_PORT)
