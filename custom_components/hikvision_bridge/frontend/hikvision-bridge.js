@@ -223,6 +223,13 @@ function needsSoundConversion(camera, level) {
   return Boolean(codec) && /g\.?7\d\d|pcm|mp2/i.test(codec);
 }
 
+// G.711 (PCMU, PCMA) is a WebRTC codec, so Home Assistant's WebRTC passes it on unchanged:
+// those cameras try WebRTC first and get the converted picture only when it fails (#132).
+function webrtcKeepsSound(camera, level) {
+  const codec = camera.audio_codec && camera.audio_codec[level === "low" ? 2 : 1];
+  return Boolean(codec) && /g\.?711/i.test(codec);
+}
+
 let hlsLoader;
 function loadHls() {
   if (window.Hls) return Promise.resolve(window.Hls);
@@ -1327,15 +1334,19 @@ class Player {
       const shown = camera.live[level] ? level : camera.live.high ? "high" : "low";
       // A sound format Home Assistant drops goes straight to the converted picture, before
       // WebRTC too: a silent WebRTC picture would play for a few seconds and then be replaced.
-      if (needsSoundConversion(camera, shown)) {
+      // G.711 keeps its sound over WebRTC, so it converts only when WebRTC fails, before HLS.
+      const convert = needsSoundConversion(camera, shown);
+      const rtcFirst = convert && !hlsOnly && webrtcKeepsSound(camera, shown);
+      const converted = async () => {
         this.level = shown;
         this.camera = camera;
         if (await this._liveSound(token)) {
           if (token === this.token) this.host.update();
-          return;
+          return true;
         }
-        if (token !== this.token) return;
-      }
+        return token !== this.token;
+      };
+      if (convert && !rtcFirst && (await converted())) return;
       if (!hlsOnly && (await this._webrtc(camera, level, entity, token))) {
         if (token === this.token) {
           this.level = shown;
@@ -1347,6 +1358,7 @@ class Player {
         return;
       }
       if (token !== this.token) return;
+      if (rtcFirst && (await converted())) return;
       this.level = shown;
       this.camera = camera;
       const { url } = await this.host.hass.callWS({ type: "camera/stream", entity_id: entity, format: "hls" });

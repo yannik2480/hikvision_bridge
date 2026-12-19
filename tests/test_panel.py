@@ -1479,32 +1479,49 @@ def test_recorded_time_shown_stays_within_the_session() -> None:
 
 
 @pytest.mark.parametrize(
-    ("codec", "converted"),
+    ("codec", "converted", "webrtc_first"),
     [
-        ("G.711ulaw", True),
-        ("G.711alaw", True),
-        ("G.722.1", True),
-        ("G.726", True),
-        ("G.729a", True),
-        ("PCM", True),
-        ("ADPCM", True),
-        ("MP2L2", True),
-        ("AAC", False),
-        ("MP3", False),
-        ("OPUS", False),
-        ("UNKOWN", False),
-        ("UNKNOWN", False),
+        ("G.711ulaw", True, True),
+        ("G.711alaw", True, True),
+        ("G.722.1", True, False),
+        ("G.726", True, False),
+        ("G.729a", True, False),
+        ("PCM", True, False),
+        ("ADPCM", True, False),
+        ("MP2L2", True, False),
+        ("AAC", False, False),
+        ("MP3", False, False),
+        ("OPUS", False, False),
+        ("UNKOWN", False, False),
+        ("UNKNOWN", False, False),
     ],
 )
-def test_live_sound_conversion_by_codec(codec: str, converted: bool) -> None:
-    """Only codecs Home Assistant drops skip WebRTC; "UNKOWN" (old recorders' AAC) tries it."""
+def test_live_sound_conversion_by_codec(codec: str, converted: bool, webrtc_first: bool) -> None:
+    """Only codecs Home Assistant drops get the converted picture; "UNKOWN" (old recorders'
+    AAC) tries WebRTC. G.711 is a WebRTC codec: it tries WebRTC first too (#132)."""
     script = PANEL_SCRIPT.read_text(encoding="utf-8")
     check = script[script.index("function needsSoundConversion(") :]
     pattern = check[check.index("&& /") + 4 : check.index("/i.test(codec)")]
     assert bool(re.search(pattern, codec, re.IGNORECASE)) is converted
+    keeps = script[script.index("function webrtcKeepsSound(") :]
+    pattern = keeps[keeps.index("&& /") + 4 : keeps.index("/i.test(codec)")]
+    assert bool(re.search(pattern, codec, re.IGNORECASE)) is webrtc_first
     live = script[script.index("  async _live(camera, level, hlsOnly = false) {") :]
     live = live[: live.index("\n  }\n")]
     assert "if (this.host.hasAudio === false) this._liveSound(token);" in live
+
+
+def test_g711_tries_webrtc_before_the_converted_picture() -> None:
+    """G.711 cameras open over WebRTC like silent ones; the converted picture comes only
+    when WebRTC fails, and still before HLS, which drops the sound (#132)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    live = _method(script, "  async _live(camera, level, hlsOnly = false) {")
+    assert "const rtcFirst = convert && !hlsOnly && webrtcKeepsSound(camera, shown);" in live
+    first = live.index("if (convert && !rtcFirst && (await converted())) return;")
+    webrtc = live.index("await this._webrtc(camera, level, entity, token)")
+    after = live.index("if (rtcFirst && (await converted())) return;")
+    hls = live.index('format: "hls"')
+    assert first < webrtc < after < hls
 
 
 def _method(script: str, head: str) -> str:
