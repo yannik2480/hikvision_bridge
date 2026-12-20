@@ -171,20 +171,32 @@ async def discover(device: Device, *, probe_switches: bool = True) -> DeviceProf
         )
 
     triggers = parse_triggers(await device.link.read_xml("/ISAPI/Event/triggers", optional=True))
+    advertised = (
+        {
+            str(channel_id): set(event_types)
+            for channel_id, event_types in (await device.events.channel_capabilities()).items()
+        }
+        if device.events is not None
+        else {}
+    )
     for channel in local.values():
-        channel.raw_kinds = {
-            trigger.raw_type for trigger in triggers if trigger.channel_id == channel.channel_id
-        }
-        channel.kinds = {
-            trigger.kind for trigger in triggers if trigger.channel_id == channel.channel_id
-        }
-    if device.events is not None:
-        for channel_id, event_types in (await device.events.channel_capabilities()).items():
-            if any(canonical(event_type) is Kind.ANPR for event_type in event_types):
-                local.setdefault(
-                    str(channel_id),
-                    ChannelProfile(str(channel_id), f"Camera {channel_id}", ChannelSource.PROXY),
-                ).kinds.add(Kind.ANPR)
+        if triggers:
+            channel.raw_kinds = {
+                trigger.raw_type for trigger in triggers if trigger.channel_id == channel.channel_id
+            }
+            channel.kinds = {
+                trigger.kind for trigger in triggers if trigger.channel_id == channel.channel_id
+            }
+        else:
+            # Some cameras without storage fail on the trigger list (HTTP 500) and still say
+            # which events each channel has, which is where 0.9.26 read them from (#128).
+            channel.raw_kinds = advertised.get(channel.channel_id, set())
+            channel.kinds = {canonical(raw) for raw in channel.raw_kinds} - {Kind.OTHER}
+    for channel_id, event_types in advertised.items():
+        if any(canonical(event_type) is Kind.ANPR for event_type in event_types):
+            local.setdefault(
+                channel_id, ChannelProfile(channel_id, f"Camera {channel_id}", ChannelSource.PROXY)
+            ).kinds.add(Kind.ANPR)
 
     ports = await device.io.ports() if device.io is not None else ()
     inputs: dict[str, BridgePort] = {}
