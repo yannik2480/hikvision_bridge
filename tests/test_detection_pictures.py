@@ -1,0 +1,202 @@
+"""Pictures of single detections in the clip list: read from the recorder's picture track (#133)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+import re
+from types import SimpleNamespace
+
+from aiohikvision.parsers.media import SEARCH
+from aiohttp import ClientSession, web
+from homeassistant.components.http import KEY_HASS
+from homeassistant.core import HomeAssistant
+
+from custom_components.hikvision_bridge import views
+from custom_components.hikvision_bridge.runtime import pictures
+from custom_components.hikvision_bridge.views import DetectionPictureView
+from tests.model.test_recordings import match, result
+from tests.test_panel import PANEL_SCRIPT, _method, _setup
+
+PICTURE_PATH = "/picture/Streaming/tracks/103/"
+JPEG = b"\xff\xd8\xff\xe0near\xff\xd9"
+
+
+def _picture_item(moment_on_device: datetime, name: str) -> str:
+    """A search match of a picture, the way recorders list them (an http address)."""
+    stamp = f"{moment_on_device:%Y%m%dT%H%M%SZ}"
+    return (
+        "<searchMatchItem><trackID>103</trackID><timeSpan>"
+        f"<startTime>{moment_on_device:%Y-%m-%dT%H:%M:%SZ}</startTime>"
+        f"<endTime>{moment_on_device:%Y-%m-%dT%H:%M:%SZ}</endTime></timeSpan>"
+        "<mediaSegmentDescriptor><contentType>picture</contentType><codecType>jpeg</codecType>"
+        f"<playbackURI>http://192.0.2.10/picture/Streaming/tracks/103/?starttime={stamp}"
+        f"&amp;endtime={stamp}&amp;name={name}&amp;size=10</playbackURI>"
+        "<lockStatus>unlock</lockStatus><name></name></mediaSegmentDescriptor><metadataMatches>"
+        "<metadataDescriptor>recordType.meta.hikvision.com/timing</metadataDescriptor>"
+        "</metadataMatches></searchMatchItem>"
+    )
+
+
+def _searcher(*, with_pictures: bool = True, video: list[str] | None = None):
+    """Answers picture searches (track 103) with two pictures near the span's start."""
+    searches: list[str] = []
+
+    def respond(_method: str, body: str) -> web.Response:
+        track = re.search(r"<trackID>(\d+)</trackID>", body)[1]
+        start = datetime.strptime(
+            re.search(r"<startTime>([^<]+)</startTime>", body)[1], "%Y-%m-%dT%H:%M:%SZ"
+        ).replace(tzinfo=UTC)
+        if track != "103":
+            return web.Response(text=result(video or [], "OK"), content_type="application/xml")
+        searches.append(body)
+        items = (
+            [
+                _picture_item(start + timedelta(seconds=1), "near"),
+                _picture_item(start + timedelta(seconds=9), "far"),
+            ]
+            if with_pictures
+            else []
+        )
+        return web.Response(text=result(items, "OK"), content_type="application/xml")
+
+    respond.searches = searches
+    return respond
+
+
+async def _get(hass: HomeAssistant, view: DetectionPictureView, entry_id: str, at: str):
+    request = SimpleNamespace(app={KEY_HASS: hass})
+    return await view.get(request, entry_id, "1", "card", at)
+
+
+def _moment(ago: timedelta) -> str:
+    return str(int((datetime.now(UTC) - ago).timestamp()))
+
+
+def test_picture_track_beside_the_video_tracks() -> None:
+    assert pictures.picture_track("101") == "103"
+    assert pictures.picture_track("102") == "103"
+    assert pictures.picture_track("3301") == "3303"
+    assert pictures.picture_track("103") is None
+    assert pictures.picture_track("main") is None
+
+
+def test_only_picture_addresses_are_read() -> None:
+    path = pictures.picture_path(
+        "http://192.0.2.10/picture/Streaming/tracks/103/?starttime=20261219T094013Z"
+        "&amp;endtime=20261219T094013Z&amp;name=ch00001_0101&amp;size=104266"
+    )
+    assert path == (
+        "/picture/Streaming/tracks/103/?starttime=20261219T094013Z"
+        "&endtime=20261219T094013Z&name=ch00001_0101&size=104266"
+    )
+    # A video file, another resource of the device or a strange query is no picture.
+    assert pictures.picture_path("rtsp://192.0.2.10/Streaming/tracks/101/?starttime=x") is None
+    assert pictures.picture_path("http://192.0.2.10/ISAPI/Security/users?x=1") is None
+    assert pictures.picture_path("http://192.0.2.10/picture/Streaming/tracks/103/?a=<b>") is None
+
+
+async def test_picture_closest_to_the_detection(hass: HomeAssistant, serve) -> None:
+    device, entry = await _setup(hass, serve)
+    searcher = _searcher()
+    device.responders[SEARCH] = searcher
+    device.responders[PICTURE_PATH] = lambda _m, _b: web.Response(
+        body=JPEG, content_type="image/jpeg"
+    )
+    view = DetectionPictureView()
+    at = _moment(timedelta(hours=1))
+    first = await _get(hass, view, entry.entry_id, at)
+    assert first.status == 200
+    assert first.body == JPEG
+    assert first.content_type == "image/jpeg"
+    read = [path for method, path in device.requests if path.startswith(PICTURE_PATH)]
+    assert len(read) == 1
+    assert "name=near" in read[0]
+    # Asked again, the picture comes from the cache: no new search, no new read.
+    again = await _get(hass, view, entry.entry_id, at)
+    assert again.body == JPEG
+    assert len(searcher.searches) == 1
+    assert len([p for _m, p in device.requests if p.startswith(PICTURE_PATH)]) == 1
+
+
+async def test_moment_without_picture(hass: HomeAssistant, serve) -> None:
+    device, entry = await _setup(hass, serve)
+    searcher = _searcher(with_pictures=False)
+    device.responders[SEARCH] = searcher
+    view = DetectionPictureView()
+    # Long past: the device has none there for good, which is remembered.
+    past = _moment(timedelta(hours=1))
+    for _ in range(2):
+        assert (await _get(hass, view, entry.entry_id, past)).status == 404
+    assert len(searcher.searches) == 1
+    # Just now: the picture may not be stored yet, so it is asked again next time.
+    recent = _moment(timedelta(seconds=3))
+    for _ in range(2):
+        assert (await _get(hass, view, entry.entry_id, recent)).status == 404
+    assert len(searcher.searches) == 3
+
+
+async def test_device_without_picture_search_is_left_alone(hass: HomeAssistant, serve) -> None:
+    device, entry = await _setup(hass, serve)
+    device.responders[SEARCH] = lambda _m, _b: web.Response(
+        status=500,
+        text="<ResponseStatus><statusCode>6</statusCode><subStatusCode>deviceError</subStatusCode></ResponseStatus>",
+        content_type="application/xml",
+    )
+    view = DetectionPictureView()
+    assert (await _get(hass, view, entry.entry_id, _moment(timedelta(hours=1)))).status == 404
+    assert not view._cache
+    searches = sum(1 for method, path in device.requests if path == SEARCH)
+    assert (await _get(hass, view, entry.entry_id, _moment(timedelta(hours=2)))).status == 404
+    assert sum(1 for method, path in device.requests if path == SEARCH) == searches
+
+
+async def test_bad_moment_or_channel(hass: HomeAssistant, serve) -> None:
+    _, entry = await _setup(hass, serve)
+    view = DetectionPictureView()
+    request = SimpleNamespace(app={KEY_HASS: hass})
+    assert (await view.get(request, entry.entry_id, "1", "card", "abc")).status == 404
+    assert (await view.get(request, entry.entry_id, "1", "card", "1" * 20)).status == 404
+    assert (
+        await view.get(request, entry.entry_id, "9", "card", _moment(timedelta()))
+    ).status == 404
+    assert (await view.get(request, "nope", "1", "card", _moment(timedelta()))).status == 404
+
+
+async def test_detection_pictures_need_a_login(
+    hass: HomeAssistant, serve, hass_client_no_auth
+) -> None:
+    _, entry = await _setup(hass, serve)
+    client: ClientSession = await hass_client_no_auth()
+    path = views.DETECTION_PICTURE_URL.format(
+        entry_id=entry.entry_id, channel_id="1", source="card", at=_moment(timedelta(hours=1))
+    )
+    assert (await client.get(path)).status == 401
+
+
+def test_clip_list_has_a_clip_per_detection() -> None:
+    """Continuous recordings give one clip per detection, shown by the device's picture (#133)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    clip_list = _method(script, "function clipListOf(recordings, events) {")
+    assert 'clip.kind === "continuous"' in clip_list
+    assert "ev.start - DETECTION_BEFORE" in clip_list
+    assert "Math.max(ev.start, ev.end) + DETECTION_AFTER" in clip_list
+    assert "if (last && start <= last.end)" in clip_list
+    render = _method(script, "  _renderClips(force = false) {")
+    assert "clipListOf(this.data.recordings, this._shownEvents())" in render
+    assert "/detection_picture/${base}/${Math.floor(clip.at / 1000)}" in render
+    assert "/thumbnail/${base}/${clip.token}" in render
+    # A detection's clip goes on to the next clip at its end, only when played across it.
+    frame = _method(script, "  _frame() {")
+    assert "this._nextDetection(this.player.position);" in frame
+    step = _method(script, "  _nextDetection(position) {")
+    assert "position - last > 2000" in step
+    assert "c.at != null && last < c.end && position >= c.end" in step
+    toggle = _method(script, "  toggleEvent(kind) {")
+    assert "this._renderClips();" in toggle
+
+
+def test_video_search_items_are_no_pictures() -> None:
+    """A video match on the picture track (some devices) is not read as a picture."""
+    item = match(datetime(2026, 12, 19, 9, tzinfo=UTC), 1, "timing", "v", track="103")
+    uri = re.search(r"<playbackURI>([^<]+)</playbackURI>", item)[1]
+    assert pictures.picture_path(uri) is None

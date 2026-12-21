@@ -176,6 +176,39 @@ function clipsOf(recordings) {
   return clips;
 }
 
+// A card of detections in a continuous recording starts this long before the first one and
+// ends this long after the last one (#133).
+const DETECTION_BEFORE = 5e3;
+const DETECTION_AFTER = 10e3;
+
+// Clips of the clip list: the clips of clipsOf, but a continuous recording with detections in
+// it gives one clip per detection instead of one for hours (#133). Detections whose clips would
+// overlap share one. Each such clip is shown by the picture the recorder kept at its first
+// detection ("at"); continuous stretches without detections stay one clip.
+function clipListOf(recordings, events) {
+  const clips = [];
+  const sorted = [...events].sort((a, b) => a.start - b.start);
+  for (const clip of clipsOf(recordings)) {
+    const inside = clip.kind === "continuous" ? sorted.filter((ev) => ev.start < clip.end && ev.end >= clip.start) : [];
+    if (!inside.length) {
+      clips.push(clip);
+      continue;
+    }
+    let last = null;
+    for (const ev of inside) {
+      const start = Math.max(clip.start, ev.start - DETECTION_BEFORE);
+      const end = Math.min(clip.end, Math.max(ev.start, ev.end) + DETECTION_AFTER);
+      if (last && start <= last.end) {
+        last.end = Math.max(last.end, end);
+        continue;
+      }
+      last = { start, end, kind: clip.kind, token: clip.token, at: Math.max(clip.start, ev.start) };
+      clips.push(last);
+    }
+  }
+  return clips;
+}
+
 // The view of the timeline area the user chose last: the timeline or the clip list.
 const VIEW_KEY = `${DOMAIN}.view`;
 function savedView() {
@@ -2338,6 +2371,8 @@ class Viewer {
     this.timeline.events = this._shownEvents();
     this.timeline.draw();
     this._legend();
+    // Detections switched off in the legend get no clip of their own either.
+    this._renderClips();
   }
 
   // The recordings of the day joined into clips, as the clip list shows them.
@@ -2594,15 +2629,20 @@ class Viewer {
       [...new Set(this.data.events.filter((ev) => ev.start < clip.end && ev.end >= clip.start).map((ev) => ev.kind))].sort(
         (a, b) => eventRank(b) - eventRank(a),
       );
-    this._clips = camera && source
-      ? clipsOf(this.data.recordings).map((clip) => ({
+    const base = camera && source ? `${camera.entry_id}/${camera.channel_id}/${source}` : "";
+    this._clips = base
+      ? clipListOf(this.data.recordings, this._shownEvents()).map((clip) => ({
           ...clip,
           events: eventKinds(clip),
-          thumb: `/api/${DOMAIN}/thumbnail/${camera.entry_id}/${camera.channel_id}/${source}/${clip.token}`,
+          // A detection's card shows the picture the device kept then, else the file's first picture.
+          thumb:
+            clip.at != null
+              ? `/api/${DOMAIN}/detection_picture/${base}/${Math.floor(clip.at / 1000)}`
+              : `/api/${DOMAIN}/thumbnail/${base}/${clip.token}`,
         }))
       : [];
-    const signature = `${camera ? `${camera.entry_id}/${camera.channel_id}/${source}` : ""}#${this._clips
-      .map((c) => `${c.start}|${c.end}|${c.kind}|${c.token}|${c.events.join(",")}`)
+    const signature = `${base}#${this._clips
+      .map((c) => `${c.start}|${c.end}|${c.kind}|${c.token}|${c.at ?? ""}|${c.events.join(",")}`)
       .join(";")}`;
     if (!force && signature === this._clipSignature) return;
     this._clipSignature = signature;
@@ -2666,6 +2706,20 @@ class Viewer {
     } catch (_err) {
       card.classList.add("failed");
     }
+  }
+
+  // In the clip list the clip of a detection goes on to the next clip once it has played to its
+  // end, over the continuous recording between them in which nothing was detected (#133). Only
+  // when the video plays across the end: a jump past it stays where it went.
+  _nextDetection(position) {
+    const last = this._clipPosition;
+    this._clipPosition = position;
+    if (position == null || last == null || this.mode !== "playback" || this.video.paused || this._target) return;
+    if (position < last || position - last > 2000) return;
+    const ended = this._clips.find((c) => c.at != null && last < c.end && position >= c.end);
+    if (!ended) return;
+    const next = this._clips.find((c) => c.start >= ended.end);
+    if (next && next.start > position + 1000) this.seek(new Date(next.start));
   }
 
   // Highlights the clip the playhead is in.
@@ -3145,7 +3199,10 @@ class Viewer {
     if (!this.timeline.followPlayhead && this.timeline.span < DAY && performance.now() - this.timeline.touched > FOLLOW_RESUME) {
       this.timeline.followPlayhead = true;
     }
-    if (this.view === "clips") this._markClip(this.player.position ?? this.timeline.playhead);
+    if (this.view === "clips") {
+      this._markClip(this.player.position ?? this.timeline.playhead);
+      this._nextDetection(this.player.position);
+    }
     const target = this._target;
     // Reading the position also sets the player's base, which a pending seek waits for.
     // Without this read, a seek from a timeline click never finished and the playhead stuck.

@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, PLAYBACK_H264, PLAYBACK_MP4, PLAYBACK_SEEKABLE
-from .runtime import playback as playback_module, recordings, sessions, spool, vod
+from .runtime import pictures, playback as playback_module, recordings, sessions, spool, vod
 from .runtime.bridge import DeviceBridge
 from .runtime.faults import BridgeFault
 from .runtime.playback import (
@@ -40,6 +40,11 @@ _LOGGER = scrubbed_logger(__name__)
 
 RECORDING_URL = "/api/hikvision_bridge/recording/{entry_id}/{channel_id}/{source}/{fmt}/{token}"
 THUMBNAIL_URL = "/api/hikvision_bridge/thumbnail/{entry_id}/{channel_id}/{source}/{token}"
+# Picture the device kept at a moment (seconds since 1970), for a detection's card (#133).
+DETECTION_PICTURE_URL = (
+    "/api/hikvision_bridge/detection_picture/{entry_id}/{channel_id}/{source}/{at}"
+)
+_MOMENT = re.compile(r"^[0-9]{9,11}$")
 _PLAYBACK_URI = re.compile(r"^rtsp://[^/\s]+/Streaming/tracks/\d+/?\?[^\s<>]*$", re.IGNORECASE)
 THUMBNAIL_CACHE = 256
 # Formats streamed as fragmented MP4, whose header gets the length (see DurationStamp).
@@ -467,6 +472,48 @@ class ThumbnailView(HomeAssistantView):
         )
 
 
+class DetectionPictureView(ThumbnailView):
+    """Picture the device kept closest to a moment, for the card of a detection (#133).
+
+    Cached like the first pictures of files; a moment the device has no picture of is
+    remembered once its pictures would be stored, failures that may pass are not.
+    """
+
+    url = DETECTION_PICTURE_URL
+    name = "api:hikvision_bridge:detection_picture"
+
+    async def get(  # type: ignore[override]
+        self, request: web.Request, entry_id: str, channel_id: str, source: str, at: str
+    ) -> web.Response:
+        hass = request.app[KEY_HASS]
+        key = f"{entry_id}/{channel_id}/{source}/{at}"
+        found = _find_source(hass, entry_id, channel_id, source)
+        if not _MOMENT.match(at) or found is None:
+            return web.Response(status=404)
+        if (cached := self._cache.get(key)) is not None:
+            self._cache.move_to_end(key)
+            if not cached:
+                return web.Response(status=404)
+            return web.Response(
+                body=cached, content_type="image/jpeg", headers={"Cache-Control": "max-age=86400"}
+            )
+        _, playback = found
+        moment = dt_util.utc_from_timestamp(int(at))
+        try:
+            async with asyncio.timeout(THUMBNAIL_TIMEOUT), self._gate:
+                image = await pictures.picture_at(playback.link, playback.track, moment)
+        except TimeoutError:
+            image = None
+        if image is None:
+            return web.Response(status=404)
+        self._remember(key, image)
+        if not image:
+            return web.Response(status=404)
+        return web.Response(
+            body=image, content_type="image/jpeg", headers={"Cache-Control": "max-age=86400"}
+        )
+
+
 class SessionView(HomeAssistantView):
     """Playlist and segments of a playback session.
 
@@ -573,5 +620,6 @@ def _abort(request: web.Request) -> None:
 def async_register_views(hass: HomeAssistant) -> None:
     hass.http.register_view(RecordingView())
     hass.http.register_view(ThumbnailView())
+    hass.http.register_view(DetectionPictureView())
     hass.http.register_view(SessionView())
     hass.http.register_view(VodView())

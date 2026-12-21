@@ -58,7 +58,16 @@ from ..const import (
     STREAM_SOURCE_RECORDER,
     SUBENTRY_CHANNEL_LINK,
 )
-from . import access, door_contacts, event_log, identity, ptz_proxy, raw_events, recordings
+from . import (
+    access,
+    door_contacts,
+    event_log,
+    identity,
+    pictures,
+    ptz_proxy,
+    raw_events,
+    recordings,
+)
 from .faults import BridgeFault
 from .hookin import webhook_wanted
 from .live import LiveRelay
@@ -738,6 +747,7 @@ class DeviceBridge:
         for link in (self.link, *(route.link for route in self.routes.values())):
             recordings.forget(link)
             event_log.forget(link)
+            pictures.forget(link)
 
     # --------------------------------------------------------- reporting
 
