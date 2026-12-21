@@ -1,5 +1,7 @@
 pytest-homeassistant-custom-component==0.13.373
 ruff==0.15.0
 PyTurboJPEG==1.8.0
+# habluetooth 10 drops recover_adapter, which the test plugin patches
+habluetooth<10
 # Requirement of the integration (manifest.json), not installed by the test harness
 aiohikvision[isapi,crypto]>=0.2.6,<=0.2.11
