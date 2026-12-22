@@ -1656,3 +1656,17 @@ def test_camera_list_can_show_one_device() -> None:
     assert "localStorage.setItem(DEVICE_KEY, device)" in panel
     # .cam sets display, which would win over the hidden attribute.
     assert ".cam[hidden], .device-filter[hidden] { display: none; }" in panel
+
+
+def test_clip_list_can_be_resized() -> None:
+    """The zoom buttons size the pictures of the clip list, its edge its height (#135)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    assert "minmax(min(var(--hb-clip-size, 150px), 100%), 1fr)" in script
+    assert "height: var(--hb-clips-height, 200px)" in script
+    assert "this._zoomView(1);" in script
+    assert "this._zoomView(-1);" in script
+    # Both stay usable by keyboard and are kept in the browser.
+    assert 'class="splitter" role="separator" aria-orientation="horizontal" tabindex="0"' in script
+    assert "ArrowUp: 24, ArrowDown: -24" in script
+    assert "rememberNumber(CLIP_SIZE_KEY, this._clipSize)" in script
+    assert "rememberNumber(CLIPS_HEIGHT_KEY" in script

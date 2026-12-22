@@ -218,6 +218,29 @@ function savedView() {
     return "timeline"; // storage blocked (private window): the default view
   }
 }
+// Widths of the pictures in the clip list; the zoom buttons step through them there (#135).
+const CLIP_SIZES = [110, 150, 210, 290, 400];
+const CLIP_SIZE_DEFAULT = 1;
+const CLIP_SIZE_KEY = `${DOMAIN}.clip-size`;
+// Height of the clip list in the panel, set by dragging its upper edge (#135).
+const CLIPS_HEIGHT_KEY = `${DOMAIN}.clips-height`;
+const CLIPS_HEIGHT_MIN = 120;
+function savedNumber(key, valid, fallback) {
+  try {
+    const stored = localStorage.getItem(key);
+    const value = Number(stored);
+    return stored != null && valid(value) ? value : fallback;
+  } catch (_err) {
+    return fallback;
+  }
+}
+function rememberNumber(key, value) {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch (_err) {
+    // not remembered
+  }
+}
 // A recorder without pictures of its detections is not asked for more after this many misses.
 const PICTURE_MISSES = 3;
 
@@ -663,9 +686,10 @@ const STYLE = `
   .hint { font-size: 12px; color: var(--hb-muted); padding: 0 12px 4px; }
   .view-switch { flex: none; }
   .view-switch button { font-size: 13px; }
-  .clips { height: 200px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; align-content: start; padding: 4px 12px 8px; background: var(--hb-surface); }
+  /* The upper edge of the clip list; only the panel has a height to share out. */
+  .splitter { display: none; }
+  .clips { height: 200px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--hb-clip-size, 150px), 100%), 1fr)); gap: 8px; align-content: start; padding: 4px 12px 8px; background: var(--hb-surface); }
   .clips[hidden] { display: none; }
-  .zoom[hidden] { display: none; }
   .clip-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; color: inherit; }
   .clip-card .thumb { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-radius: 6px; box-sizing: border-box; }
   .clip-card:hover .thumb { outline: 2px solid color-mix(in srgb, var(--hb-accent) 50%, transparent); }
@@ -1913,6 +1937,7 @@ class Viewer {
           <div class="overlay"></div>
           <div class="ptz" hidden></div>
         </div>
+        <div class="splitter" role="separator" aria-orientation="horizontal" tabindex="0" hidden></div>
         <div class="clip" hidden><span class="clip-at">0:00</span><input type="range" min="0" max="1" step="0.1" value="0"><span class="clip-length">0:00</span></div>
         <div class="controls">
           <!-- 1. playback controls -->
@@ -2019,7 +2044,9 @@ class Viewer {
     for (const type of ["wheel", "touchstart", "touchmove", "pointerdown"]) {
       root.querySelector(".clips").addEventListener(type, () => (this._clipsTouched = performance.now()), { passive: true });
     }
+    this._clipSize = savedNumber(CLIP_SIZE_KEY, (v) => v in CLIP_SIZES, CLIP_SIZE_DEFAULT);
     this._pictureMisses = new Map(); // camera and source -> misses in a row, -1 once it had one
+    this._splitter(root.querySelector(".splitter"));
     this.view = savedView();
     this._clips = [];
     this._clipSignature = null;
@@ -2057,6 +2084,63 @@ class Viewer {
       this.update();
     });
     this._label();
+  }
+
+  // Dragging the upper edge of the clip list (or the arrow keys on it) shares out the height
+  // between the video and the list; the height is remembered in this browser (#135).
+  _splitter(bar) {
+    const box = this.root.querySelector(".clips");
+    const apply = (height) => {
+      const wanted = Math.round(Math.max(CLIPS_HEIGHT_MIN, height));
+      box.style.setProperty("--hb-clips-height", `${wanted}px`);
+      return wanted;
+    };
+    const saved = savedNumber(CLIPS_HEIGHT_KEY, (v) => v >= CLIPS_HEIGHT_MIN, 0);
+    if (saved) apply(saved);
+    // The list may show less than asked for (small window): what it shows is what counts.
+    const keep = () => rememberNumber(CLIPS_HEIGHT_KEY, apply(box.offsetHeight));
+    let from = null;
+    bar.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      e.preventDefault();
+      bar.setPointerCapture(e.pointerId);
+      from = { y: e.clientY, height: box.offsetHeight };
+    });
+    bar.addEventListener("pointermove", (e) => {
+      if (from) apply(from.height + from.y - e.clientY);
+    });
+    for (const type of ["pointerup", "pointercancel"]) {
+      bar.addEventListener(type, () => {
+        if (from) keep();
+        from = null;
+      });
+    }
+    bar.addEventListener("keydown", (e) => {
+      const step = { ArrowUp: 24, ArrowDown: -24 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      apply(box.offsetHeight + step);
+      keep();
+    });
+  }
+
+  // The zoom buttons change the timeline, or the size of the pictures in the clip list (#135).
+  _zoomView(direction) {
+    if (this.view !== "clips") {
+      this.timeline.zoom(direction);
+      return;
+    }
+    this._clipSize = Math.min(CLIP_SIZES.length - 1, Math.max(0, this._clipSize + direction));
+    rememberNumber(CLIP_SIZE_KEY, this._clipSize);
+    this._showClipSize();
+    this._markClip(this.player.position ?? this.timeline.playhead, true);
+  }
+
+  _showClipSize() {
+    const clips = this.view === "clips";
+    this.root.querySelector(".clips").style.setProperty("--hb-clip-size", `${CLIP_SIZES[this._clipSize]}px`);
+    this.root.querySelector('[data-action="zoom-in"]').disabled = clips && this._clipSize === CLIP_SIZES.length - 1;
+    this.root.querySelector('[data-action="zoom-out"]').disabled = clips && this._clipSize === 0;
   }
 
   destroy() {
@@ -2270,6 +2354,7 @@ class Viewer {
       button.title = t(`view_${view}`);
       button.setAttribute("aria-label", t(`view_${view}`));
     }
+    this.root.querySelector(".splitter").setAttribute("aria-label", t("view_clips"));
     const picker = this.root.querySelector(".date-button");
     picker.title = t("pick_day");
     picker.setAttribute("aria-label", t("pick_day"));
@@ -2612,7 +2697,8 @@ class Viewer {
     this.root.querySelector(".controls").classList.toggle("clips-view", clips);
     this.root.querySelector(".timeline").hidden = clips;
     this.root.querySelector(".clips").hidden = !clips;
-    for (const zoom of this.root.querySelectorAll(".zoom")) zoom.hidden = clips;
+    this.root.querySelector(".splitter").hidden = !clips;
+    this._showClipSize();
     for (const button of this.root.querySelectorAll("[data-action^='view-']")) {
       button.classList.toggle("active", button.dataset.action === `view-${this.view}`);
     }
@@ -3082,10 +3168,10 @@ class Viewer {
         this._markAll();
         break;
       case "zoom-in":
-        this.timeline.zoom(1);
+        this._zoomView(1);
         break;
       case "zoom-out":
-        this.timeline.zoom(-1);
+        this._zoomView(-1);
         break;
       default:
     }
@@ -3356,6 +3442,11 @@ class HikvisionBridgePanel extends HTMLElement {
         .unread { font-size: 13px; color: var(--hb-muted); white-space: nowrap; font-variant-numeric: tabular-nums; margin-right: 4px; }
         .mark-read { background: none; border: 1px solid var(--hb-line); border-radius: 16px; padding: 4px 12px; cursor: pointer; min-height: 32px; color: inherit; font: inherit; font-size: 13px; }
         .timeline { height: 84px; background: var(--hb-surface); padding: 0 12px; }
+        .clips { height: var(--hb-clips-height, 200px); max-height: max(120px, calc(100% - 260px)); flex: none; box-sizing: border-box; }
+        .splitter:not([hidden]) { display: flex; align-items: center; justify-content: center; flex: none; height: 10px; background: var(--hb-surface); cursor: ns-resize; touch-action: none; }
+        .splitter::before { content: ""; width: 44px; height: 4px; border-radius: 2px; background: var(--hb-line); }
+        .splitter:hover::before, .splitter:focus-visible::before { background: var(--hb-accent); }
+        .splitter:focus { outline: none; }
         .legend, .hint { background: var(--hb-surface); }
         .empty { padding: 24px; color: var(--hb-muted); }
         header .spacer { flex: 1; }
@@ -3402,14 +3493,15 @@ class HikvisionBridgePanel extends HTMLElement {
           .cam .sub { display: none; }
           .stage { min-height: 200px; }
           .timeline { height: 72px; padding: 0 6px; }
-          .clips { height: 170px; padding: 4px 6px 8px; }
+          .clips { height: var(--hb-clips-height, 170px); padding: 4px 6px 8px; }
           .day-bar { padding: 0 2px; }
         }
         @media (max-width: 860px) and (orientation: portrait) {
           .stage { flex: none; aspect-ratio: 16 / 9; }
           /* The clip list takes the room below the player and scrolls on its own: the player
              and its controls stay in place. Only a very short screen scrolls the page. */
-          .clips { flex: 1 1 0; height: auto; min-height: 180px; }
+          .clips { flex: 1 1 0; height: auto; max-height: none; min-height: 180px; }
+          .splitter:not([hidden]) { display: none; }
         }
       </style>
       <div class="layout">
