@@ -183,7 +183,7 @@ def test_clip_list_has_a_clip_per_detection() -> None:
     assert "if (last && start <= last.end)" in clip_list
     render = _method(script, "  _renderClips(force = false) {")
     assert "clipListOf(this.data.recordings, this._shownEvents())" in render
-    assert "/detection_picture/${base}/${Math.floor(clip.at / 1000)}" in render
+    assert "/detection_picture/${base}/${Math.floor(at / 1000)}" in render
     assert "/thumbnail/${base}/${clip.token}" in render
     # A detection's clip goes on to the next clip at its end, only when played across it.
     frame = _method(script, "  _frame() {")
@@ -193,6 +193,18 @@ def test_clip_list_has_a_clip_per_detection() -> None:
     assert "c.at != null && last < c.end && position >= c.end" in step
     toggle = _method(script, "  toggleEvent(kind) {")
     assert "this._renderClips();" in toggle
+
+
+def test_event_clips_show_the_stored_picture_first() -> None:
+    """Event recordings show the device's picture of the detection, else the file's first (#133)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    render = _method(script, "  _renderClips(force = false) {")
+    assert "const at = clip.at ?? firstEvent(clip);" in render
+    # Only an event recording falls back: the first picture of hours of video shows no detection.
+    assert "fallback: at != null && clip.at == null ? first : null" in render
+    load = _method(script, "  async _loadPicture(img) {")
+    assert "return load(clip.fallback);" in load
+    assert "misses.get(clip.base) >= PICTURE_MISSES" in load
 
 
 def test_video_search_items_are_no_pictures() -> None:

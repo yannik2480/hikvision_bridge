@@ -218,6 +218,9 @@ function savedView() {
     return "timeline"; // storage blocked (private window): the default view
   }
 }
+// A recorder without pictures of its detections is not asked for more after this many misses.
+const PICTURE_MISSES = 3;
+
 // Volume of the player (0 to 1) as last set in this browser; full volume the first time.
 function savedVolume() {
   try {
@@ -2016,6 +2019,7 @@ class Viewer {
     for (const type of ["wheel", "touchstart", "touchmove", "pointerdown"]) {
       root.querySelector(".clips").addEventListener(type, () => (this._clipsTouched = performance.now()), { passive: true });
     }
+    this._pictureMisses = new Map(); // camera and source -> misses in a row, -1 once it had one
     this.view = savedView();
     this._clips = [];
     this._clipSignature = null;
@@ -2630,19 +2634,33 @@ class Viewer {
         (a, b) => eventRank(b) - eventRank(a),
       );
     const base = camera && source ? `${camera.entry_id}/${camera.channel_id}/${source}` : "";
+    // The picture the device kept at the first detection in an event recording; its file starts
+    // seconds before that, often without anything to see yet.
+    const firstEvent = (clip) =>
+      clip.kind === "continuous"
+        ? null
+        : this.data.events.reduce((at, ev) => {
+            const inside = ev.start < clip.end && ev.end >= clip.start;
+            return inside ? Math.min(at ?? Infinity, Math.max(clip.start, ev.start)) : at;
+          }, null);
+    const picture = (at) => `/api/${DOMAIN}/detection_picture/${base}/${Math.floor(at / 1000)}`;
     this._clips = base
-      ? clipListOf(this.data.recordings, this._shownEvents()).map((clip) => ({
-          ...clip,
-          events: eventKinds(clip),
-          // A detection's card shows the picture the device kept then, else the file's first picture.
-          thumb:
-            clip.at != null
-              ? `/api/${DOMAIN}/detection_picture/${base}/${Math.floor(clip.at / 1000)}`
-              : `/api/${DOMAIN}/thumbnail/${base}/${clip.token}`,
-        }))
+      ? clipListOf(this.data.recordings, this._shownEvents()).map((clip) => {
+          const first = `/api/${DOMAIN}/thumbnail/${base}/${clip.token}`;
+          const at = clip.at ?? firstEvent(clip);
+          return {
+            ...clip,
+            base,
+            events: eventKinds(clip),
+            thumb: at != null ? picture(at) : first,
+            // Without such a picture the first one of the file; for a detection in a continuous
+            // recording that would show another moment.
+            fallback: at != null && clip.at == null ? first : null,
+          };
+        })
       : [];
     const signature = `${base}#${this._clips
-      .map((c) => `${c.start}|${c.end}|${c.kind}|${c.token}|${c.at ?? ""}|${c.events.join(",")}`)
+      .map((c) => `${c.start}|${c.end}|${c.kind}|${c.token}|${c.thumb}|${c.events.join(",")}`)
       .join(";")}`;
     if (!force && signature === this._clipSignature) return;
     this._clipSignature = signature;
@@ -2697,15 +2715,31 @@ class Viewer {
     const clip = this._clips[Number(img.dataset.index)];
     if (!clip) return;
     const card = img.closest(".clip-card");
-    img.onload = () => img.classList.add("loaded");
-    img.onerror = () => card.classList.add("failed");
-    try {
-      // Picture requests carry no login header: the path is signed for this user.
-      const signed = await this.hass.callWS({ type: "auth/sign_path", path: clip.thumb, expires: 3600 });
-      img.src = signed.path;
-    } catch (_err) {
-      card.classList.add("failed");
-    }
+    const failed = () => card.classList.add("failed");
+    const load = async (path) => {
+      try {
+        // Picture requests carry no login header: the path is signed for this user.
+        const signed = await this.hass.callWS({ type: "auth/sign_path", path, expires: 3600 });
+        img.src = signed.path;
+      } catch (_err) {
+        failed();
+      }
+    };
+    const misses = this._pictureMisses;
+    let kept = clip.fallback != null; // asking for a picture the device kept, with another to fall back on
+    if (kept && misses.get(clip.base) >= PICTURE_MISSES) kept = false;
+    img.onload = () => {
+      img.classList.add("loaded");
+      if (kept) misses.set(clip.base, -1);
+    };
+    img.onerror = () => {
+      if (!kept) return failed();
+      kept = false;
+      const count = misses.get(clip.base) ?? 0;
+      if (count >= 0) misses.set(clip.base, count + 1);
+      return load(clip.fallback);
+    };
+    await load(kept || clip.fallback == null ? clip.thumb : clip.fallback);
   }
 
   // In the clip list the clip of a detection goes on to the next clip once it has played to its
