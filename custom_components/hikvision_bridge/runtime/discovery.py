@@ -192,6 +192,11 @@ async def discover(device: Device, *, probe_switches: bool = True) -> DeviceProf
             # which events each channel has, which is where 0.9.26 read them from (#128).
             channel.raw_kinds = advertised.get(channel.channel_id, set())
             channel.kinds = {canonical(raw) for raw in channel.raw_kinds} - {Kind.OTHER}
+        if shape is DeviceShape.MULTI_CAMERA and not channel.kinds:
+            # A camera with two views (DS-2SE4C425MWG) may list triggers for the first one only;
+            # the events of the other are the ones its channel advertises (#136).
+            channel.raw_kinds = advertised.get(channel.channel_id, set())
+            channel.kinds = {canonical(raw) for raw in channel.raw_kinds} - {Kind.OTHER}
     for channel_id, event_types in advertised.items():
         if any(canonical(event_type) is Kind.ANPR for event_type in event_types):
             local.setdefault(
