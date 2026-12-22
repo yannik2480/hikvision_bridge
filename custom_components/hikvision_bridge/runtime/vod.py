@@ -131,9 +131,11 @@ class Vod:
             await asyncio.sleep(POLL_SECONDS)
         reached = done or bool(pieces and pieces[-1][2] >= high)
         if not sent:
-            # A key frame interval longer than a part: the piece over its start stands in.
+            # A key frame interval longer than a part: the piece over its start stands in, or for
+            # the part the session started at the first piece, when that comes later (#134).
             for piece, start, end in pieces:
-                if start < low < end and (
+                early = number == self.first and piece == pieces[0][0]
+                if (early or start < low < end) and (
                     data := await hass.async_add_executor_job(_read_bytes, session, piece)
                 ):
                     yield _media(data)

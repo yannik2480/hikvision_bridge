@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 import struct
 from urllib.parse import quote, urlsplit
@@ -39,6 +39,7 @@ from .bridge import DeviceBridge
 from .discovery import CLOUD_PATH
 from .faults import BridgeFault
 from .recordings import Recording
+from .sound_sync import in_sync
 
 _LOGGER = scrubbed_logger(__name__)
 
@@ -71,6 +72,10 @@ PTS_JUMP = 10 * 90000
 PTS_REORDER = 90000
 # A step this long between frames is a gap in the video (logged, it still counts as playing).
 PTS_GAP = 90000
+# Download searched for its first key frame; without one it plays from its start.
+KEY_SEARCH_BYTES = 8 * 1024 * 1024
+# NAL unit types an H.265 stream starts with: slices, parameter sets, delimiter, SEI.
+_HEVC_STARTS = frozenset({0, 1, *range(16, 22), *range(32, 36), 39})
 
 
 class TimedStream(ProgramStream):
@@ -434,11 +439,57 @@ async def read_head(response: ClientResponse) -> bytes:
     return head
 
 
+def codec_at(head: bytes) -> str | None:
+    """The video codec told from the first NAL unit in ``head``; None without one.
+
+    ``inspect_head`` knows it from the parameter sets, which come with a key frame. A download
+    that starts between two key frames has none at first (#134).
+    """
+    video = head.find(b"\x00\x00\x01\xe0")
+    if video < 0 or video + 9 > len(head):
+        return None
+    unit = head.find(b"\x00\x00\x01", video + 9 + head[video + 8])
+    if unit < 0 or unit + 5 > len(head):
+        return None
+    first, second = head[unit + 3], head[unit + 4]
+    # The second header byte of H.265 is 1 (base layer, lowest temporal layer).
+    if second == 1 and not first & 0x81 and first >> 1 in _HEVC_STARTS:
+        return "hevc"
+    return "h264"
+
+
+async def from_picture(stream: ProgramStream, chunks: AsyncIterator[bytes]) -> tuple[bytes, float]:
+    """Read ``chunks`` up to the first key frame and drop what lies before it.
+
+    Nothing before it can be shown, but its sound would play over a black picture (#134).
+    Returns the bytes from that key frame on and its playing time. Without a key frame in the
+    first KEY_SEARCH_BYTES, or with one at the very start, that is all that was read, and 0.
+    """
+    stream.key_frames = []
+    kept = bytearray()
+    try:
+        async for data in chunks:
+            kept += data
+            if stream.key_frames:
+                at, seconds = stream.key_frames[0]
+                if seconds > 0:
+                    _LOGGER.debug("The first key frame comes %.1f s into the download", seconds)
+                    return bytes(kept[at:]), seconds
+                break
+            if len(kept) > KEY_SEARCH_BYTES:
+                break
+    finally:
+        stream.key_frames = None
+    return bytes(kept), 0.0
+
+
 async def prepare(source: PlaybackSource, head: bytes) -> tuple[MediaHead, ProgramStream]:
     """What a download is, and the pass-through for its bytes (decrypting if needed)."""
     info = recordings.inspect_head(head)
     if info.codec is None and recordings.PACK_START not in head[:4096]:
         raise NoRecording
+    if info.codec is None:
+        info = replace(info, codec=codec_at(head))
     if info.scrambled:
         return info, await unscrambler(source, head, info.codec)
     return info, TimedStream(codec=info.codec)
@@ -456,6 +507,22 @@ async def passed(
         yield data
 
 
+async def playable(
+    stream: ProgramStream, head: bytes, response: ClientResponse, *, whole: bool
+) -> AsyncIterator[bytes]:
+    """A download for ffmpeg: from its first key frame on, with sound and picture in step.
+
+    ``whole`` keeps what lies before the key frame, where a part is cut out by its time in the
+    file.
+    """
+    chunks = passed(stream, head, response)
+    if not whole:
+        first, cut = await from_picture(stream, chunks)
+        yield recordings.file_header(head) + first if cut else first
+    async for data in chunks:
+        yield data
+
+
 async def headed(chunks: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
     """``chunks`` from the file header on, where ffmpeg looks for it."""
     first = True
@@ -466,17 +533,22 @@ async def headed(chunks: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
 
 @asynccontextmanager
 async def open_recording(
-    source: PlaybackSource, playback_uri: str
+    source: PlaybackSource, playback_uri: str, *, convert: bool = False, trimmed: bool = False
 ) -> AsyncIterator[tuple[MediaHead, AsyncIterator[bytes]]]:
     """Download one recorded file: what its start looks like, and all of its bytes.
 
+    With ``convert`` the bytes are for ffmpeg to make a video of (see ``playable``); ``trimmed``
+    if it cuts out a part by its time in the file.
     Raises RecordingEncrypted before any data is handed out if the recording is encrypted
     and no verification code fits.
     """
     async with recordings.open_download(source.link, playback_uri) as response:
         head = await read_head(response)
         info, stream = await prepare(source, head)
-        yield info, passed(stream, head, response)
+        if convert:
+            yield info, in_sync(playable(stream, head, response, whole=trimmed))
+        else:
+            yield info, passed(stream, head, response)
 
 
 async def run_ffmpeg(

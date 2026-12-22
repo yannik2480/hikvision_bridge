@@ -369,10 +369,12 @@ async def _download_recording(call: ServiceCall) -> ServiceResponse:
             playback.trim(recording, start, end) if call.data[FIELD_TRIM] else (None, None)
         )
         try:
-            async with playback.open_recording(source, recording.playback_uri) as (
-                head,
-                chunks,
-            ):
+            async with playback.open_recording(
+                source,
+                recording.playback_uri,
+                convert=fmt != playback.FORMAT_ORIGINAL,
+                trimmed=bool(offset or duration),
+            ) as (head, chunks):
                 if fmt == playback.FORMAT_ORIGINAL:
                     await _save_chunks(hass, chunks, partial)
                 else:

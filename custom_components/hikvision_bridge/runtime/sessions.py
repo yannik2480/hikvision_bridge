@@ -54,6 +54,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from . import playback, recordings
 from .live import LiveRelay
 from .playback import NoRecording, PlaybackSource, RecordingEncrypted
+from .sound_sync import in_sync
 
 _LOGGER = scrubbed_logger(__name__)
 
@@ -876,7 +877,12 @@ class SessionManager:
                         )
                     chunks = _joined(recordings.file_header(head) + first, chunks)
                 else:
-                    chunks = playback.headed(chunks)
+                    # Sound from before the first picture would play over black (#134).
+                    first, cut = await playback.from_picture(stream, chunks)
+                    if cut:
+                        first = recordings.file_header(head) + first
+                    chunks = playback.headed(_joined(first, chunks))
+                chunks = in_sync(chunks)
                 session.start -= timedelta(seconds=rest - cut)
                 # Video from the key frame on that the span holds; the device may send on past it.
                 wanted = (session.end - session.start).total_seconds()

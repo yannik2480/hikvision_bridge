@@ -257,7 +257,9 @@ def _converter(
                 return
             await write(data)
 
-        async with open_recording(playback, uri) as (head, chunks):
+        async with open_recording(
+            playback, uri, convert=True, trimmed=bool(offset or duration)
+        ) as (head, chunks):
             args = ffmpeg_args(fmt, head.codec, offset=offset, duration=duration)
             await run_ffmpeg(playback_module.ffmpeg_binary(hass), args, chunks, send)
         if stamp is not None and (rest := stamp.flush()):
@@ -329,7 +331,12 @@ class RecordingView(HomeAssistantView):
             await response.write(data)
 
         try:
-            async with open_recording(playback, uri) as (head, chunks):
+            async with open_recording(
+                playback,
+                uri,
+                convert=fmt != FORMAT_ORIGINAL,
+                trimmed=bool(offset or duration),
+            ) as (head, chunks):
                 if fmt == FORMAT_ORIGINAL:
                     async for chunk in chunks:
                         await send(chunk)

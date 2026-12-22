@@ -122,6 +122,24 @@ async def test_seekable_playback(
     assert not hass.data[vod.DATA_KEY]
 
 
+async def test_first_part_without_an_early_key_frame(hass: HomeAssistant, tmp_path: Path) -> None:
+    """A file whose first key frame comes after the first part still fills that part (#134)."""
+    recording = recordings.Recording("101", START, START + timedelta(minutes=1), "", URI)
+    key = ("entry", "1", "card")
+    played = vod.Vod("token", key, "owner", recording, session_id="s")
+    fragments = _pieces(tmp_path / "pieces", 8)
+    late = sessions.Session(
+        "s", key, START + timedelta(seconds=6), recording.end, "original", tmp_path / "pieces"
+    )
+    late.origin = START
+    sessions.manager(hass).sessions["s"] = late
+    first = b"".join([data async for data in played.part(hass, _source()[0], None, 0)])
+    assert first == fragments[0]
+    second = b"".join([data async for data in played.part(hass, _source()[0], None, 1)])
+    assert second == b"".join(fragments[:2])
+    sessions.manager(hass).sessions.clear()
+
+
 def test_playlist_ends_with_the_rest() -> None:
     recording = recordings.Recording("101", START, START + timedelta(seconds=9), "", URI)
     played = vod.Vod("token", ("entry", "1", "card"), "owner", recording)
