@@ -95,8 +95,8 @@ class RescanButton(BridgeEntity, ButtonEntity):
 class PtzButton(BridgeEntity, ButtonEntity):
     """Moves a PTZ channel a short step in one direction.
 
-    Through a recorder's proxy calls (#101) it zooms or focuses; those buttons start disabled,
-    as the recorder does not say whether the camera has a motorized lens.
+    Through a recorder's proxy calls (#101, #125) it also focuses; those buttons start disabled,
+    as the recorder does not say whether the camera can move or has a motorized lens.
     """
 
     def __init__(

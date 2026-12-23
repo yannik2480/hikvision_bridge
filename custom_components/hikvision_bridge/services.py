@@ -170,9 +170,13 @@ async def _ptz_move(call: ServiceCall) -> None:
     profile = bridge.profile.channels.get(channel)
     try:
         if profile is not None and profile.ptz is not None and profile.ptz.proxy:
-            # Through an older recorder's proxy calls only the zoom moves (#101).
             await ptz_proxy.move_for(
-                link, remote, "zoom", call.data[FIELD_ZOOM], call.data[FIELD_DURATION]
+                link,
+                remote,
+                call.data[FIELD_DURATION],
+                pan=call.data[FIELD_PAN],
+                tilt=call.data[FIELD_TILT],
+                zoom=call.data[FIELD_ZOOM],
             )
             return
         await Ptz(link).move_for(
@@ -191,8 +195,13 @@ async def _ptz_preset(call: ServiceCall) -> None:
     if channel is None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="channel_needed")
     link, remote = bridge.route(channel)
+    profile = bridge.profile.channels.get(channel)
+    preset = int(call.data[FIELD_PRESET])
     try:
-        await Ptz(link).goto(int(call.data[FIELD_PRESET]), int(remote))
+        if profile is not None and profile.ptz is not None and profile.ptz.proxy:
+            await ptz_proxy.goto(link, remote, preset)
+            return
+        await Ptz(link).goto(preset, int(remote))
     except BridgeFault as err:
         raise _fail(err) from err
 

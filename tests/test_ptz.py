@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from aiohikvision.services import media as lib_media
+from aiohttp import web
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+import pytest
 
 from tests.conftest import device_entry
 from tests.fakedevice import FakeDevice
@@ -186,7 +188,18 @@ PROXY_CAPS = (
     '<videoInputID>1</videoInputID><controlProtocol opt="PELCO-D,HIKVISION">HIKVISION'
     "</controlProtocol><isSupportPosition3D>true</isSupportPosition3D></PTZChannelCap>"
 )
+PROXY_CAPS_OFF = PROXY_CAPS.replace("true</enabled>", "false</enabled>")
+# What a recorder answers to the PTZ requests it does not take (#125).
+REFUSED = (
+    '<ResponseStatus xmlns="http://www.hikvision.com/ver20/XMLSchema" version="1.0">'
+    "<statusCode>6</statusCode><statusString>Invalid XML Content</statusString>"
+    "<subStatusCode>badXmlContent</subStatusCode></ResponseStatus>"
+)
 PROXY_BUTTONS = {
+    "_ptz_pan_left",
+    "_ptz_pan_right",
+    "_ptz_tilt_up",
+    "_ptz_tilt_down",
     "_ptz_zoom_in",
     "_ptz_zoom_out",
     "_ptz_focus_plus",
@@ -195,8 +208,8 @@ PROXY_BUTTONS = {
 }
 
 
-async def test_recorder_proxy_zoom_and_focus(hass: HomeAssistant, serve, monkeypatch) -> None:
-    """An older recorder that refuses PTZCtrl zooms and focuses through its proxy calls."""
+async def test_recorder_proxy_moves_and_focus(hass: HomeAssistant, serve, monkeypatch) -> None:
+    """A recorder that refuses PTZCtrl moves and focuses cameras through its proxy calls."""
     monkeypatch.setattr(lib_media, "STEP_SECONDS", 0)
     device = FakeDevice("nvr")
     device.documents["/ISAPI/ContentMgmt/PTZCtrlProxy/channels/1/capabilities"] = PROXY_CAPS
@@ -216,7 +229,7 @@ async def test_recorder_proxy_zoom_and_focus(hass: HomeAssistant, serve, monkeyp
         ]
 
     # Only channel 1 offers them, and they start disabled: the recorder does not say whether
-    # the camera has a motorized lens.
+    # the camera can move or has a motorized lens.
     found = proxy_buttons()
     assert {
         suffix for suffix in PROXY_BUTTONS if any(e.unique_id.endswith(suffix) for e in found)
@@ -246,6 +259,16 @@ async def test_recorder_proxy_zoom_and_focus(hass: HomeAssistant, serve, monkeyp
         ("PUT", zoom, "<PTZData><zoom>0</zoom></PTZData>"),
     ]
     assert (await press("_ptz_zoom_out"))[0][2] == "<PTZData><zoom>-60</zoom></PTZData>"
+    assert await press("_ptz_pan_left") == [
+        ("PUT", zoom, "<PTZData><pan>-60</pan><tilt>0</tilt></PTZData>"),
+        ("PUT", zoom, "<PTZData><pan>0</pan><tilt>0</tilt></PTZData>"),
+    ]
+    for suffix, move in (
+        ("_ptz_pan_right", "<pan>60</pan><tilt>0</tilt>"),
+        ("_ptz_tilt_up", "<pan>0</pan><tilt>60</tilt>"),
+        ("_ptz_tilt_down", "<pan>0</pan><tilt>-60</tilt>"),
+    ):
+        assert (await press(suffix))[0][2] == f"<PTZData>{move}</PTZData>"
     focus = "/ISAPI/ContentMgmt/InputProxy/channels/1/video/focus"
     assert await press("_ptz_focus_plus") == [
         ("PUT", focus, "<FocusData><focus>60</focus></FocusData>"),
@@ -256,7 +279,15 @@ async def test_recorder_proxy_zoom_and_focus(hass: HomeAssistant, serve, monkeyp
         ("PUT", "/ISAPI/PTZCtrl/channels/1/onepushfoucs/start", "")
     ]
 
-    # The move action zooms through the same call; pan and tilt have nothing to move.
+    # Refused there, the autofocus goes through the proxy calls as well.
+    device.responders["/ISAPI/PTZCtrl/channels/1/onepushfoucs/start"] = lambda _m, _b: web.Response(
+        status=400, text=REFUSED, content_type="application/xml"
+    )
+    assert (await press("_ptz_autofocus"))[1:] == [
+        ("PUT", "/ISAPI/ContentMgmt/PTZCtrlProxy/channels/1/onepushfoucs/start", "")
+    ]
+
+    # The move action goes through the same call, with everything that moves in one request.
     device.writes.clear()
     await hass.services.async_call(
         "hikvision_bridge",
@@ -265,20 +296,66 @@ async def test_recorder_proxy_zoom_and_focus(hass: HomeAssistant, serve, monkeyp
         blocking=True,
     )
     assert device.writes == [
-        ("PUT", zoom, "<PTZData><zoom>-40</zoom></PTZData>"),
-        ("PUT", zoom, "<PTZData><zoom>0</zoom></PTZData>"),
+        ("PUT", zoom, "<PTZData><pan>30</pan><tilt>0</tilt><zoom>-40</zoom></PTZData>"),
+        ("PUT", zoom, "<PTZData><pan>0</pan><tilt>0</tilt><zoom>0</zoom></PTZData>"),
+    ]
+    device.writes.clear()
+    await hass.services.async_call(
+        "hikvision_bridge",
+        "ptz_preset",
+        {"device_id": bridge.device_ids["1"], "preset": 3},
+        blocking=True,
+    )
+    assert device.writes == [
+        ("PUT", "/ISAPI/ContentMgmt/PTZCtrlProxy/channels/1/presets/3/goto", "")
     ]
 
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
 
 
-async def test_recorder_without_proxy_ptz_has_no_buttons(hass: HomeAssistant, serve) -> None:
-    """A proxy PTZ switched off (or not answered) makes no zoom or focus buttons."""
+@pytest.mark.parametrize("status", [200, 400])
+async def test_recorder_that_calls_its_ptz_off(hass: HomeAssistant, serve, status: int) -> None:
+    """A DS-7808NB-K2/8P refuses PTZCtrl and says "enabled false" for a PTZ camera (#125)."""
     device = FakeDevice("nvr")
-    device.documents["/ISAPI/ContentMgmt/PTZCtrlProxy/channels/1/capabilities"] = (
-        PROXY_CAPS.replace("true</enabled>", "false</enabled>")
+    device.responders["/ISAPI/PTZCtrl/channels/1/capabilities"] = lambda _m, _b: web.Response(
+        status=status, text=REFUSED, content_type="application/xml"
     )
+    device.documents["/ISAPI/ContentMgmt/PTZCtrlProxy/channels/1/capabilities"] = PROXY_CAPS_OFF
+    server = await serve(device)
+    entry = device_entry(server, device)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    found = [
+        e
+        for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if "_ptz_" in e.unique_id
+    ]
+    assert len(found) == len(PROXY_BUTTONS)
+    assert all(e.disabled_by is er.RegistryEntryDisabler.INTEGRATION for e in found)
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("answers", [True, False])
+async def test_recorder_without_proxy_ptz_has_no_buttons(
+    hass: HomeAssistant, serve, answers: bool
+) -> None:
+    """A proxy PTZ switched off makes no buttons.
+
+    Neither without 3D positioning, nor on a recorder that answers the usual PTZ request.
+    """
+    device = FakeDevice("nvr")
+    caps = PROXY_CAPS_OFF
+    if answers:
+        device.documents["/ISAPI/PTZCtrl/channels/1/capabilities"] = (
+            "<PTZChanelCap><enabled>false</enabled></PTZChanelCap>"
+        )
+    else:
+        caps = caps.replace("<isSupportPosition3D>true</isSupportPosition3D>", "")
+    device.documents["/ISAPI/ContentMgmt/PTZCtrlProxy/channels/1/capabilities"] = caps
     server = await serve(device)
     entry = device_entry(server, device)
     entry.add_to_hass(hass)

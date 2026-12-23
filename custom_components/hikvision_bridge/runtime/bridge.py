@@ -144,7 +144,15 @@ def clock_skew_of(offset: timedelta, local_offset: timedelta) -> timedelta:
 
 
 async def _ptz_capability(link: IsapiLink, channel: str) -> PtzProfile | None:
-    capabilities = await Ptz(link).capabilities(int(channel))
+    try:
+        capabilities = await Ptz(link).capabilities(int(channel))
+    except DeviceRejected as err:
+        if err.status != 200:
+            raise
+        # Some firmwares put the refusal in an answer with HTTP 200, which the link does not
+        # take for an unsupported resource by itself.
+        link.unsupported.add(ptz_proxy.DIRECT_CAPABILITIES.format(channel=channel))
+        return None
     if capabilities is None:
         return None
     presets: dict[str, str] = {}
@@ -354,10 +362,15 @@ class DeviceBridge:
                     and link is self.link
                     and profile.shape.records
                     and channel.source == ChannelSource.PROXY
-                    and await ptz_proxy.has_proxy_ptz(link, remote)
+                    and await ptz_proxy.has_proxy_ptz(
+                        link,
+                        remote,
+                        refused=ptz_proxy.DIRECT_CAPABILITIES.format(channel=remote)
+                        in link.unsupported,
+                    )
                 ):
-                    # Older recorders zoom and focus their cameras only through proxy calls.
-                    channel.ptz = PtzProfile(pan_tilt=False, zoom=True, proxy=True)
+                    # These recorders move and focus their cameras only through proxy calls.
+                    channel.ptz = PtzProfile(pan_tilt=True, zoom=True, proxy=True)
                 if link is not self.link:
                     status = await read_status(link, memory_in_mb=False)
                     channel.health = status is not None

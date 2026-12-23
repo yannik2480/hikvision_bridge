@@ -102,7 +102,7 @@ class PtzProfile:
     pan_tilt: bool
     zoom: bool
     presets: dict[str, str] = field(default_factory=dict)
-    # Zoom and focus through the recorder's proxy calls (older recorders, #101).
+    # Moves and focus through the recorder's proxy calls (#101, #125).
     proxy: bool = False
 
     @property
