@@ -1105,7 +1105,11 @@
         "recording_days": "Zile cu înregistrări",
         "view_timeline": "Cronologie",
         "view_clips": "Clipuri",
-        "no_picture": "Fără imagine"
+        "no_picture": "Fără imagine",
+        "preview": "Imagine mare",
+        "mark_read": "Marchează ca citit",
+        "mark_unread": "Marchează ca necitit",
+        "close": "Închide"
       }
     }
   },

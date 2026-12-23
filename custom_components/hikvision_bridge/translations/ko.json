@@ -1105,7 +1105,11 @@
         "recording_days": "녹화가 있는 날",
         "view_timeline": "타임라인",
         "view_clips": "클립",
-        "no_picture": "사진 없음"
+        "no_picture": "사진 없음",
+        "preview": "큰 사진",
+        "mark_read": "읽음으로 표시",
+        "mark_unread": "읽지 않음으로 표시",
+        "close": "닫기"
       }
     }
   },

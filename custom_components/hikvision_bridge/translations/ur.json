@@ -1105,7 +1105,11 @@
         "recording_days": "ریکارڈنگ والے دن",
         "view_timeline": "ٹائم لائن",
         "view_clips": "کلپس",
-        "no_picture": "کوئی تصویر نہیں"
+        "no_picture": "کوئی تصویر نہیں",
+        "preview": "بڑی تصویر",
+        "mark_read": "پڑھا ہوا نشان زد کریں",
+        "mark_unread": "بغیر پڑھا نشان زد کریں",
+        "close": "بند کریں"
       }
     }
   },

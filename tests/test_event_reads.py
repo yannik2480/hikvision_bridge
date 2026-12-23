@@ -80,6 +80,27 @@ async def test_events_are_read_per_user(
     assert [e["read"] for e in await _timeline(other, entry.entry_id)] == [False, False]
 
 
+async def test_events_can_be_unread_again(
+    hass: HomeAssistant, serve, hass_ws_client, events
+) -> None:
+    _, entry = await _setup(hass, serve)
+    client = await hass_ws_client(hass)
+    message = {
+        "type": f"{DOMAIN}/events/read",
+        "entry_id": entry.entry_id,
+        "channel_id": "1",
+        "events": [{"entity_id": ENTITY, "start": start.isoformat()} for start in (FIRST, SECOND)],
+    }
+    await client.send_json_auto_id(message)
+    assert (await client.receive_json())["success"]
+    message["events"].pop()
+    for _ in range(2):  # unread twice is no error
+        await client.send_json_auto_id(message | {"read": False})
+        assert (await client.receive_json())["success"]
+        read = [e["read"] for e in await _timeline(client, entry.entry_id)]
+        assert read == [False, True]
+
+
 async def test_events_read_refuses_what_is_not_an_event(
     hass: HomeAssistant, serve, hass_ws_client, events
 ) -> None:

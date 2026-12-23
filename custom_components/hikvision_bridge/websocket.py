@@ -421,13 +421,15 @@ def _event_keys(
         vol.Required("type"): f"{DOMAIN}/events/read",
         **_CAMERA,
         vol.Required("events"): vol.All([_EVENT_ITEM], vol.Length(min=1, max=MAX_MARKED)),
+        # False makes them unread again (#135).
+        vol.Optional("read", default=True): bool,
     }
 )
 @callback
 def ws_events_read(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
 ) -> None:
-    """Events the user has opened or marked read; only for this user."""
+    """Events the user has opened, marked read or marked unread again; only for this user."""
     bridge = _bridge(hass, msg["entry_id"])
     if bridge is None or msg["channel_id"] not in bridge.profile.channels:
         connection.send_error(msg["id"], "not_found", "Unknown camera")
@@ -440,7 +442,8 @@ def ws_events_read(
     if keys is None:
         connection.send_error(msg["id"], "not_found", "Unknown event")
         return
-    event_reads.get(hass).mark(connection.user.id, keys)
+    reads = event_reads.get(hass)
+    (reads.mark if msg["read"] else reads.unmark)(connection.user.id, keys)
     connection.send_result(msg["id"], {})
 
 

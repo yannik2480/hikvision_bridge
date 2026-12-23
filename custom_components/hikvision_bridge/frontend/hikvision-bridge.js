@@ -87,6 +87,10 @@ const TEXT = {
   view_timeline: "Timeline",
   view_clips: "Clips",
   no_picture: "No picture",
+  preview: "Large picture",
+  mark_read: "Mark as read",
+  mark_unread: "Mark as unread",
+  close: "Close",
 };
 
 const KIND_COLORS = {
@@ -397,6 +401,8 @@ const ICONS = {
   camsLeft: icon("M3 3h18v18H3V3m2 2v14h5V5H5m7 0v14h7V5h-7z"),
   calendar: icon("M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 16H5V9h14v11M7 11h5v5H7v-5z"),
   caret: icon("M7 10l5 5 5-5H7z"),
+  expand: icon("M10 21v-2H6.41l4.5-4.5-1.41-1.41-4.5 4.5V14H3v7h7m4.5-10.09 4.5-4.5V10h2V3h-7v2h3.59l-4.5 4.5 1.41 1.41z"),
+  close: icon("M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"),
   camsTop: icon("M3 3h18v18H3V3m2 2v5h14V5H5m0 7v7h14v-7H5z"),
 };
 // PTZ buttons on the live picture (#101): one group per kind of move, in this order. Only the
@@ -707,6 +713,36 @@ const STYLE = `
   .clips { height: 200px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--hb-clip-size, 150px), 100%), 1fr)); gap: 8px; align-content: start; padding: 4px 12px 8px; background: var(--hb-surface); }
   .clips[hidden] { display: none; }
   .clip-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; color: inherit; }
+  .clip-item { position: relative; display: flex; min-width: 0; }
+  .clip-item .clip-card { flex: 1; }
+  .clip-item .expand { position: absolute; top: 4px; left: 4px; width: 28px; height: 28px; padding: 4px; color: #fff; background: rgba(0,0,0,.55); opacity: 0; transition: opacity .15s; }
+  .clip-item .expand:hover { background: rgba(0,0,0,.8); }
+  .clip-item .expand svg { width: 20px; height: 20px; }
+  .clip-item:hover .expand, .clip-item .expand:focus-visible { opacity: 1; }
+  @media (hover: none) { .clip-item .expand { opacity: 1; } }
+  .clip-item:has(.failed) .expand { display: none; }
+  /* The large picture of a clip (#135): over the whole window, from the clip list. */
+  .preview { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; box-sizing: border-box; background: #000; color: #fff; }
+  .preview[open] { display: flex; flex-direction: column; }
+  .preview::backdrop { background: #000; }
+  .preview .preview-stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; user-select: none; }
+  .preview .preview-stage.zoomed { cursor: grab; }
+  .preview img { display: block; object-fit: fill; transform-origin: 0 0; opacity: 0; -webkit-user-drag: none; }
+  .preview img.loaded { opacity: 1; }
+  .preview .none { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #aaa; }
+  .preview.failed .none { display: flex; }
+  .preview .preview-bar { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: #1c1c1c; }
+  .preview .preview-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .preview .preview-text span { color: #aaa; }
+  .preview .preview-read { background: none; border: 1px solid rgba(255,255,255,.3); border-radius: 16px; padding: 4px 12px; min-height: 32px; cursor: pointer; font-size: 13px; white-space: nowrap; }
+  .preview .preview-read[hidden] { display: none; }
+  .preview .icon-button:hover, .preview .preview-read:hover { background: rgba(255,255,255,.18); }
+  .preview .icon-button:disabled { background: none; }
+  @media (max-width: 600px) {
+    .preview .preview-bar { flex-wrap: wrap; }
+    .preview .preview-text { order: -1; flex: 0 0 100%; text-align: center; }
+    .preview .preview-read { margin-left: auto; }
+  }
   .clip-card .thumb { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-radius: 6px; box-sizing: border-box; }
   .clip-card:hover .thumb { outline: 2px solid color-mix(in srgb, var(--hb-accent) 50%, transparent); }
   .clip-card.active .thumb { outline: 2px solid var(--hb-accent); }
@@ -1759,6 +1795,120 @@ class Player {
   }
 }
 
+/* ---------------------------------------------------------------- digital zoom */
+
+class DigitalZoom {
+  /*
+   * Digital pan and zoom, presentation only: a CSS transform on the picture (the video, or
+   * the still of the preview), the stream is untouched. The wheel or a pinch zooms around the pointer, a drag pans while zoomed and
+   * a double click or double tap returns to the whole picture.
+   *
+   * The panel is always armed. On a dashboard card the wheel and a swipe must keep scrolling
+   * the page, so the card starts unarmed: a tap arms it, a double tap or the mouse leaving
+   * the card returns to the whole picture and disarms. Tap one of a double tap arms, tap two
+   * resets and disarms, so a quick double tap on an unarmed card changes nothing. Ctrl (or
+   * Cmd) with the wheel, which is also how a trackpad pinch arrives, zooms without arming.
+   */
+  constructor(stage, picture, compact = false) {
+    this.picture = picture;
+    this.view = { scale: VIDEO_ZOOM_MIN, x: 0, y: 0 };
+    let armed;
+    stage.classList.add("zoomable");
+    const arm = (on) => stage.classList.toggle("armed", (armed = on));
+    arm(!compact);
+    const pointers = new Map();
+    let pinch = null; // midpoint and distance of the two fingers at the previous move
+    let tap = null; // the previous tap, to recognise a double tap
+    // A screen position relative to the unzoomed picture box.
+    const at = (x, y) => {
+      const box = this.picture.getBoundingClientRect();
+      return { x: x - box.left + this.view.x, y: y - box.top + this.view.y };
+    };
+    stage.addEventListener(
+      "wheel",
+      (e) => {
+        const ctrl = e.ctrlKey || e.metaKey;
+        if (!armed && !ctrl) return; // the page scrolls
+        if (ctrl) e.preventDefault(); // never zoom the whole page over the video
+        const delta = e.deltaY * (e.deltaMode ? 33 : 1); // lines to pixels
+        if (!delta || (delta > 0 && this.view.scale <= VIDEO_ZOOM_MIN)) return;
+        e.preventDefault();
+        this.zoomTo(this.view.scale * Math.exp(-delta / 400), at(e.clientX, e.clientY));
+      },
+      { passive: false },
+    );
+    stage.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      stage.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, travel: 0 });
+      pinch = null;
+    });
+    stage.addEventListener("pointermove", (e) => {
+      const p = pointers.get(e.pointerId);
+      if (!p) return;
+      const dx = e.clientX - p.x;
+      const dy = e.clientY - p.y;
+      Object.assign(p, { x: e.clientX, y: e.clientY, travel: p.travel + Math.hypot(dx, dy) });
+      if (!armed) return; // only the travel counts, to tell a tap from a swipe
+      const view = this.view;
+      if (pointers.size === 1) {
+        view.x += dx;
+        view.y += dy;
+        this.zoomTo(view.scale);
+        return;
+      }
+      const [a, b] = pointers.values();
+      a.travel = b.travel = Infinity; // a pinch is no tap
+      const now = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) };
+      if (pinch?.distance) {
+        // Zoom around the previous midpoint, then follow the fingers to the new one.
+        this.zoomTo((view.scale * now.distance) / pinch.distance, at(pinch.x, pinch.y));
+        view.x += now.x - pinch.x;
+        view.y += now.y - pinch.y;
+        this.zoomTo(view.scale);
+      }
+      pinch = now;
+    });
+    const release = (e) => {
+      const p = pointers.get(e.pointerId);
+      if (!p) return;
+      pointers.delete(e.pointerId);
+      pinch = null;
+      if (e.type !== "pointerup" || p.travel > 8) return;
+      const double = tap && e.timeStamp - tap.time < 350 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 30;
+      tap = double ? null : { time: e.timeStamp, x: e.clientX, y: e.clientY };
+      if (double) this.zoomTo(VIDEO_ZOOM_MIN);
+      if (compact) arm(!double);
+    };
+    stage.addEventListener("pointerup", release);
+    stage.addEventListener("pointercancel", release);
+    // Only the mouse: a finger also "leaves" when it lifts after every tap.
+    stage.addEventListener("pointerleave", (e) => {
+      if (!compact || e.pointerType !== "mouse") return;
+      this.zoomTo(VIDEO_ZOOM_MIN);
+      arm(false);
+    });
+  }
+
+  // Sets the magnification, keeping the picture under `at` (from the unzoomed picture box) in
+  // place, and holds the zoomed picture over the whole picture box: no edge comes into view.
+  zoomTo(scale, at) {
+    const view = this.view;
+    const next = Math.min(VIDEO_ZOOM_MAX, Math.max(VIDEO_ZOOM_MIN, scale || VIDEO_ZOOM_MIN));
+    if (at) {
+      view.x = at.x - ((at.x - view.x) * next) / view.scale;
+      view.y = at.y - ((at.y - view.y) * next) / view.scale;
+    }
+    view.scale = next;
+    const width = this.picture.offsetWidth;
+    const height = this.picture.offsetHeight;
+    view.x = Math.min(0, Math.max(width - width * next, view.x));
+    view.y = Math.min(0, Math.max(height - height * next, view.y));
+    this.picture.style.transform = next > VIDEO_ZOOM_MIN ? `translate(${view.x}px, ${view.y}px) scale(${next})` : "";
+    this.picture.parentElement.classList.toggle("zoomed", next > VIDEO_ZOOM_MIN);
+  }
+}
+
 /* ------------------------------------------------------------------- viewer */
 
 const POPOVER = Object.prototype.hasOwnProperty.call(HTMLElement.prototype, "popover");
@@ -2008,12 +2158,22 @@ class Viewer {
         <div class="timeline"></div>
         <div class="clips" hidden></div>
         <div class="hint" hidden></div>
+        <dialog class="preview">
+          <div class="preview-stage"><img alt="" draggable="false"><span class="none"></span></div>
+          <div class="preview-bar">
+            <button class="icon-button" data-preview="prev">${ICONS.prev}</button>
+            <button class="icon-button" data-preview="play">${ICONS.play}</button>
+            <button class="icon-button" data-preview="next">${ICONS.next}</button>
+            <div class="preview-text"></div>
+            <button class="preview-read" data-preview="read"></button>
+            <button class="icon-button" data-preview="close">${ICONS.close}</button>
+          </div>
+        </dialog>
       </div>`;
     this.video = root.querySelector("video");
     // The element keeps its volume across sources; muting is separate (the sound button).
     this.video.volume = savedVolume();
-    this._view = { scale: VIDEO_ZOOM_MIN, x: 0, y: 0 };
-    this._zoomable(root.querySelector(".stage"));
+    this.zoom = new DigitalZoom(root.querySelector(".stage"), this.video, this.compact);
     this.player = new Player(this);
     this.timeline = new Timeline(root.querySelector(".timeline"), (date) => this.seek(date));
     // A click on the round badge of an event plays that event (or the recording around it).
@@ -2061,6 +2221,7 @@ class Viewer {
     for (const type of ["wheel", "touchstart", "touchmove", "pointerdown"]) {
       root.querySelector(".clips").addEventListener(type, () => (this._clipsTouched = performance.now()), { passive: true });
     }
+    this._previewDialog();
     this._clipSize = savedNumber(CLIP_SIZE_KEY, (v) => v in CLIP_SIZES, CLIP_SIZE_DEFAULT);
     this._pictureMisses = new Map(); // camera and source -> misses in a row, -1 once it had one
     this._splitter(root.querySelector(".splitter"));
@@ -2087,7 +2248,7 @@ class Viewer {
     this.video.addEventListener("resize", () => this._fit());
     this._stageSize = new ResizeObserver(() => {
       this._fit();
-      this._zoomTo(this._view.scale);
+      this.zoom.zoomTo(this.zoom.view.scale);
     });
     this._stageSize.observe(root.querySelector(".stage"));
     this._stageSize.observe(this.video); // a resized video keeps its zoom inside the new box
@@ -2099,6 +2260,7 @@ class Viewer {
       this.t = makeTranslator(resources);
       this._label();
       this.update();
+      this._renderClips(true); // a list that came before the texts has the names of the kinds only now
     });
     this._label();
   }
@@ -2164,6 +2326,7 @@ class Viewer {
     clearInterval(this._tick);
     clearInterval(this._refresh);
     this._stageSize.disconnect();
+    this._previewSize.disconnect();
     this.timeline.destroy();
     this._clipObserver?.disconnect();
     this.player.stop();
@@ -2188,113 +2351,6 @@ class Viewer {
     video.style.width = `${width}px`;
     video.style.height = `${width / shape}px`;
     video.style.objectFit = "fill";
-  }
-
-  /*
-   * Digital pan and zoom, presentation only: a CSS transform on the video, the stream is
-   * untouched. The wheel or a pinch zooms around the pointer, a drag pans while zoomed and
-   * a double click or double tap returns to the whole picture.
-   *
-   * The panel is always armed. On a dashboard card the wheel and a swipe must keep scrolling
-   * the page, so the card starts unarmed: a tap arms it, a double tap or the mouse leaving
-   * the card returns to the whole picture and disarms. Tap one of a double tap arms, tap two
-   * resets and disarms, so a quick double tap on an unarmed card changes nothing. Ctrl (or
-   * Cmd) with the wheel, which is also how a trackpad pinch arrives, zooms without arming.
-   */
-  _zoomable(stage) {
-    stage.classList.add("zoomable");
-    const arm = (on) => stage.classList.toggle("armed", (this._zoomArmed = on));
-    arm(!this.compact);
-    const pointers = new Map();
-    let pinch = null; // midpoint and distance of the two fingers at the previous move
-    let tap = null; // the previous tap, to recognise a double tap
-    // A screen position relative to the unzoomed video box.
-    const at = (x, y) => {
-      const box = this.video.getBoundingClientRect();
-      return { x: x - box.left + this._view.x, y: y - box.top + this._view.y };
-    };
-    stage.addEventListener(
-      "wheel",
-      (e) => {
-        const ctrl = e.ctrlKey || e.metaKey;
-        if (!this._zoomArmed && !ctrl) return; // the page scrolls
-        if (ctrl) e.preventDefault(); // never zoom the whole page over the video
-        const delta = e.deltaY * (e.deltaMode ? 33 : 1); // lines to pixels
-        if (!delta || (delta > 0 && this._view.scale <= VIDEO_ZOOM_MIN)) return;
-        e.preventDefault();
-        this._zoomTo(this._view.scale * Math.exp(-delta / 400), at(e.clientX, e.clientY));
-      },
-      { passive: false },
-    );
-    stage.addEventListener("pointerdown", (e) => {
-      if (e.button) return;
-      stage.setPointerCapture(e.pointerId);
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, travel: 0 });
-      pinch = null;
-    });
-    stage.addEventListener("pointermove", (e) => {
-      const p = pointers.get(e.pointerId);
-      if (!p) return;
-      const dx = e.clientX - p.x;
-      const dy = e.clientY - p.y;
-      Object.assign(p, { x: e.clientX, y: e.clientY, travel: p.travel + Math.hypot(dx, dy) });
-      if (!this._zoomArmed) return; // only the travel counts, to tell a tap from a swipe
-      const view = this._view;
-      if (pointers.size === 1) {
-        view.x += dx;
-        view.y += dy;
-        this._zoomTo(view.scale);
-        return;
-      }
-      const [a, b] = pointers.values();
-      a.travel = b.travel = Infinity; // a pinch is no tap
-      const now = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) };
-      if (pinch?.distance) {
-        // Zoom around the previous midpoint, then follow the fingers to the new one.
-        this._zoomTo((view.scale * now.distance) / pinch.distance, at(pinch.x, pinch.y));
-        view.x += now.x - pinch.x;
-        view.y += now.y - pinch.y;
-        this._zoomTo(view.scale);
-      }
-      pinch = now;
-    });
-    const release = (e) => {
-      const p = pointers.get(e.pointerId);
-      if (!p) return;
-      pointers.delete(e.pointerId);
-      pinch = null;
-      if (e.type !== "pointerup" || p.travel > 8) return;
-      const double = tap && e.timeStamp - tap.time < 350 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 30;
-      tap = double ? null : { time: e.timeStamp, x: e.clientX, y: e.clientY };
-      if (double) this._zoomTo(VIDEO_ZOOM_MIN);
-      if (this.compact) arm(!double);
-    };
-    stage.addEventListener("pointerup", release);
-    stage.addEventListener("pointercancel", release);
-    // Only the mouse: a finger also "leaves" when it lifts after every tap.
-    stage.addEventListener("pointerleave", (e) => {
-      if (!this.compact || e.pointerType !== "mouse") return;
-      this._zoomTo(VIDEO_ZOOM_MIN);
-      arm(false);
-    });
-  }
-
-  // Sets the magnification, keeping the picture under `at` (from the unzoomed video box) in
-  // place, and holds the zoomed picture over the whole video box: no edge comes into view.
-  _zoomTo(scale, at) {
-    const view = this._view;
-    const next = Math.min(VIDEO_ZOOM_MAX, Math.max(VIDEO_ZOOM_MIN, scale || VIDEO_ZOOM_MIN));
-    if (at) {
-      view.x = at.x - ((at.x - view.x) * next) / view.scale;
-      view.y = at.y - ((at.y - view.y) * next) / view.scale;
-    }
-    view.scale = next;
-    const width = this.video.offsetWidth;
-    const height = this.video.offsetHeight;
-    view.x = Math.min(0, Math.max(width - width * next, view.x));
-    view.y = Math.min(0, Math.max(height - height * next, view.y));
-    this.video.style.transform = next > VIDEO_ZOOM_MIN ? `translate(${view.x}px, ${view.y}px) scale(${next})` : "";
-    this.video.parentElement.classList.toggle("zoomed", next > VIDEO_ZOOM_MIN);
   }
 
   // The button shows whether sound plays and offers the opposite; without a sound track in
@@ -2505,7 +2561,7 @@ class Viewer {
     const paused = this.video.paused;
     await this.player.stop();
     this.camera = camera;
-    this._zoomTo(VIDEO_ZOOM_MIN); // another camera starts with the whole picture
+    this.zoom.zoomTo(VIDEO_ZOOM_MIN); // another camera starts with the whole picture
     this._ptzButtons();
     if (!camera) {
       this.showMessage(this.t.ui("select_camera"));
@@ -2661,10 +2717,10 @@ class Viewer {
     if (played.length) this._markRead(played);
   }
 
-  _markRead(events) {
+  _markRead(events, read = true) {
     const camera = this.camera;
     if (!camera || !events.length) return;
-    for (const ev of events) ev.read = true;
+    for (const ev of events) ev.read = read;
     this.timeline.draw();
     this._unreadBar();
     this.hass
@@ -2673,6 +2729,7 @@ class Viewer {
         entry_id: camera.entry_id,
         channel_id: camera.channel_id,
         events: events.map((ev) => ({ entity_id: ev.entity_id, start: ev.iso })),
+        read,
       })
       .catch(() => {});
   }
@@ -2776,10 +2833,10 @@ class Viewer {
               .map((k) => `<span style="--c:${EVENT_COLORS[k] || "var(--hb-accent)"}">${symbolIcon(k)}</span>`)
               .join("")}</span>${kind}`
           : kind;
-        return `<button class="clip-card" data-action="clip" data-index="${index}" style="--c:${KIND_COLORS[clip.kind] || KIND_COLORS.other}" aria-label="${time} ${kind}">
+        return `<div class="clip-item"><button class="clip-card" data-action="clip" data-index="${index}" style="--c:${KIND_COLORS[clip.kind] || KIND_COLORS.other}" aria-label="${time} ${kind}">
           <span class="thumb"><img alt="" data-index="${index}"><span class="none">${this.t.ui("no_picture")}</span><span class="dot" title="${this.t.ui("unread")}"></span></span>
           <span class="clip-time">${time}</span><span class="clip-kind${clip.events.length ? " with-events" : ""}">${label}</span>
-        </button>`;
+        </button><button class="icon-button expand" data-action="preview" data-index="${index}" title="${this.t.ui("preview")}" aria-label="${this.t.ui("preview")} ${time}">${ICONS.expand}</button></div>`;
       })
       .join("");
     this._clipDots();
@@ -2790,14 +2847,14 @@ class Viewer {
           for (const entry of entries) {
             if (!entry.isIntersecting) continue;
             this._clipObserver.unobserve(entry.target);
-            this._loadPicture(entry.target);
+            this._loadCard(entry.target);
           }
         },
         { root: box, rootMargin: "160px" },
       );
       for (const img of images) this._clipObserver.observe(img);
     } else {
-      for (const img of images) this._loadPicture(img);
+      for (const img of images) this._loadCard(img);
     }
   }
 
@@ -2811,25 +2868,31 @@ class Viewer {
     });
   }
 
-  async _loadPicture(img) {
+  _loadCard(img) {
     const clip = this._clips[Number(img.dataset.index)];
     if (!clip) return;
     const card = img.closest(".clip-card");
-    const failed = () => card.classList.add("failed");
+    this._loadPicture(img, clip, () => this._shapePicture(img), () => card.classList.add("failed"));
+  }
+
+  // Loads the picture of a clip into an image, then calls `shown`, or `failed` without one. The
+  // preview uses one image for every clip: what comes late for an earlier clip is dropped.
+  async _loadPicture(img, clip, shown, failed) {
+    img.clip = clip;
     const load = async (path) => {
       try {
         // Picture requests carry no login header: the path is signed for this user.
         const signed = await this.hass.callWS({ type: "auth/sign_path", path, expires: 3600 });
-        img.src = signed.path;
+        if (img.clip === clip) img.src = signed.path;
       } catch (_err) {
-        failed();
+        if (img.clip === clip) failed();
       }
     };
     const misses = this._pictureMisses;
     let kept = clip.fallback != null; // asking for a picture the device kept, with another to fall back on
     if (kept && misses.get(clip.base) >= PICTURE_MISSES) kept = false;
     img.onload = () => {
-      this._shapePicture(img);
+      shown();
       img.classList.add("loaded");
       if (kept) misses.set(clip.base, -1);
     };
@@ -2854,6 +2917,116 @@ class Viewer {
     const cover = shape / (16 / 9);
     img.style.setProperty("--w", `${100 * Math.max(1, cover)}%`);
     img.style.setProperty("--h", `${100 * Math.max(1, 1 / cover)}%`);
+  }
+
+  // ---- large picture of a clip, with the clips before and after it (#135)
+
+  _previewDialog() {
+    const dialog = this.root.querySelector(".preview");
+    const img = dialog.querySelector("img");
+    this._previewZoom = new DigitalZoom(dialog.querySelector(".preview-stage"), img);
+    dialog.addEventListener("click", (e) => {
+      const action = e.target.closest("[data-preview]")?.dataset.preview;
+      if (action) this._previewAction(action);
+    });
+    dialog.addEventListener("keydown", (e) => {
+      const action = { ArrowLeft: "prev", ArrowRight: "next" }[e.key];
+      if (!action) return;
+      e.preventDefault();
+      this._previewAction(action);
+    });
+    dialog.addEventListener("close", () => {
+      this._previewed = null;
+      img.clip = null;
+      img.removeAttribute("src");
+    });
+    this._previewSize = new ResizeObserver(() => this._fitPreview());
+    this._previewSize.observe(dialog.querySelector(".preview-stage"));
+  }
+
+  _previewAction(action) {
+    const clip = this._previewed;
+    if (!clip) return;
+    if (action === "close" || action === "play") {
+      this.root.querySelector(".preview").close();
+      if (action === "play") this.seek(new Date(clip.start));
+    } else if (action === "read") {
+      const events = this._eventsOf(clip);
+      const unread = events.filter((ev) => !ev.read);
+      this._markRead(unread.length ? unread : events, unread.length > 0);
+      this._previewBar();
+    } else {
+      const other = this._previewStep(action);
+      if (other) this._preview(other);
+    }
+  }
+
+  // The clip before or after the one shown. The list may have been read again meanwhile, so it
+  // goes by time and not by place in the list.
+  _previewStep(direction) {
+    const at = this._previewed.start;
+    if (direction === "next") return this._clips.find((c) => c.start > at) ?? null;
+    return this._clips.filter((c) => c.start < at).pop() ?? null;
+  }
+
+  // The events in a clip that can be read or unread; those of the recorder have no such state.
+  _eventsOf(clip) {
+    return this.data.events.filter((ev) => !ev.recorder && ev.start < clip.end && ev.end >= clip.start);
+  }
+
+  // Shows a clip's picture large. Its events are read then: they have been looked at.
+  _preview(clip) {
+    const dialog = this.root.querySelector(".preview");
+    const img = dialog.querySelector("img");
+    this._previewed = clip;
+    dialog.classList.remove("failed");
+    img.classList.remove("loaded");
+    this._previewZoom.zoomTo(VIDEO_ZOOM_MIN);
+    if (!dialog.open) dialog.showModal();
+    this._loadPicture(img, clip, () => this._fitPreview(), () => dialog.classList.add("failed"));
+    const unread = this._eventsOf(clip).filter((ev) => !ev.read);
+    if (unread.length) this._markRead(unread);
+    this._previewBar();
+  }
+
+  _previewBar() {
+    const clip = this._previewed;
+    const dialog = this.root.querySelector(".preview");
+    const t = this.t.ui;
+    const kinds = clip.events.length ? clip.events.map((k) => this.t.event(k)).join(", ") : this.t.recording(clip.kind);
+    dialog.querySelector(".none").textContent = t("no_picture");
+    const text = dialog.querySelector(".preview-text");
+    text.textContent = `${clock(new Date(clip.start))} - ${clock(new Date(clip.end))} `;
+    text.append(Object.assign(document.createElement("span"), { textContent: kinds }));
+    const labels = { prev: "previous_event", play: "play", next: "next_event", close: "close" };
+    for (const [action, key] of Object.entries(labels)) {
+      const button = dialog.querySelector(`[data-preview="${action}"]`);
+      button.title = t(key);
+      button.setAttribute("aria-label", t(key));
+      if (action === "play" || action === "close") continue;
+      const last = !this._previewStep(action);
+      // A disabled button takes the focus with it, and the arrow keys would stop working.
+      if (last && button.matches(":focus")) dialog.querySelector('[data-preview="play"]').focus();
+      button.disabled = last;
+    }
+    const events = this._eventsOf(clip);
+    const read = dialog.querySelector(".preview-read");
+    read.hidden = !events.length;
+    read.textContent = t(events.some((ev) => !ev.read) ? "mark_read" : "mark_unread");
+  }
+
+  // The picture as large as fits, in the camera's shape (see _shapePicture).
+  _fitPreview() {
+    const img = this.root.querySelector(".preview img");
+    if (!img.naturalHeight) return;
+    const own = img.naturalWidth / img.naturalHeight;
+    const camera = cameraShape(this.camera);
+    const shape = camera && Math.abs(camera / own - 1) >= 0.05 ? camera : own;
+    const stage = img.parentElement;
+    const width = Math.min(stage.clientWidth, stage.clientHeight * shape);
+    img.style.width = `${width}px`;
+    img.style.height = `${width / shape}px`;
+    this._previewZoom.zoomTo(this._previewZoom.view.scale);
   }
 
   // In the clip list the clip of a detection goes on to the next clip once it has played to its
@@ -3165,6 +3338,11 @@ class Viewer {
       case "clip": {
         const clip = this._clips[Number(e.target.closest("[data-action]").dataset.index)];
         if (clip) this.seek(new Date(clip.start));
+        break;
+      }
+      case "preview": {
+        const clip = this._clips[Number(e.target.closest("[data-action]").dataset.index)];
+        if (clip) this._preview(clip);
         break;
       }
       case "live":

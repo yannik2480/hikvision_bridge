@@ -236,15 +236,34 @@ def test_event_clips_show_the_stored_picture_first() -> None:
     assert "rank > 0 || (rank === 0 && ev.start < best.start)" in telling[:700]
     # Only an event recording falls back: the first picture of hours of video shows no detection.
     assert "fallback: at != null && clip.at == null ? first : null" in render
-    load = _method(script, "  async _loadPicture(img) {")
+    load = _method(script, "  async _loadPicture(img, clip, shown, failed) {")
     assert "return load(clip.fallback);" in load
     assert "misses.get(clip.base) >= PICTURE_MISSES" in load
+
+
+def test_clip_picture_opens_large() -> None:
+    """The large picture of a clip goes to its neighbours, plays it and keeps its read state (#135)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    assert 'data-action="preview"' in _method(script, "  _renderClips(force = false) {")
+    preview = _method(script, "  _preview(clip) {")
+    assert "dialog.showModal();" in preview
+    assert "if (unread.length) this._markRead(unread);" in preview
+    # The list may be read again while the picture is open: the neighbours go by time.
+    step = _method(script, "  _previewStep(direction) {")
+    assert "c.start > at" in step
+    assert "c.start < at" in step
+    # Markers of the recorder have no read state to change.
+    assert "!ev.recorder &&" in _method(script, "  _eventsOf(clip) {")
+    # A picture that comes late for an earlier clip is not shown for the current one.
+    load = _method(script, "  async _loadPicture(img, clip, shown, failed) {")
+    assert "if (img.clip === clip) img.src = signed.path;" in load
 
 
 def test_squeezed_stills_get_the_cameras_shape() -> None:
     """A 4CIF still of a wide camera is shown in the camera's shape, not cut off (#133)."""
     script = PANEL_SCRIPT.read_text(encoding="utf-8")
-    assert "this._shapePicture(img);" in _method(script, "  async _loadPicture(img) {")
+    assert "() => this._shapePicture(img)" in _method(script, "  _loadCard(img) {")
+    assert "shown();" in _method(script, "  async _loadPicture(img, clip, shown, failed) {")
     shape = _method(script, "  _shapePicture(img) {")
     assert "const shape = cameraShape(this.camera);" in shape
     assert 'classList.toggle("squeezed", Boolean(squeezed))' in shape

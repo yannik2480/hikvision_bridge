@@ -1105,7 +1105,11 @@
         "recording_days": "Napok felvételekkel",
         "view_timeline": "Idővonal",
         "view_clips": "Klipek",
-        "no_picture": "Nincs kép"
+        "no_picture": "Nincs kép",
+        "preview": "Nagy kép",
+        "mark_read": "Megjelölés olvasottként",
+        "mark_unread": "Megjelölés olvasatlanként",
+        "close": "Bezárás"
       }
     }
   },

@@ -1105,7 +1105,11 @@
         "recording_days": "Hari dengan rekaman",
         "view_timeline": "Linimasa",
         "view_clips": "Klip",
-        "no_picture": "Tidak ada gambar"
+        "no_picture": "Tidak ada gambar",
+        "preview": "Gambar besar",
+        "mark_read": "Tandai sudah dibaca",
+        "mark_unread": "Tandai belum dibaca",
+        "close": "Tutup"
       }
     }
   },

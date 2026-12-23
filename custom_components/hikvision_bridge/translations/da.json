@@ -1105,7 +1105,11 @@
         "recording_days": "Dage med optagelser",
         "view_timeline": "Tidslinje",
         "view_clips": "Klip",
-        "no_picture": "Intet billede"
+        "no_picture": "Intet billede",
+        "preview": "Stort billede",
+        "mark_read": "Markér som læst",
+        "mark_unread": "Markér som ulæst",
+        "close": "Luk"
       }
     }
   },

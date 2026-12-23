@@ -1105,7 +1105,11 @@
         "recording_days": "Dny se záznamy",
         "view_timeline": "Časová osa",
         "view_clips": "Záznamy",
-        "no_picture": "Bez obrázku"
+        "no_picture": "Bez obrázku",
+        "preview": "Velký obrázek",
+        "mark_read": "Označit jako přečtené",
+        "mark_unread": "Označit jako nepřečtené",
+        "close": "Zavřít"
       }
     }
   },

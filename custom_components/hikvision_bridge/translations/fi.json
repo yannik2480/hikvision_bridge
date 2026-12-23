@@ -1105,7 +1105,11 @@
         "recording_days": "Päivät, joilla on tallenteita",
         "view_timeline": "Aikajana",
         "view_clips": "Leikkeet",
-        "no_picture": "Ei kuvaa"
+        "no_picture": "Ei kuvaa",
+        "preview": "Suuri kuva",
+        "mark_read": "Merkitse luetuksi",
+        "mark_unread": "Merkitse lukemattomaksi",
+        "close": "Sulje"
       }
     }
   },

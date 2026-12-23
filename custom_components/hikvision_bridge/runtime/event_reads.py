@@ -58,6 +58,13 @@ class EventReads:
             self._store.async_delay_save(self._data, SAVE_DELAY)
         return len(new)
 
+    def unmark(self, user_id: str, keys: list[str]) -> None:
+        """Make event keys unread again for a user."""
+        read = self._read.get(user_id, set())
+        if not read.isdisjoint(keys):
+            read.difference_update(keys)
+            self._store.async_delay_save(self._data, SAVE_DELAY)
+
     def _data(self) -> dict[str, list[str]]:
         """What is stored: the keys still within the retention, sorted for a stable file."""
         cutoff = dt_util.utcnow() - RETENTION

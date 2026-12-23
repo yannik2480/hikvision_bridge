@@ -1105,7 +1105,11 @@
         "recording_days": "Dagen met opnamen",
         "view_timeline": "Tijdlijn",
         "view_clips": "Clips",
-        "no_picture": "Geen beeld"
+        "no_picture": "Geen beeld",
+        "preview": "Grote afbeelding",
+        "mark_read": "Markeren als gelezen",
+        "mark_unread": "Markeren als ongelezen",
+        "close": "Sluiten"
       }
     }
   },

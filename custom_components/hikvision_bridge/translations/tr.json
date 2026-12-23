@@ -1105,7 +1105,11 @@
         "recording_days": "Kayıt olan günler",
         "view_timeline": "Zaman çizelgesi",
         "view_clips": "Klipler",
-        "no_picture": "Görüntü yok"
+        "no_picture": "Görüntü yok",
+        "preview": "Büyük resim",
+        "mark_read": "Okundu olarak işaretle",
+        "mark_unread": "Okunmadı olarak işaretle",
+        "close": "Kapat"
       }
     }
   },

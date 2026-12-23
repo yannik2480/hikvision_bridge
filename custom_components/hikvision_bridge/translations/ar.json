@@ -1105,7 +1105,11 @@
         "recording_days": "أيام بها تسجيلات",
         "view_timeline": "الجدول الزمني",
         "view_clips": "المقاطع",
-        "no_picture": "لا توجد صورة"
+        "no_picture": "لا توجد صورة",
+        "preview": "صورة كبيرة",
+        "mark_read": "تحديد كمقروء",
+        "mark_unread": "تحديد كغير مقروء",
+        "close": "إغلاق"
       }
     }
   },

@@ -1105,7 +1105,11 @@
         "recording_days": "Dagar med inspelningar",
         "view_timeline": "Tidslinje",
         "view_clips": "Klipp",
-        "no_picture": "Ingen bild"
+        "no_picture": "Ingen bild",
+        "preview": "Stor bild",
+        "mark_read": "Markera som läst",
+        "mark_unread": "Markera som oläst",
+        "close": "Stäng"
       }
     }
   },

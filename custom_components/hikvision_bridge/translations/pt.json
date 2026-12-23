@@ -1105,7 +1105,11 @@
         "recording_days": "Dias com gravações",
         "view_timeline": "Linha do tempo",
         "view_clips": "Clipes",
-        "no_picture": "Sem imagem"
+        "no_picture": "Sem imagem",
+        "preview": "Imagem grande",
+        "mark_read": "Marcar como lido",
+        "mark_unread": "Marcar como não lido",
+        "close": "Fechar"
       }
     }
   },
