@@ -134,6 +134,22 @@ const EVENT_SYMBOLS = {
 const EVENT_RANK = { target_human: 3, target_vehicle: 3, motion: 0, pir: 0 };
 const eventSymbol = (kind) => SYMBOL_PATHS[EVENT_SYMBOLS[kind] || "alert"];
 const eventRank = (kind) => EVENT_RANK[kind] ?? 1;
+// The start of the most telling event in a clip, the first one of its rank: the picture of the
+// vehicle, not the one of the motion that began two seconds before it (#133). Null without events.
+function tellingMoment(clip, events) {
+  let best = null;
+  for (const ev of events) {
+    if (ev.start >= clip.end || ev.end < clip.start) continue;
+    const rank = eventRank(ev.kind) - (best ? eventRank(best.kind) : -1);
+    if (rank > 0 || (rank === 0 && ev.start < best.start)) best = ev;
+  }
+  return best && Math.max(clip.start, best.start);
+}
+// Width by height of a camera's main stream, 0 while it is not known.
+function cameraShape(camera) {
+  const main = /^(\d+)x(\d+)$/.exec(camera?.resolution || "");
+  return main ? main[1] / main[2] : 0;
+}
 // Recordings closer than this are drawn as one; the files of a recording follow each other.
 const JOIN_GAP = 10e3;
 // Event kinds the viewer switched off in the legend, kept in this browser.
@@ -183,8 +199,8 @@ const DETECTION_AFTER = 10e3;
 
 // Clips of the clip list: the clips of clipsOf, but a continuous recording with detections in
 // it gives one clip per detection instead of one for hours (#133). Detections whose clips would
-// overlap share one. Each such clip is shown by the picture the recorder kept at its first
-// detection ("at"); continuous stretches without detections stay one clip.
+// overlap share one. Such a clip has the start of its first detection in "at"; continuous
+// stretches without detections stay one clip.
 function clipListOf(recordings, events) {
   const clips = [];
   const sorted = [...events].sort((a, b) => a.start - b.start);
@@ -696,6 +712,7 @@ const STYLE = `
   .clip-card.active .thumb { outline: 2px solid var(--hb-accent); }
   .clip-card img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .2s; }
   .clip-card img.loaded { opacity: 1; }
+  .clip-card img.squeezed { position: absolute; left: 50%; top: 50%; width: var(--w); height: var(--h); transform: translate(-50%, -50%); object-fit: fill; }
   .clip-card .none { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 12px; color: var(--hb-muted); }
   .clip-card.failed .none { display: flex; }
   .clip-card .clip-time { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -2158,8 +2175,7 @@ class Viewer {
    */
   _fit() {
     const video = this.video;
-    const main = /^(\d+)x(\d+)$/.exec(this.camera?.resolution || "");
-    const shape = main ? main[1] / main[2] : 0;
+    const shape = cameraShape(this.camera);
     const own = video.videoHeight ? video.videoWidth / video.videoHeight : 0;
     if (!shape || !own || Math.abs(shape / own - 1) < 0.05) {
       video.style.removeProperty("width");
@@ -2720,20 +2736,18 @@ class Viewer {
         (a, b) => eventRank(b) - eventRank(a),
       );
     const base = camera && source ? `${camera.entry_id}/${camera.channel_id}/${source}` : "";
-    // The picture the device kept at the first detection in an event recording; its file starts
-    // seconds before that, often without anything to see yet.
-    const firstEvent = (clip) =>
-      clip.kind === "continuous"
-        ? null
-        : this.data.events.reduce((at, ev) => {
-            const inside = ev.start < clip.end && ev.end >= clip.start;
-            return inside ? Math.min(at ?? Infinity, Math.max(clip.start, ev.start)) : at;
-          }, null);
+    const shown = this._shownEvents();
+    // The picture the device kept at the most telling detection of a clip; the file of an event
+    // recording starts seconds before that, often without anything to see yet.
+    const moment = (clip) => {
+      if (clip.at != null) return tellingMoment(clip, shown);
+      return clip.kind === "continuous" ? null : tellingMoment(clip, this.data.events);
+    };
     const picture = (at) => `/api/${DOMAIN}/detection_picture/${base}/${Math.floor(at / 1000)}`;
     this._clips = base
-      ? clipListOf(this.data.recordings, this._shownEvents()).map((clip) => {
+      ? clipListOf(this.data.recordings, shown).map((clip) => {
           const first = `/api/${DOMAIN}/thumbnail/${base}/${clip.token}`;
-          const at = clip.at ?? firstEvent(clip);
+          const at = moment(clip);
           return {
             ...clip,
             base,
@@ -2815,6 +2829,7 @@ class Viewer {
     let kept = clip.fallback != null; // asking for a picture the device kept, with another to fall back on
     if (kept && misses.get(clip.base) >= PICTURE_MISSES) kept = false;
     img.onload = () => {
+      this._shapePicture(img);
       img.classList.add("loaded");
       if (kept) misses.set(clip.base, -1);
     };
@@ -2826,6 +2841,19 @@ class Viewer {
       return load(clip.fallback);
     };
     await load(kept || clip.fallback == null ? clip.thumb : clip.fallback);
+  }
+
+  // The stills a recorder takes itself can be 4CIF, a wide picture squeezed into 4:3 (#133). As
+  // the video does (_fit), such a picture gets the camera's shape back; it covers its 16:9 card.
+  _shapePicture(img) {
+    const shape = cameraShape(this.camera);
+    const own = img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0;
+    const squeezed = shape && own && Math.abs(shape / own - 1) >= 0.05;
+    img.classList.toggle("squeezed", Boolean(squeezed));
+    if (!squeezed) return;
+    const cover = shape / (16 / 9);
+    img.style.setProperty("--w", `${100 * Math.max(1, cover)}%`);
+    img.style.setProperty("--h", `${100 * Math.max(1, 1 / cover)}%`);
   }
 
   // In the clip list the clip of a detection goes on to the next clip once it has played to its

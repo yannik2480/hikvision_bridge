@@ -10,14 +10,17 @@ from aiohikvision.parsers.media import SEARCH
 from aiohttp import ClientSession, web
 from homeassistant.components.http import KEY_HASS
 from homeassistant.core import HomeAssistant
+import pytest
 
 from custom_components.hikvision_bridge import views
 from custom_components.hikvision_bridge.runtime import pictures
+from custom_components.hikvision_bridge.runtime.recordings import Recording
 from custom_components.hikvision_bridge.views import DetectionPictureView
 from tests.model.test_recordings import match, result
 from tests.test_panel import PANEL_SCRIPT, _method, _setup
 
 PICTURE_PATH = "/picture/Streaming/tracks/103/"
+NOON = datetime(2026, 12, 19, 12, tzinfo=UTC)
 JPEG = b"\xff\xd8\xff\xe0near\xff\xd9"
 
 
@@ -118,6 +121,32 @@ async def test_picture_closest_to_the_detection(hass: HomeAssistant, serve) -> N
     assert len([p for _m, p in device.requests if p.startswith(PICTURE_PATH)]) == 1
 
 
+def _still(second: int, size: int | None) -> Recording:
+    moment = NOON + timedelta(seconds=second)
+    return Recording("103", moment, moment, "event", f"http://192.0.2.10/{second}", size=size)
+
+
+@pytest.mark.parametrize(
+    ("kept", "at", "second"),
+    [
+        # The pictures of #133: stills of the recorder and the camera's own one of the vehicle.
+        ([(31, 46), (33, 208), (35, 46), (39, 46), (43, 46)], 31, 33),
+        ([(10, 47), (11, 212), (14, 47)], 14, 11),
+        # Stills on a schedule differ a little in size: the closest one counts.
+        ([(0, 42), (4, 81), (8, 50)], 7, 8),
+        # The camera's picture of another detection is too far away.
+        ([(0, 46), (12, 210)], 1, 0),
+        ([(0, None), (4, None)], 3, 4),
+    ],
+)
+def test_the_cameras_own_picture_comes_first(
+    kept: list[tuple[int, int | None]], at: int, second: int
+) -> None:
+    found = [_still(*item) for item in kept]
+    best = pictures.best_picture(found, NOON + timedelta(seconds=at))
+    assert best.start == NOON + timedelta(seconds=second)
+
+
 async def test_moment_without_picture(hass: HomeAssistant, serve) -> None:
     device, entry = await _setup(hass, serve)
     searcher = _searcher(with_pictures=False)
@@ -182,7 +211,8 @@ def test_clip_list_has_a_clip_per_detection() -> None:
     assert "Math.max(ev.start, ev.end) + DETECTION_AFTER" in clip_list
     assert "if (last && start <= last.end)" in clip_list
     render = _method(script, "  _renderClips(force = false) {")
-    assert "clipListOf(this.data.recordings, this._shownEvents())" in render
+    assert "const shown = this._shownEvents();" in render
+    assert "clipListOf(this.data.recordings, shown)" in render
     assert "/detection_picture/${base}/${Math.floor(at / 1000)}" in render
     assert "/thumbnail/${base}/${clip.token}" in render
     # A detection's clip goes on to the next clip at its end, only when played across it.
@@ -199,12 +229,27 @@ def test_event_clips_show_the_stored_picture_first() -> None:
     """Event recordings show the device's picture of the detection, else the file's first (#133)."""
     script = PANEL_SCRIPT.read_text(encoding="utf-8")
     render = _method(script, "  _renderClips(force = false) {")
-    assert "const at = clip.at ?? firstEvent(clip);" in render
+    assert "const at = moment(clip);" in render
+    # The picture is the one of the most telling event: the vehicle, not the motion before it.
+    assert "if (clip.at != null) return tellingMoment(clip, shown);" in render
+    telling = script[script.index("function tellingMoment(clip, events) {") :]
+    assert "rank > 0 || (rank === 0 && ev.start < best.start)" in telling[:700]
     # Only an event recording falls back: the first picture of hours of video shows no detection.
     assert "fallback: at != null && clip.at == null ? first : null" in render
     load = _method(script, "  async _loadPicture(img) {")
     assert "return load(clip.fallback);" in load
     assert "misses.get(clip.base) >= PICTURE_MISSES" in load
+
+
+def test_squeezed_stills_get_the_cameras_shape() -> None:
+    """A 4CIF still of a wide camera is shown in the camera's shape, not cut off (#133)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    assert "this._shapePicture(img);" in _method(script, "  async _loadPicture(img) {")
+    shape = _method(script, "  _shapePicture(img) {")
+    assert "const shape = cameraShape(this.camera);" in shape
+    assert 'classList.toggle("squeezed", Boolean(squeezed))' in shape
+    assert ".clip-card img.squeezed {" in script
+    assert "const shape = cameraShape(this.camera);" in _method(script, "  _fit() {")
 
 
 def test_video_search_items_are_no_pictures() -> None:

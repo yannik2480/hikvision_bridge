@@ -5,8 +5,12 @@ Beside the video tracks of a channel (101 and 102 for channel 1) recorders keep 
 device's capture settings say. The search for recordings finds them too, with an ``http``
 playback address of the device's own; the picture is read with a GET of that address's path.
 
-A card of a detection in a continuous recording shows the picture closest to the detection's
-start. That costs a search and a small picture, not a playback slot of the recorder.
+A card of a detection shows the picture closest to the detection's start, but one the camera
+took itself before one the recorder took: recorders keep the camera's picture of a smart event
+(with the vehicle or person in it) beside their own small stills of motion, seconds apart. The
+search names both alike, only their size tells them apart: about 210 KB against 46 KB in #133,
+while the stills of one recorder differ by a third at most. That costs a search and a small
+picture, not a playback slot of the recorder.
 """
 
 from __future__ import annotations
@@ -23,14 +27,22 @@ from . import recordings
 from .faults import BridgeFault, Unsupported, detail
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from aiohikvision.isapi.wire.link import IsapiLink
+
+    from .recordings import Recording
 
 _LOGGER = scrubbed_logger(__name__)
 
 # Pictures searched around a moment: one taken just before still shows the scene, the picture
 # of the detection itself comes a moment after its start.
-BEFORE = timedelta(seconds=2)
+BEFORE = timedelta(seconds=4)
 AFTER = timedelta(seconds=20)
+# A picture this close to the moment and this many times larger than the smallest one there is
+# the camera's own picture of the detection.
+NEAR = timedelta(seconds=5)
+CAMERA_PICTURE_SIZE = 2
 # A device that cannot search or serve pictures is left alone for this long.
 RETRY_SECONDS = 600.0
 # The path and query of a picture's playback address, as recorders write it.
@@ -57,10 +69,18 @@ def picture_path(playback_uri: str) -> str | None:
     return f"{parts.path}?{parts.query}" if parts.query else parts.path
 
 
+def best_picture(found: Sequence[Recording], moment: datetime) -> Recording:
+    """The picture of the detection at ``moment``: the camera's own, else the closest."""
+    near = [item for item in found if item.size and abs(item.start - moment) <= NEAR]
+    smallest = min((item.size for item in near), default=0)
+    camera = [item for item in near if item.size >= CAMERA_PICTURE_SIZE * smallest]
+    return min(camera or found, key=lambda item: abs(item.start - moment))
+
+
 async def picture_at(
     link: IsapiLink, track: str, moment: datetime, now: datetime | None = None
 ) -> bytes | None:
-    """The picture the device kept closest to ``moment`` on the track's channel.
+    """The picture the device kept of ``moment`` on the track's channel (see best_picture).
 
     ``b""`` when the device has none there (for good: the moment is past the search window),
     None when it cannot tell now: the search or the read failed, or the moment is too recent
@@ -76,11 +96,11 @@ async def picture_at(
         _LOGGER.debug("No picture search on track %s: %s", pictures, detail(err))
         _failed[link] = clock + RETRY_SECONDS
         return None
-    candidates = [(item, path) for item in found if (path := picture_path(item.playback_uri))]
-    if not candidates:
+    kept = [item for item in found if picture_path(item.playback_uri)]
+    if not kept:
         settled = moment + AFTER < (now or datetime.now(UTC))
         return b"" if settled else None
-    _item, path = min(candidates, key=lambda pair: abs(pair[0].start - moment))
+    path = picture_path(best_picture(kept, moment).playback_uri)
     try:
         reply = await link.read_bytes(path)
     except Unsupported as err:
