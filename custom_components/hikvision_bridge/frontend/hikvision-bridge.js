@@ -596,7 +596,9 @@ const STYLE = `
   .viewer .controls .day-bar .legend svg { width: 20px; height: 20px; }
   .viewer .controls .day-bar .legend span::before { width: 20px; height: 20px; border-radius: 5px; }
   .viewer .controls .day-bar .unread-box { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; white-space: nowrap; min-height: var(--hb-h); }
-  .viewer .controls .day-bar .unread { font-size: 13px; line-height: 1; margin: 0; }
+  .viewer .controls .day-bar .unread { font: inherit; font-size: 13px; line-height: 1; margin: 0; padding: 0; background: none; border: 0; }
+  .viewer .controls .day-bar .unread:enabled { height: var(--hb-h); padding: 0 12px; border: 1px solid var(--hb-line); border-radius: 16px; cursor: pointer; }
+  .viewer .controls .day-bar .unread[aria-pressed="true"] { color: #fff; background: var(--hb-accent); border-color: var(--hb-accent); }
   .viewer .controls .day-bar .mark-read { font-size: 13px; padding: 0 12px; }
 
   /* Getting tight: the volume slider goes first (the sound button stays), then the day
@@ -758,8 +760,13 @@ const STYLE = `
   .clip-card .clip-events { display: inline-flex; gap: 2px; flex: none; }
   .clip-card .clip-events span { display: inline-flex; }
   .clip-card .clip-events svg { width: 14px; height: 14px; padding: 2px; border-radius: 50%; background: var(--c); fill: #fff; box-sizing: border-box; }
-  .clip-card .dot { position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--hb-accent); box-shadow: 0 0 0 1.5px #fff; display: none; }
-  .clip-card.has-unread .dot { display: block; }
+  /* The dot of a clip with unread detections; a press on it (or on the ring of a read one) turns that round (#138). */
+  .clip-item .mark { position: absolute; top: 0; right: 0; width: 28px; height: 28px; padding: 0; background: none; opacity: 0; display: none; align-items: center; justify-content: center; }
+  .clip-item .mark::before { content: ""; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 2px #000; }
+  .clip-item.has-state .mark { display: flex; }
+  .clip-item:hover .mark, .clip-item .mark:focus-visible, .clip-item.has-unread .mark { opacity: 1; }
+  .clip-item.has-unread .mark::before { background: var(--hb-accent); border: 0; box-shadow: 0 0 0 1.5px #fff; }
+  @media (hover: none) { .clip-item .mark { opacity: 1; } }
   .clip-card .clip-kind::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--c, var(--hb-line)); }
 `;
 
@@ -2149,7 +2156,7 @@ class Viewer {
             <button class="icon-button zoom" data-action="zoom-out">${ICONS.minus}</button>
             <div class="legend"></div>
             <div class="unread-box">
-              <span class="unread" hidden></span>
+              <button class="unread" data-action="unread-only" aria-pressed="false" hidden></button>
               <button class="mark-read" data-action="mark-all-read" hidden></button>
             </div>
           </div>
@@ -2227,6 +2234,8 @@ class Viewer {
     this._splitter(root.querySelector(".splitter"));
     this.view = savedView();
     this._clips = [];
+    this._unreadOnly = false; // the clip list shows only clips with unread detections (#135)
+    this._readSince = new Set(); // detections read since then: their clips stay until it is switched
     this._clipSignature = null;
     this._clipObserver = null;
     this._activeClip = -1;
@@ -2639,6 +2648,7 @@ class Viewer {
     if (key !== this._timelineKey) {
       this._timelineKey = key;
       this._loadedKey = null;
+      this._readSince.clear();
       this.data = { recordings: [], events: [] };
       this.timeline.recordings = [];
       this.timeline.events = [];
@@ -2687,7 +2697,13 @@ class Viewer {
     const button = this.root.querySelector(".mark-read");
     badge.textContent = `${this.t.ui("unread")}: ${count}`;
     button.textContent = this.t.ui("mark_all_read");
-    badge.hidden = button.hidden = count === 0;
+    // In the clip list the count is a button that leaves only those clips; while it is on it
+    // stays, to switch it off again.
+    const clips = this.view === "clips";
+    badge.disabled = !clips;
+    badge.setAttribute("aria-pressed", String(clips && this._unreadOnly));
+    badge.hidden = count === 0 && !(clips && this._unreadOnly);
+    button.hidden = count === 0;
     this._clipDots();
   }
 
@@ -2726,7 +2742,10 @@ class Viewer {
   _markRead(events, read = true) {
     const camera = this.camera;
     if (!camera || !events.length) return;
-    for (const ev of events) ev.read = read;
+    for (const ev of events) {
+      ev.read = read;
+      if (read && this._unreadOnly) this._readSince.add(`${ev.entity_id}|${ev.iso}`);
+    }
     this.timeline.draw();
     this._unreadBar();
     this.hass
@@ -2760,6 +2779,21 @@ class Viewer {
     for (const ev of this.data.events) ev.read = true;
     this.timeline.draw();
     this._unreadBar();
+    if (this._unreadOnly) this._toggleUnreadOnly(); // nothing left to show
+  }
+
+  _toggleUnreadOnly() {
+    this._unreadOnly = !this._unreadOnly;
+    this._readSince.clear();
+    this._unreadBar();
+    this._renderClips();
+  }
+
+  // Read or unread, turned round for a whole clip.
+  _toggleRead(clip) {
+    const events = this._eventsOf(clip);
+    const unread = events.filter((ev) => !ev.read);
+    this._markRead(unread.length ? unread : events, unread.length > 0);
   }
 
   // ---- clip list: one picture per recording, loaded when it scrolls into view
@@ -2778,6 +2812,7 @@ class Viewer {
     this.root.querySelector(".clips").hidden = !clips;
     this.root.querySelector(".splitter").hidden = !clips;
     this._showClipSize();
+    this._unreadBar();
     for (const button of this.root.querySelectorAll("[data-action^='view-']")) {
       button.classList.toggle("active", button.dataset.action === `view-${this.view}`);
     }
@@ -2786,6 +2821,16 @@ class Viewer {
       // The clip playing is shown at once, not after the list was left alone for FOLLOW_RESUME.
       this._markClip(this.player.position ?? this.timeline.playhead, true);
     }
+  }
+
+  // What the clip list leaves out (#135, #138): clips with nothing but detections switched off in
+  // the legend, and with "unread" on those with nothing unread. Continuous recordings stay with
+  // the legend: they are there without any detection too.
+  _clipWanted(clip) {
+    const events = this.data.events.filter((ev) => ev.start < clip.end && ev.end >= clip.start);
+    const shown = events.filter((ev) => !this.hiddenEvents.has(ev.kind));
+    if (events.length && !shown.length && clip.kind !== "continuous") return false;
+    return !this._unreadOnly || shown.some((ev) => !ev.read || this._readSince.has(`${ev.entity_id}|${ev.iso}`));
   }
 
   _renderClips(force = false) {
@@ -2808,7 +2853,7 @@ class Viewer {
     };
     const picture = (at) => `/api/${DOMAIN}/detection_picture/${base}/${Math.floor(at / 1000)}`;
     this._clips = base
-      ? clipListOf(this.data.recordings, shown).map((clip) => {
+      ? clipListOf(this.data.recordings, shown).filter((clip) => this._clipWanted(clip)).map((clip) => {
           const first = `/api/${DOMAIN}/thumbnail/${base}/${clip.token}`;
           const at = moment(clip);
           return {
@@ -2846,9 +2891,9 @@ class Viewer {
               .join("")}</span>${kind}`
           : kind;
         return `<div class="clip-item"><button class="clip-card" data-action="clip" data-index="${index}" style="--c:${KIND_COLORS[clip.kind] || KIND_COLORS.other}" aria-label="${time} ${kind}">
-          <span class="thumb"><img alt="" data-index="${index}"><span class="none">${this.t.ui("no_picture")}</span><span class="dot" title="${this.t.ui("unread")}"></span></span>
+          <span class="thumb"><img alt="" data-index="${index}"><span class="none">${this.t.ui("no_picture")}</span></span>
           <span class="clip-time">${time}</span><span class="clip-kind${clip.events.length ? " with-events" : ""}">${label}</span>
-        </button><button class="icon-button expand" data-action="preview" data-index="${index}" title="${this.t.ui("preview")}" aria-label="${this.t.ui("preview")} ${time}">${ICONS.expand}</button></div>`;
+        </button><button class="icon-button expand" data-action="preview" data-index="${index}" title="${this.t.ui("preview")}" aria-label="${this.t.ui("preview")} ${time}">${ICONS.expand}</button><button class="icon-button mark" data-action="clip-read" data-index="${index}"></button></div>`;
       })
       .join("");
     this._clipDots();
@@ -2886,10 +2931,15 @@ class Viewer {
   // Clips with events not read yet get a dot, like those events on the timeline (#70).
   _clipDots() {
     const box = this.root.querySelector(".clips");
-    const unread = this.data.events.filter((ev) => !ev.read);
     this._clips.forEach((clip, index) => {
-      const card = box.querySelector(`.clip-card[data-index="${index}"]`);
-      card?.classList.toggle("has-unread", unread.some((ev) => ev.start < clip.end && ev.end >= clip.start));
+      const mark = box.querySelector(`.mark[data-index="${index}"]`);
+      if (!mark) return;
+      const events = this._eventsOf(clip);
+      const unread = events.some((ev) => !ev.read);
+      mark.parentElement.classList.toggle("has-state", events.length > 0);
+      mark.parentElement.classList.toggle("has-unread", unread);
+      mark.title = this.t.ui(unread ? "mark_read" : "mark_unread");
+      mark.setAttribute("aria-label", mark.title);
     });
   }
 
@@ -2979,9 +3029,7 @@ class Viewer {
       this.root.querySelector(".preview").close();
       if (action === "play") this.seek(new Date(clip.start));
     } else if (action === "read") {
-      const events = this._eventsOf(clip);
-      const unread = events.filter((ev) => !ev.read);
-      this._markRead(unread.length ? unread : events, unread.length > 0);
+      this._toggleRead(clip);
       this._previewBar();
     } else {
       const other = this._previewStep(action);
@@ -3268,9 +3316,11 @@ class Viewer {
     const current = this._recordingAt(stuck ? position : this.player.session.end - 1000);
     // Recordings of back-to-back events overlap (pre-record time): the next one may start
     // before this one ends. It plays on from where this one stopped (#86).
+    // The clip list goes on to the next clip it shows, past those its filter leaves out.
+    const listed = (r) => this.view !== "clips" || r.kind === "continuous" || this._clips.some((c) => c.start < r.end && c.end > r.start);
     const next = [...this.data.recordings]
       .sort((a, b) => a.start - b.start)
-      .find((r) => r !== current && r.end > from + 1000 && (!current || r.start > current.start));
+      .find((r) => r !== current && r.end > from + 1000 && (!current || r.start > current.start) && listed(r));
     report(next ? "next" : "none");
     if (!next) return;
     // Events in the gap before the next recording have no video to watch: they count as seen.
@@ -3399,6 +3449,14 @@ class Viewer {
         break;
       case "calendar":
         this.calendar.toggle();
+        break;
+      case "clip-read": {
+        const clip = this._clips[Number(e.target.closest("[data-action]").dataset.index)];
+        if (clip) this._toggleRead(clip);
+        break;
+      }
+      case "unread-only":
+        this._toggleUnreadOnly();
         break;
       case "mark-all-read":
         this._markAll();

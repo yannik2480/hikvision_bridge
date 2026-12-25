@@ -1687,3 +1687,22 @@ def test_clip_list_keeps_its_pictures() -> None:
     load = load[: load.index("\n  }\n")]
     assert "if (result.error && this._loadedKey === key) return;" in load
     assert "this._timelineKey = key;\n      this._loadedKey = null;" in load
+
+
+def test_clip_list_can_be_filtered() -> None:
+    """The legend and the unread count choose the clips; a card turns its read state (#135, #138)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    wanted = script[script.index("  _clipWanted(clip) {") :]
+    wanted = wanted[: wanted.index("\n  }\n")]
+    assert "!this.hiddenEvents.has(ev.kind)" in wanted
+    # A continuous recording is there without any detection too.
+    assert 'clip.kind !== "continuous"' in wanted
+    # A clip read while the filter is on stays: the list must not shrink under the pointer.
+    assert "this._readSince.has(" in wanted
+    assert ".filter((clip) => this._clipWanted(clip))" in script
+    assert 'data-action="unread-only" aria-pressed="false"' in script
+    # The end of a clip leads to the next one shown.
+    ended = script[script.index("  onEnded() {") :]
+    assert "&& listed(r));" in ended[: ended.index("\n  }\n")]
+    # Buttons cannot sit inside the card, itself a button.
+    assert '</button><button class="icon-button mark" data-action="clip-read"' in script
