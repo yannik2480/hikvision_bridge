@@ -1670,3 +1670,20 @@ def test_clip_list_can_be_resized() -> None:
     assert "ArrowUp: 24, ArrowDown: -24" in script
     assert "rememberNumber(CLIP_SIZE_KEY, this._clipSize)" in script
     assert "rememberNumber(CLIPS_HEIGHT_KEY" in script
+
+
+def test_clip_list_keeps_its_pictures() -> None:
+    """A refresh of the clip list loads the pictures of new clips only (#137)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    render = script[script.index("  _renderClips(force = false) {") :]
+    render = render[: render.index("\n  }\n")]
+    assert "earlier.set(img.clip.key, img)" in render
+    assert "img.replaceWith(old);" in render
+    # The list moves to the clip playing before its pictures are watched for coming into view.
+    assert render.index("this._markClip(") < render.index("new IntersectionObserver(")
+    assert 'const behavior = force ? "instant" : "smooth";' in script
+    # A refresh the device does not answer leaves the list as it is, but not on another camera.
+    load = script[script.index("  async loadTimeline() {") :]
+    load = load[: load.index("\n  }\n")]
+    assert "if (result.error && this._loadedKey === key) return;" in load
+    assert "this._timelineKey = key;\n      this._loadedKey = null;" in load

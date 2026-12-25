@@ -2575,6 +2575,7 @@ class Viewer {
     select.title = this.t.ui("source");
     if (this.source) select.value = this.source;
     this.data = { recordings: [], events: [] };
+    this._loadedKey = null;
     this.loadTimeline();
     if (resume == null || !camera.sources.length) return this.goLive();
     await this.seek(new Date(resume));
@@ -2637,6 +2638,7 @@ class Viewer {
     // keeps the recordings on screen meanwhile.
     if (key !== this._timelineKey) {
       this._timelineKey = key;
+      this._loadedKey = null;
       this.data = { recordings: [], events: [] };
       this.timeline.recordings = [];
       this.timeline.events = [];
@@ -2657,11 +2659,15 @@ class Viewer {
         end: new Date(day.getTime() + DAY).toISOString(),
       });
       if (key !== this._timelineKey) return;
+      // A refresh the device did not answer keeps what is on screen: an empty answer would drop
+      // the whole list, and the next one load every picture again (#137).
+      if (result.error && this._loadedKey === key) return;
+      this._loadedKey = result.error ? null : key;
       // iso keeps the server's own start: the read state of an event is keyed by it.
       const parse = (list) => list.map((i) => ({ ...i, iso: i.start, start: new Date(i.start).getTime(), end: new Date(i.end).getTime() }));
       this.data = { recordings: parse(result.recordings), events: parse(result.events) };
     } catch (_err) {
-      if (key !== this._timelineKey) return;
+      if (key !== this._timelineKey || this._loadedKey === key) return;
       this.data = { recordings: [], events: [] };
     }
     this.timeline.loading = this.loading = false;
@@ -2808,6 +2814,7 @@ class Viewer {
           return {
             ...clip,
             base,
+            key: `${base}|${clip.start}|${at ?? ""}`, // the picture a card shows
             events: eventKinds(clip),
             thumb: at != null ? picture(at) : first,
             // Without such a picture the first one of the file; for a detection in a continuous
@@ -2824,6 +2831,11 @@ class Viewer {
     this._activeClip = -1;
     this._clipObserver?.disconnect();
     this._clipObserver = null;
+    // Pictures already asked for move to the new cards: only those of new clips are loaded (#137).
+    const earlier = new Map();
+    for (const img of box.querySelectorAll("img")) if (img.clip) earlier.set(img.clip.key, img);
+    const first = !box.childElementCount;
+    const scrolled = box.scrollTop;
     box.innerHTML = this._clips
       .map((clip, index) => {
         const time = `${clock(new Date(clip.start))} - ${clock(new Date(clip.end))}`;
@@ -2840,7 +2852,20 @@ class Viewer {
       })
       .join("");
     this._clipDots();
-    const images = box.querySelectorAll("img");
+    const images = [...box.querySelectorAll("img")].filter((img) => {
+      const clip = this._clips[Number(img.dataset.index)];
+      const old = earlier.get(clip.key);
+      // A picture that was missing is asked for again once the clip has grown.
+      if (!old || (old.failed && old.clip.end !== clip.end)) return true;
+      old.dataset.index = img.dataset.index;
+      img.replaceWith(old);
+      old.closest(".clip-card").classList.toggle("failed", Boolean(old.failed));
+      return false;
+    });
+    box.scrollTop = scrolled;
+    // Before the pictures are watched: a new list goes to the clip playing first, and loads those
+    // around it instead of all on the way there.
+    if (this.view === "clips") this._markClip(this.player.position ?? this.timeline.playhead, first);
     if (typeof IntersectionObserver === "function") {
       this._clipObserver = new IntersectionObserver(
         (entries) => {
@@ -2871,8 +2896,11 @@ class Viewer {
   _loadCard(img) {
     const clip = this._clips[Number(img.dataset.index)];
     if (!clip) return;
-    const card = img.closest(".clip-card");
-    this._loadPicture(img, clip, () => this._shapePicture(img), () => card.classList.add("failed"));
+    this._loadPicture(img, clip, () => this._shapePicture(img), () => {
+      img.failed = true;
+      // Looked up now: the picture may have moved to a new card meanwhile.
+      img.closest(".clip-card")?.classList.add("failed");
+    });
   }
 
   // Loads the picture of a clip into an image, then calls `shown`, or `failed` without one. The
@@ -3066,8 +3094,10 @@ class Viewer {
     if (!force && performance.now() - (this._clipsTouched || 0) < FOLLOW_RESUME) return;
     const outer = box.getBoundingClientRect();
     const inner = card.getBoundingClientRect();
-    if (inner.top < outer.top) box.scrollTo({ top: box.scrollTop + inner.top - outer.top - 4, behavior: "smooth" });
-    else if (inner.bottom > outer.bottom) box.scrollTo({ top: box.scrollTop + inner.bottom - outer.bottom + 4, behavior: "smooth" });
+    // Scrolling smoothly over a long list would load every picture on the way (#137).
+    const behavior = force ? "instant" : "smooth";
+    if (inner.top < outer.top) box.scrollTo({ top: box.scrollTop + inner.top - outer.top - 4, behavior });
+    else if (inner.bottom > outer.bottom) box.scrollTo({ top: box.scrollTop + inner.bottom - outer.bottom + 4, behavior });
   }
 
   _hint() {
