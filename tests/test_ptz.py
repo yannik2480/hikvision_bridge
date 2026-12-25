@@ -411,3 +411,52 @@ async def test_panel_lists_the_ptz_buttons_that_are_on(
 
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("listed", [True, False])
+async def test_recorder_proxy_presets(hass: HomeAssistant, serve, listed: bool) -> None:
+    """The presets a recorder lists for a camera it moves by proxy calls make a select (#125)."""
+    device = FakeDevice("nvr")
+    device.responders["/ISAPI/PTZCtrl/channels/1/capabilities"] = lambda _m, _b: web.Response(
+        text=REFUSED, content_type="application/xml"
+    )
+    device.documents["/ISAPI/ContentMgmt/PTZCtrlProxy/channels/1/capabilities"] = PROXY_CAPS_OFF
+    presets = "/ISAPI/ContentMgmt/PTZCtrlProxy/channels/1/presets"
+    device.documents[presets] = (
+        "<PTZPresetList>"
+        "<PTZPreset><enabled>true</enabled><id>1</id><presetName>Gate</presetName></PTZPreset>"
+        "<PTZPreset><enabled>true</enabled><id>4</id><presetName>Gate</presetName></PTZPreset>"
+        "<PTZPreset><enabled>false</enabled><id>5</id><presetName>Off</presetName></PTZPreset>"
+        "</PTZPresetList>"
+        if listed
+        else REFUSED
+    )
+    server = await serve(device)
+    entry = device_entry(server, device)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    entries = er.async_entries_for_config_entry(registry, entry.entry_id)
+    # A refused list costs the select only, not the buttons.
+    assert len([e for e in entries if e.domain == "button" and "_ptz_" in e.unique_id]) == 9
+    found = [e for e in entries if e.unique_id.endswith("_ptz_preset")]
+    assert len(found) == listed
+    if listed:
+        select = found[0]
+        assert select.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+        registry.async_update_entity(select.entity_id, disabled_by=None)
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert hass.states.get(select.entity_id).attributes["options"] == ["Gate", "Gate (4)"]
+        device.writes.clear()
+        await hass.services.async_call(
+            "select",
+            "select_option",
+            {"entity_id": select.entity_id, "option": "Gate (4)"},
+            blocking=True,
+        )
+        assert device.writes == [("PUT", f"{presets}/4/goto", "")]
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

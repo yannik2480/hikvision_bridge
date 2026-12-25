@@ -13,6 +13,7 @@ from aiohikvision.isapi.wire.feed import AlarmFeed, FeedFrame, stream_missing
 from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
 from aiohikvision.isapi.wire.scrub import scrubbed_logger
 from aiohikvision.models.detections import Detection
+from aiohikvision.models.media import Preset
 from aiohikvision.models.system import Holiday
 from aiohikvision.parsers.media import wall_offset
 from aiohikvision.parsers.system import TIME as SYSTEM_TIME
@@ -155,13 +156,18 @@ async def _ptz_capability(link: IsapiLink, channel: str) -> PtzProfile | None:
         return None
     if capabilities is None:
         return None
-    presets: dict[str, str] = {}
-    for preset in capabilities.presets:
+    return PtzProfile(capabilities.pan_tilt, capabilities.zoom, _preset_names(capabilities.presets))
+
+
+def _preset_names(presets: tuple[Preset, ...]) -> dict[str, str]:
+    """Preset number -> the name to show, each name once."""
+    names: dict[str, str] = {}
+    for preset in presets:
         name = preset.name or f"Preset {preset.id}"
-        if name in presets.values():
+        if name in names.values():
             name = f"{name} ({preset.id})"
-        presets[str(preset.id)] = name
-    return PtzProfile(capabilities.pan_tilt, capabilities.zoom, presets)
+        names[str(preset.id)] = name
+    return names
 
 
 def build_link(hass: HomeAssistant, data: dict) -> IsapiLink:
@@ -370,7 +376,12 @@ class DeviceBridge:
                     )
                 ):
                     # These recorders move and focus their cameras only through proxy calls.
-                    channel.ptz = PtzProfile(pan_tilt=True, zoom=True, proxy=True)
+                    channel.ptz = PtzProfile(
+                        pan_tilt=True,
+                        zoom=True,
+                        presets=_preset_names(await ptz_proxy.presets(link, remote)),
+                        proxy=True,
+                    )
                 if link is not self.link:
                     status = await read_status(link, memory_in_mb=False)
                     channel.health = status is not None

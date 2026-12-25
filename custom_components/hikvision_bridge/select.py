@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .entity import BridgeEntity, ImageSettingEntity, add_entities, image_entities
+from .runtime import ptz_proxy
 from .runtime.bridge import DeviceBridge
 from .runtime.faults import BridgeFault, write_error
 from .runtime.profile import ImageCapability
@@ -24,7 +25,7 @@ async def async_setup_entry(
     bridge: DeviceBridge = entry.runtime_data
     entities: list[BridgeEntity] = list(image_entities(bridge, "select", _image_select))
     entities.extend(
-        PtzPresetSelect(bridge, channel.channel_id, channel.ptz.presets)
+        PtzPresetSelect(bridge, channel.channel_id, channel.ptz.presets, proxy=channel.ptz.proxy)
         for channel in bridge.profile.channels.values()
         if channel.ptz is not None and channel.ptz.presets
     )
@@ -114,20 +115,34 @@ class PtzPresetSelect(BridgeEntity, SelectEntity):
     """Moves a PTZ channel to a stored preset.
 
     The device does not report whether it still stands at a preset, so no option is shown
-    as current and the same preset can be chosen again.
+    as current and the same preset can be chosen again. Through a recorder's proxy calls (#125)
+    it starts disabled, like the PTZ buttons there.
     """
 
     _attr_translation_key = "ptz_preset"
     _attr_current_option = None
 
-    def __init__(self, bridge: DeviceBridge, channel_id: str, presets: dict[str, str]) -> None:
+    def __init__(
+        self,
+        bridge: DeviceBridge,
+        channel_id: str,
+        presets: dict[str, str],
+        *,
+        proxy: bool = False,
+    ) -> None:
         super().__init__(bridge, channel_id, "ptz_preset")
         self._preset_id = {name: preset_id for preset_id, name in presets.items()}
         self._attr_options = list(self._preset_id)
+        self.proxy = proxy
+        self._attr_entity_registry_enabled_default = not proxy
 
     async def async_select_option(self, option: str) -> None:
         link, remote = self.bridge.route(self.channel_id)
+        preset = int(self._preset_id[option])
         try:
-            await Ptz(link).goto(int(self._preset_id[option]), int(remote))
+            if self.proxy:
+                await ptz_proxy.goto(link, remote, preset)
+            else:
+                await Ptz(link).goto(preset, int(remote))
         except BridgeFault as err:
             raise write_error(err) from err

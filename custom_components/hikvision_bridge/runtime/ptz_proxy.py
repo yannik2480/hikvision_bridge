@@ -26,6 +26,8 @@ import asyncio
 import contextlib
 
 from aiohikvision.isapi.wire.link import IsapiLink
+from aiohikvision.models.media import Preset
+from aiohikvision.parsers.media import parse_presets
 from aiohikvision.services import media
 
 from .faults import BridgeFault, DeviceRejected, Unsupported
@@ -34,6 +36,7 @@ from .faults import BridgeFault, DeviceRejected, Unsupported
 DIRECT_CAPABILITIES = "/ISAPI/PTZCtrl/channels/{channel}/capabilities"
 CAPABILITIES = "/ISAPI/ContentMgmt/PTZCtrlProxy/channels/{channel}/capabilities"
 MOVE = "/ISAPI/ContentMgmt/PTZCtrlProxy/channels/{channel}/continuous"
+PRESETS = "/ISAPI/ContentMgmt/PTZCtrlProxy/channels/{channel}/presets"
 PRESET = "/ISAPI/ContentMgmt/PTZCtrlProxy/channels/{channel}/presets/{preset}/goto"
 FOCUS = "/ISAPI/ContentMgmt/InputProxy/channels/{channel}/video/focus"
 AUTOFOCUS = "/ISAPI/PTZCtrl/channels/{channel}/onepushfoucs/start"
@@ -67,6 +70,14 @@ async def has_proxy_ptz(link: IsapiLink, channel: str, *, refused: bool) -> bool
     if caps.flag("enabled") is not False:
         return True
     return refused and caps.flag("isSupportPosition3D") is True
+
+
+async def presets(link: IsapiLink, channel: str) -> tuple[Preset, ...]:
+    """The presets the recorder lists for a channel; none where it refuses the list."""
+    try:
+        return parse_presets(await link.read_xml(PRESETS.format(channel=channel), optional=True))
+    except DeviceRejected:
+        return ()
 
 
 async def _write_for(link: IsapiLink, path: str, go: str, stop: str, seconds: float) -> None:
