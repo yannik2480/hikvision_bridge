@@ -7,7 +7,8 @@ the download of a span but hand out their recorded files; a session then covers 
 holds the wanted time and starts at the last key frame before it. Where the device can, it
 leaves out the part before that time itself; otherwise that part is dropped as fast as the
 device sends it, without ffmpeg. Devices that refuse both play the span over RTSP instead, in
-real time and without decryption. Devices that send recorded files only from their start
+real time and without decryption (where the device can, the first seconds come faster, see
+``live.QuickStart``). Devices that send recorded files only from their start
 play a time further into a file than they reach in READ_SECONDS over RTSP as well, if they can;
 a read that its pace shows will not reach the time in READ_SECONDS gives up after PACE_SECONDS.
 Where RTSP takes longer than READ_SECONDS to start on a device, the read may take that long.
@@ -33,6 +34,7 @@ from collections.abc import AsyncIterator
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import partial
 import math
 from pathlib import Path
 import re
@@ -52,7 +54,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 
 from . import playback, recordings
-from .live import LiveRelay
+from .live import LiveRelay, QuickStart
 from .playback import NoRecording, PlaybackSource, RecordingEncrypted
 from .sound_sync import in_sync
 
@@ -459,6 +461,8 @@ class SessionManager:
         self._reach: WeakKeyDictionary[IsapiLink, float] = WeakKeyDictionary()
         # Devices whose RTSP playback failed for a time beyond that reach.
         self._no_far_rtsp: WeakSet[IsapiLink] = WeakSet()
+        # Devices that did not cope with a quick start of RTSP playback.
+        self._no_quick: WeakSet[IsapiLink] = WeakSet()
         # Seconds RTSP playback of a device took to start, averaged with the times before.
         self._rtsp_seconds: WeakKeyDictionary[IsapiLink, float] = WeakKeyDictionary()
         # Starts still running, by camera; a newer one for the camera cancels them.
@@ -970,15 +974,24 @@ class SessionManager:
         folder: Path,
         origin: datetime | None = None,
     ) -> Session:
-        url = playback.rtsp_url(source, uri)
-        reason = "playback_failed"
-        for attempt in range(2):
+        # Encrypted H.264 is decrypted by the relay on the way.
+        code = source.code if codec and codec.lower().replace(".", "") == "h264" else None
+        # The relay starts the playback quickly too, unless the device does not cope with it.
+        quickly = source.link not in self._no_quick
+        attempt = 0
+        while True:
+            url = playback.rtsp_url(source, uri)
+            quick = None
+            if quickly:
+                quick = QuickStart(
+                    (end - start).total_seconds(), partial(self._no_quick.add, source.link)
+                )
             session = Session(
                 secrets.token_urlsafe(16), key, start, end, quality, folder, origin=origin
             )
             began = time.monotonic()
             try:
-                if source.code and codec and codec.lower().replace(".", "") == "h264":
+                if code or quick is not None:
                     parts = urlsplit(uri)
                     resource = parts.path + (f"?{parts.query}" if parts.query else "")
                     session.relay = LiveRelay(
@@ -987,8 +1000,9 @@ class SessionManager:
                         source.track,
                         source.credentials[CONF_USERNAME],
                         source.credentials[CONF_PASSWORD],
-                        source.code,
+                        code,
                         resource_path=resource,
+                        quick=quick,
                     )
                     url = await session.relay.start()
                 await self._spawn(
@@ -1001,17 +1015,29 @@ class SessionManager:
                 await self._end(session)
                 raise
             reason = await self._first_segment(session, "RTSP")
+            if quick is not None and (quick.broke or reason is not None):
+                await self._end(session)
+                if session.relay is not None and session.relay.denied:
+                    raise SessionError("playback_auth")  # another try would risk a lockout
+                if reason != "playback_busy":
+                    _LOGGER.debug("Playing over RTSP without a quick start")
+                    await self.hass.async_add_executor_job(_clear, folder)
+                    quickly = False
+                    continue
             if reason is None:
+                if not quickly:
+                    # Also where the quick start failed without a word on why.
+                    self._no_quick.add(source.link)
                 took = time.monotonic() - began
                 last = self._rtsp_seconds.get(source.link)
                 self._rtsp_seconds[source.link] = took if last is None else (last + took) / 2
                 _LOGGER.debug("Playing over RTSP, started in %.1f s", took)
                 return session
             if reason not in ("playback_busy", "playback_unreadable") or attempt:
-                break
+                raise SessionError(reason)
+            attempt += 1
             # The device releases the previous playback late; a weak link may just drop data.
             await asyncio.sleep(1.5)
-        raise SessionError(reason)
 
     # ------------------------------------------------------------- common
 
@@ -1111,6 +1137,12 @@ def _read(path: Path) -> str | None:
         return path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
+
+
+def _clear(folder: Path) -> None:
+    """Delete what a start that failed left, or the next one would seem to have video at once."""
+    for path in folder.iterdir():
+        path.unlink(missing_ok=True)
 
 
 async def _close(chunks: AsyncIterator[bytes]) -> None:

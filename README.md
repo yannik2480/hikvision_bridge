@@ -392,8 +392,9 @@ Playback downloads the recordings from the chosen moment on, decrypts them if ne
 [encrypted recordings](#recordings)) and passes them to the browser as HLS. The download is much faster
 than real time, so playback starts within about a second and seeking within the loaded part is
 instant; it stays about a minute ahead of the player. Devices that do not offer such downloads play
-over RTSP instead (real time, no decryption). A second viewer of the same camera's recordings replaces
-the first.
+over RTSP instead (no decryption, except for H.264). That runs in real time, but where the device can,
+the first 20 seconds come faster, so playback starts sooner. A second viewer of the same camera's
+recordings replaces the first.
 
 The options *Show the Hikvision panel in the sidebar* and *Only administrators see the panel*
 (see [Options](#options)) remove the entry or limit it to administrators. *Panel title* renames the

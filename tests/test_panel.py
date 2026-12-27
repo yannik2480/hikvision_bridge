@@ -56,6 +56,16 @@ def _script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> None:
     monkeypatch.setattr(playback, "ffmpeg_binary", lambda _hass: str(script))
 
 
+def _over_rtsp(hass: HomeAssistant, args: str) -> bool:
+    """Whether ffmpeg plays from the relay, and the relay the recorder's track at a time."""
+    (session,) = sessions.manager(hass).sessions.values()
+    return (
+        "rtsp://127.0.0.1:" in args
+        and session.relay is not None
+        and "/Streaming/tracks/101/?starttime=" in session.relay.upstream
+    )
+
+
 def _found() -> list[recordings.Recording]:
     return parse_results(parse(result(MODEL_CLIPS, "OK")))[0]
 
@@ -510,7 +520,7 @@ async def test_playback_session(
 
     session = sessions.manager(hass).sessions[started["session_id"]]
     args = await hass.async_add_executor_job((session.folder / "args").read_text)
-    assert "/Streaming/tracks/101/?starttime=" in args
+    assert _over_rtsp(hass, args)
     assert args.startswith("-hide_banner")
 
     web = await hass_client_no_auth()
@@ -843,7 +853,7 @@ async def test_playback_beyond_reach_of_recorded_file(
     # Further than that: RTSP plays from the time itself.
     started, args = await play(START + timedelta(minutes=6))
     assert started["start"] == (START + timedelta(minutes=6)).isoformat()
-    assert "/Streaming/tracks/101/?starttime=" in args
+    assert _over_rtsp(hass, args)
 
     # A camera still busy with the last playback: the file this time, RTSP again next time.
     _script(
@@ -856,7 +866,7 @@ async def test_playback_beyond_reach_of_recorded_file(
     assert "pipe:0" in args
     _script(tmp_path, monkeypatch, HLS_PIPE)
     started, args = await play(START + timedelta(minutes=7))
-    assert "/Streaming/tracks/101/?starttime=" in args
+    assert _over_rtsp(hass, args)
 
     # Without RTSP playback the file is read up to the time after all.
     _script(
@@ -991,7 +1001,7 @@ async def test_slow_recorded_file_plays_over_rtsp_from_the_first_seek(
     manager = sessions.manager(hass)
     started, args = await play(START + timedelta(minutes=5))
     assert started["start"] == (START + timedelta(minutes=5)).isoformat()
-    assert "/Streaming/tracks/101/?starttime=" in args
+    assert _over_rtsp(hass, args)
     # The span, the head of the file and the file asked from the time; the rest is not read.
     downloads = [w[2] for w in device.writes if w[1] == DOWNLOAD]
     assert len(downloads) == 3
@@ -1007,7 +1017,7 @@ async def test_slow_recorded_file_plays_over_rtsp_from_the_first_seek(
     manager._rtsp_seconds[link] = 1
     before = download_count()
     _started, args = await play(START + timedelta(minutes=6))
-    assert "/Streaming/tracks/101/?starttime=" in args
+    assert _over_rtsp(hass, args)
     assert download_count() == before
     await manager.stop_all()
     # RTSP that takes 30 s to start reaches no sooner than reading 150 s * 3: the file is read.
@@ -1118,13 +1128,13 @@ async def test_device_without_download_by_time_reads_files_first(
         content_type="application/xml",
     )
     _started, args = await play(START + timedelta(minutes=6))
-    assert "/Streaming/tracks/101/?starttime=" in args
+    assert _over_rtsp(hass, args)
     await manager.stop_all()
 
     # ... and the next playbacks go over RTSP at once, without asking for the file.
     before = download_count()
     _started, args = await play(START + timedelta(minutes=7))
-    assert "/Streaming/tracks/101/?starttime=" in args
+    assert _over_rtsp(hass, args)
     assert download_count() == before
     await manager.stop_all()
 

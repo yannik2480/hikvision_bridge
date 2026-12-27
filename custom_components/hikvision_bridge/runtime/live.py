@@ -1,9 +1,16 @@
-"""Loopback RTSP relay for Hikvision-encrypted H.264 video over TCP.
+"""Loopback RTSP relay for Hikvision-encrypted H.264 video and quick playback starts, over TCP.
 
 Only marked NAL units are decrypted. RTP timestamps and sequence numbers are kept;
 Home Assistant's normal stream worker handles playback, without transcoding here.
 Protocol references (MIT): dsameendra/sentinel-eye tools/NOTES.md and
 matthewdeaves/homebridge-hikvision-dvr lib/hikcrypt.js. No vendor SDK is loaded.
+
+Recorded video comes in real time over RTSP, so a player waits for the whole stretch up to the
+next key frame before it has anything to show (#133). With a ``QuickStart`` the relay asks the
+device to send as fast as it can (``Rate-Control: no``, from ONVIF replay) and, once the video
+is QUICK_LEAD ahead, lets it go on in real time with a second PLAY. Devices that do not know
+the header play in real time from the start. A recorder ends a playback whose reader falls
+behind, so the relay takes the data at once and holds what ffmpeg has not read yet.
 """
 
 from __future__ import annotations
@@ -14,6 +21,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 import re
 import secrets
+import time
 from urllib.parse import urlsplit, urlunsplit
 
 from aiohikvision.auth.digest import Signer, build_signer, parse_challenges, pick
@@ -25,6 +33,19 @@ _LOGGER = scrubbed_logger(__name__)
 TIMEOUT = 20
 MAX_NAL = 4 * 1024 * 1024
 MAX_BODY = 64 * 1024
+# Seconds of video a quick start fetches ahead of real time.
+QUICK_LEAD = 20.0
+# Lead at which a device that was asked to slow down evidently did not.
+QUICK_LIMIT = 60.0
+# A device sending as fast as it can that falls silent for this long ended the playback.
+QUICK_IDLE = 4.0
+# How close to its end a playback counts as complete.
+QUICK_END = 3.0
+# Video of a quick start held back for ffmpeg, in bytes.
+QUICK_HELD = 64 * 1024 * 1024
+# CSeq of the relay's own request, far above those ffmpeg counts up to.
+OWN_CSEQ = "900001"
+RTCP_SENDER_REPORT = 200
 _STREAM_URL = re.compile(r'(?:rtsp://[^\s/;,"<>]+)?/Streaming/[^\s;,"<>]*', re.IGNORECASE)
 
 
@@ -34,6 +55,74 @@ class LiveError(Exception):
 
 class LiveRejected(LiveError):
     """The code, the login or its scheme cannot work; retrying would only risk a lockout."""
+
+
+class LoginRefused(LiveRejected):
+    """The device refused the login itself."""
+
+
+class QuickStart:
+    """How the quick start of one playback of ``expected`` seconds goes.
+
+    ``broke`` once the device did not cope with it: it stopped early, refused to go on in real
+    time or started over. ``on_broke`` hears of it; the playback has to start again without.
+    """
+
+    def __init__(self, expected: float, on_broke: Callable[[], None] | None = None) -> None:
+        self.expected = expected
+        self.on_broke = on_broke
+        self.broke = False
+        self.media = 0.0  # seconds of video received
+        self.slowed: float | None = None  # ``media`` when asked to go on in real time
+        self._began: float | None = None
+        self._first = 0
+        self._played = 0.0
+
+    def fail(self) -> None:
+        if not self.broke:
+            self.broke = True
+            if self.on_broke is not None:
+                self.on_broke()
+
+    def began(self) -> None:
+        """PLAY was sent."""
+        self._played = time.monotonic()
+
+    @property
+    def fetching(self) -> bool:
+        """Whether video came and the device may still be sending as fast as it can."""
+        return self._began is not None and self.slowed is None
+
+    @property
+    def complete(self) -> bool:
+        return self.media >= self.expected - QUICK_END
+
+    def video(self, stamp: int) -> bool:
+        """Note the RTP time stamp of a video packet; True when it is time to slow down."""
+        now = time.monotonic()
+        if self._began is None:
+            self._began, self._first = now, stamp
+            _LOGGER.debug("Playback over RTSP: first video after %.1f s", now - self._played)
+            return False
+        ticks = (stamp - self._first) & 0xFFFFFFFF
+        media = (ticks - 0x100000000 if ticks & 0x80000000 else ticks) / 90000
+        if self.slowed is None:
+            self.media = max(self.media, media)
+            if self.media - (now - self._began) < QUICK_LEAD:
+                return False
+            self.slowed = self.media
+            _LOGGER.debug(
+                "Playback over RTSP: %.1f s of video in %.1f s, going on in real time",
+                self.media,
+                now - self._began,
+            )
+            return True
+        if self.media < self.slowed + 1 and media < self.slowed - 2:
+            raise LiveError("The device started the playback over")
+        self.media = max(self.media, media)
+        if self.media - (now - self._began) > QUICK_LIMIT:
+            raise LiveError("The device did not go on in real time")
+        return False
 
 
 @dataclass
@@ -54,7 +143,7 @@ class Message:
 
 
 async def read_message(
-    reader: asyncio.StreamReader, idle_seconds: int = TIMEOUT
+    reader: asyncio.StreamReader, idle_seconds: float = TIMEOUT
 ) -> Message | bytes:
     """One bounded RTSP message or one complete interleaved RTP/RTCP frame."""
     async with asyncio.timeout(idle_seconds):
@@ -72,6 +161,21 @@ async def read_message(
             raise LiveError("RTSP body exceeds limit")
         msg.body = await reader.readexactly(size)
         return msg
+
+
+def without_sender_reports(frame: bytes) -> bytes | None:
+    """An interleaved RTCP frame without its sender reports; None if nothing else is in it.
+
+    They tie the video to the clock on the wall, which does not run along with video sent
+    faster, and ffmpeg would move its time stamps by them. The goodbye at the end stays.
+    """
+    packets, kept, at = frame[4:], b"", 0
+    while at + 4 <= len(packets):
+        size = (int.from_bytes(packets[at + 2 : at + 4], "big") + 1) * 4
+        if packets[at + 1] != RTCP_SENDER_REPORT:
+            kept += packets[at : at + size]
+        at += size
+    return frame[:2] + len(kept).to_bytes(2, "big") + kept if kept else None
 
 
 class H264Decryptor:
@@ -203,10 +307,11 @@ class LiveRelay:
         stream_id: str,
         username: str,
         password: str,
-        code: str,
+        code: str | None,
         *,
         resource_path: str | None = None,
         on_failure: Callable[[], None] | None = None,
+        quick: QuickStart | None = None,
     ) -> None:
         self.host, self.port = host, port
         address = f"[{host}]" if ":" in host else host
@@ -216,7 +321,9 @@ class LiveRelay:
         self.upstream = f"rtsp://{address}:{port}{resource}"
         self.username, self.password, self.code = username, password, code
         self.token = secrets.token_urlsafe(32)
-        LOG_SCRUBBER.remember(code, self.token)
+        LOG_SCRUBBER.remember(*filter(None, (code, self.token)))
+        self.quick = quick
+        self.denied = False  # the device refused the login
         self.server: asyncio.Server | None = None
         self.tasks: set[asyncio.Task] = set()
         self.url = ""
@@ -262,6 +369,9 @@ class LiveRelay:
                 raise LiveError("Invalid local live-stream URL")
             async with asyncio.timeout(TIMEOUT):
                 upstream_reader, remote = await asyncio.open_connection(self.host, self.port)
+            if self.quick is not None:
+                # Above this ffmpeg's pace holds the device back, as without a relay.
+                writer.transport.set_write_buffer_limits(high=QUICK_HELD)
             state = _Session(self, writer, remote)
             await state.request(first)
             pumps = [
@@ -276,11 +386,14 @@ class LiveRelay:
             # login is not retried into a lockout. The callback raises a repair issue.
             first_failure = self.failure is None
             self.failure = str(err)
-            _LOGGER.warning("Encrypted live stream stopped: %s", err)
+            self.denied = isinstance(err, LoginRefused)
+            self._stopped(err)
             if first_failure and self.on_failure is not None:
                 self.on_failure()
         except LiveError as err:
-            _LOGGER.warning("Encrypted live stream stopped: %s", err)
+            if self.quick is not None:
+                self.quick.fail()
+            self._stopped(err)
         except (
             OSError,
             TimeoutError,
@@ -290,7 +403,7 @@ class LiveRelay:
             ValueError,
             IndexError,
         ):
-            _LOGGER.debug("Encrypted live stream connection closed")
+            _LOGGER.debug("Relayed RTSP connection closed")
         finally:
             for pump in pumps:
                 pump.cancel()
@@ -301,6 +414,13 @@ class LiveRelay:
                     with suppress(OSError):
                         await connection.wait_closed()
             self.tasks.discard(task)
+
+    def _stopped(self, err: LiveError) -> None:
+        if self.quick is not None:
+            # The playback starts again without the quick start.
+            _LOGGER.debug("Quick start of a playback stopped: %s", err)
+        else:
+            _LOGGER.warning("Encrypted live stream stopped: %s", err)
 
     def rewrite_urls(self, text: str) -> str:
         """Map only this stream's path, independent of the device's advertised authority."""
@@ -341,6 +461,9 @@ class _Session:
         self.signer: Signer | None = None
         self.pending: dict[str, tuple[Message, bool, bool]] = {}
         self.video_channel: int | None = None
+        self.video_type: int | None = None  # RTP payload type of the video
+        self.play: Message | None = None
+        self.leaving = False  # ffmpeg ended the playback
         self.decryptor: H264Decryptor | None = None
 
     async def request(self, msg: Message, *, stale_retry: bool = False) -> None:
@@ -365,6 +488,12 @@ class _Session:
             return
         target = self.relay.target(uri)
         headers = [(k, v) for k, v in msg.headers if k.lower() not in {"authorization", "host"}]
+        self.leaving = self.leaving or method == "TEARDOWN"
+        quick = self.relay.quick
+        if method == "PLAY" and quick is not None and msg.get("CSeq") != OWN_CSEQ:
+            headers.append(("Rate-Control", "no"))
+            self.play = msg
+            quick.began()
         if self.signer:
             headers.append(("Authorization", self.signer.authorization(method, target)))
         self.pending[msg.get("CSeq")] = (msg, self.signer is not None, stale_retry)
@@ -382,10 +511,46 @@ class _Session:
             else:
                 await self.request(msg)
 
+    async def _slow_down(self) -> None:
+        """Let the playback go on in real time from where it is: PLAY without a range."""
+        assert self.play is not None
+        headers = [(k, v) for k, v in self.play.headers if k.lower() not in {"cseq", "range"}]
+        await self.request(Message(self.play.line, [("CSeq", OWN_CSEQ), *headers]))
+
+    async def _next(self, reader: asyncio.StreamReader) -> Message | bytes:
+        """The next message of the device; one ending a quick start early is noted."""
+        quick = self.relay.quick
+        fetching = quick is not None and quick.fetching
+        try:
+            return await read_message(reader, QUICK_IDLE if fetching else TIMEOUT)
+        except (OSError, TimeoutError, asyncio.IncompleteReadError):
+            if quick is not None and fetching and not quick.complete and not self.leaving:
+                _LOGGER.debug("The device ended a quick start after %.1f s of video", quick.media)
+                quick.fail()
+            raise
+
+    async def _paced(self, quick: QuickStart, frame: bytes) -> bytes | None:
+        """Follow the pace of a quick start; returns ``frame`` as ffmpeg gets it."""
+        if frame[1] & 1:
+            return without_sender_reports(frame)
+        if (
+            len(frame) >= 16
+            and frame[5] & 127 == self.video_type
+            and quick.video(int.from_bytes(frame[8:12], "big"))
+        ):
+            await self._slow_down()
+        return frame
+
     async def responses(self, reader: asyncio.StreamReader) -> None:
+        quick = self.relay.quick
         while True:
-            msg = await read_message(reader)
+            msg = await self._next(reader)
             if isinstance(msg, bytes):
+                if quick is not None:
+                    paced = await self._paced(quick, msg)
+                    if paced is None:
+                        continue
+                    msg = paced
                 frames = (
                     self.decryptor.feed(msg)
                     if self.decryptor is not None and msg[1] == self.video_channel
@@ -407,7 +572,7 @@ class _Session:
                     and challenge.stale
                     and not stale_retry
                 ):
-                    raise LiveRejected(
+                    raise LoginRefused(
                         "DVR rejected live-stream credentials; reload after correcting them"
                     )
                 if challenge is None or request is None:
@@ -418,6 +583,10 @@ class _Session:
                 self.signer = build_signer(self.relay.username, self.relay.password, challenge)
                 await self.request(request, stale_retry=signed)
                 continue
+            if msg.get("CSeq") == OWN_CSEQ:
+                if status != "200":
+                    raise LiveError("The device refused to go on in real time")
+                continue  # ffmpeg did not ask for this.
             if status.startswith("3"):
                 raise LiveError("RTSP redirects are not supported")
             if request and request.line.startswith("DESCRIBE ") and status == "200":
@@ -428,7 +597,9 @@ class _Session:
                 video = next((t for t in tracks if t.startswith("video ")), None)
                 if video is None:
                     raise LiveError("No live video track")
-                if "H264/90000" in video.upper():
+                if match := re.match(r"video \d+ RTP/AVP (\d+)", video):
+                    self.video_type = int(match[1])
+                if self.relay.code and "H264/90000" in video.upper():
                     self.decryptor = H264Decryptor(self.relay.code)
                     # Encrypted audio is outside this implementation.
                     msg.body = (session + "m=" + video).encode()
