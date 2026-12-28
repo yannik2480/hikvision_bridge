@@ -942,6 +942,63 @@ async def test_read_budget_follows_the_rtsp_start(hass: HomeAssistant) -> None:
     assert manager._read_budget(link) == sessions.SKIP_SECONDS
 
 
+async def test_read_budget_is_short_where_rtsp_starts_quickly(hass: HomeAssistant) -> None:
+    """A recorder that starts RTSP in a second is not read from for ten (#133)."""
+
+    class _Link:
+        pass
+
+    manager = sessions.SessionManager(hass)
+    link = _Link()
+    manager._quick.add(link)
+    manager._rtsp_seconds[link] = 1.1
+    assert manager._read_budget(link) == sessions.QUICK_READ_SECONDS
+    # A device that ignores the quick start still takes as long as it takes.
+    manager._rtsp_seconds[link] = 5
+    assert manager._read_budget(link) == 5
+    # RTSP playback of an encrypted recording may not work: its file is decrypted.
+    manager._rtsp_seconds[link] = 1.1
+    assert manager._read_budget(link, "ABCDEF") == sessions.READ_SECONDS
+    # The quick start broke off later on.
+    manager._no_quick.add(link)
+    assert manager._read_budget(link) == sessions.READ_SECONDS
+
+
+@pytest.mark.parametrize(
+    ("skip", "within", "gives_up_after"),
+    [
+        # Far too slow (0.8 s of video per second): known after two seconds.
+        (600, 10, 2.0),
+        # Somewhat too slow: only once the pace was measured for PACE_SECONDS.
+        (10, 10, 5.0),
+        # RTSP starts quickly there: half of the time a read may take.
+        (600, 3, 1.5),
+    ],
+)
+async def test_skipped_gives_up_as_early_as_the_pace_tells(
+    monkeypatch: pytest.MonkeyPatch, skip: float, within: float, gives_up_after: float
+) -> None:
+    clock = _Clock(step=0)
+    monkeypatch.setattr(sessions, "time", clock)
+
+    class _Stream:
+        seconds = 0.0
+        key_frames: list | None = None
+
+    stream = _Stream()
+
+    async def slow() -> AsyncIterator[bytes]:
+        while True:
+            clock.now += 0.25
+            stream.seconds += 0.2
+            yield b"x"
+
+    with pytest.raises(sessions._TooSlow) as caught:
+        await sessions.skipped(stream, slow(), skip, True, within)
+    assert clock.now == gives_up_after
+    assert caught.value.reach == pytest.approx(8)
+
+
 async def test_skipped_keeps_a_read_that_reaches_the_time() -> None:
     """A file that reaches the time quickly is read through, also when giving up is allowed."""
     data, _keys = _keyed(b"\x67\x42\x00\x1f", b"\x65\x88", b"\x41\x9a")

@@ -10,8 +10,10 @@ device sends it, without ffmpeg. Devices that refuse both play the span over RTS
 real time and without decryption (where the device can, the first seconds come faster, see
 ``live.QuickStart``). Devices that send recorded files only from their start
 play a time further into a file than they reach in READ_SECONDS over RTSP as well, if they can;
-a read that its pace shows will not reach the time in READ_SECONDS gives up after PACE_SECONDS.
-Where RTSP takes longer than READ_SECONDS to start on a device, the read may take that long.
+a read that its pace shows will not reach the time in READ_SECONDS gives up after PACE_SECONDS,
+or after EARLY_PACE_SECONDS if it is far too slow. Where RTSP takes longer than READ_SECONDS to
+start on a device, the read may take that long; where its quick start worked, a read may take
+QUICK_READ_SECONDS only.
 Devices that cannot download a time span read their recorded files first, at any time in them:
 a file comes much faster than RTSP starts, and it ends with the file, where RTSP waits for the
 device to close the playback. Only a read too slow to reach the time gives up for RTSP. A
@@ -74,9 +76,15 @@ FIRST_SEGMENT_TIMEOUT = 25
 SKIP_SECONDS = 30
 # Time a read of a recorded file runs before its pace tells whether it reaches the wanted time.
 PACE_SECONDS = 5
+# A read whose pace is this many times too slow gives up this early already.
+EARLY_PACE_SECONDS = 2
+EARLY_PACE_FACTOR = 1.5
 # Longest read up to the wanted time while RTSP can play it instead: RTSP starts at the time
 # in a few seconds, however far into the file it lies.
 READ_SECONDS = 10
+# The same on a device whose RTSP playback is known to start quickly (see ``live.QuickStart``):
+# there it has a picture after a second or two (#133).
+QUICK_READ_SECONDS = 3
 # Download kept while no key frame was found yet; past it the file plays from its start.
 SKIP_SEARCH_BYTES = 8 * 1024 * 1024
 # Longest wait for more data of a download once its span is (nearly) all received; the device
@@ -322,11 +330,13 @@ async def skipped(
     Returns the bytes from that key frame on and its playing time. Stops at the latest key
     frame reached after SKIP_SECONDS; without any key frame the file plays from its start.
     With ``give_up``, a read whose pace shows it cannot reach ``skip`` in ``within`` seconds
-    (READ_SECONDS if not given) raises _TooSlow once PACE_SECONDS have passed, instead of
-    waiting out SKIP_SECONDS.
+    (READ_SECONDS if not given) raises _TooSlow once PACE_SECONDS (or half of ``within``) have
+    passed, instead of waiting out SKIP_SECONDS; one that is EARLY_PACE_FACTOR times too slow
+    does after EARLY_PACE_SECONDS.
     """
     if within is None:
         within = READ_SECONDS
+    judged = min(PACE_SECONDS, within / 2)
     began = time.monotonic()
     stream.key_frames = []
     kept = bytearray()
@@ -348,9 +358,10 @@ async def skipped(
             break
         if give_up and stream.seconds > 0:
             elapsed = time.monotonic() - began
-            if elapsed >= PACE_SECONDS:
+            if elapsed >= min(judged, EARLY_PACE_SECONDS):
                 pace = stream.seconds / elapsed
-                if elapsed + (skip - stream.seconds) / pace > within:
+                allowed = within if elapsed >= judged else within * EARLY_PACE_FACTOR
+                if elapsed + (skip - stream.seconds) / pace > allowed:
                     stream.key_frames = None
                     raise _TooSlow(pace * READ_SECONDS)
     stream.key_frames = None
@@ -463,6 +474,8 @@ class SessionManager:
         self._no_far_rtsp: WeakSet[IsapiLink] = WeakSet()
         # Devices that did not cope with a quick start of RTSP playback.
         self._no_quick: WeakSet[IsapiLink] = WeakSet()
+        # Devices whose RTSP playback started quickly at least once.
+        self._quick: WeakSet[IsapiLink] = WeakSet()
         # Seconds RTSP playback of a device took to start, averaged with the times before.
         self._rtsp_seconds: WeakKeyDictionary[IsapiLink, float] = WeakKeyDictionary()
         # Starts still running, by camera; a newer one for the camera cancels them.
@@ -482,9 +495,15 @@ class SessionManager:
             pending.cancel()
         return ticket
 
-    def _read_budget(self, link: IsapiLink) -> float:
-        """Seconds a read up to the time may take: READ_SECONDS, or as long as RTSP takes."""
-        return min(max(READ_SECONDS, self._rtsp_seconds.get(link, 0.0)), SKIP_SECONDS)
+    def _read_budget(self, link: IsapiLink, code: str | None = None) -> float:
+        """Seconds a read up to the time may take: READ_SECONDS, or as long as RTSP takes.
+
+        QUICK_READ_SECONDS where RTSP is known to start quickly, but not with a verification
+        ``code``: files are decrypted, RTSP playback only for H.264.
+        """
+        quick = link in self._quick and link not in self._no_quick and not code
+        least = QUICK_READ_SECONDS if quick else READ_SECONDS
+        return min(max(least, self._rtsp_seconds.get(link, 0.0)), SKIP_SECONDS)
 
     def get(self, session_id: str, name: str | None = None) -> Session | None:
         session = self.sessions.get(session_id)
@@ -713,8 +732,9 @@ class SessionManager:
             and source.link not in self._no_far_rtsp
             and source.link in self._reach
         ):
-            # The reach is for READ_SECONDS; on a device slow to start RTSP a read may take longer.
-            budget = self._read_budget(source.link)
+            # The reach is for READ_SECONDS; on a device slow to start RTSP a read may take
+            # longer, on a quick one less.
+            budget = self._read_budget(source.link, source.code)
             reach = self._reach[source.link] * budget / READ_SECONDS
             if skip > reach:
                 _LOGGER.debug(
@@ -861,7 +881,7 @@ class SessionManager:
                 cut = 0.0
                 if rest > 0:
                     began = time.monotonic()
-                    budget = self._read_budget(source.link)
+                    budget = self._read_budget(source.link, source.code)
                     try:
                         first, cut = await skipped(stream, chunks, rest, give_up, budget)
                     except _TooSlow as slow:
@@ -1028,6 +1048,8 @@ class SessionManager:
                 if not quickly:
                     # Also where the quick start failed without a word on why.
                     self._no_quick.add(source.link)
+                else:
+                    self._quick.add(source.link)
                 took = time.monotonic() - began
                 last = self._rtsp_seconds.get(source.link)
                 self._rtsp_seconds[source.link] = took if last is None else (last + took) / 2
