@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/yannik2480/hikvision_bridge/releases/latest"><img src="https://img.shields.io/github/v/release/yannik2480/hikvision_bridge?style=for-the-badge&label=release&color=10306b" alt="Latest release"></a>
   <a href="https://github.com/yannik2480/hikvision_bridge/releases"><img src="https://img.shields.io/github/v/release/yannik2480/hikvision_bridge?include_prereleases&style=for-the-badge&label=beta&color=14a898" alt="Latest beta"></a>
-  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white" alt="HACS custom repository"></a>
+  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Default-41BDF5?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white" alt="HACS default repository"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2026.9%2B-18BCF2?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant 2026.9 or newer">
 </p>
 
@@ -29,6 +29,10 @@
 <p align="center">
   <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=yannik2480&repository=hikvision_bridge&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS"></a>
   <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=hikvision_bridge"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Add integration"></a>
+</p>
+
+<p align="center">
+  Just search for <b>Hikvision Bridge</b> in HACS.
 </p>
 
 <p align="center">
@@ -212,14 +216,9 @@ How it behaves:
 
 ### HACS (recommended)
 
-1. Click **Open in HACS** above, or open HACS and search for **Hikvision Bridge**.
+1. Just search for **Hikvision Bridge** in HACS, or click **Open in HACS** above.
 2. Download **Hikvision Bridge** and restart Home Assistant.
 3. Click **Add integration** above, or go to **Settings → Devices & services → Add integration → Hikvision Bridge**.
-
-> [!TIP]
-> If the integration doesn't show up in the HACS search yet, add it as a custom repository:
-> HACS → three-dot menu → **Custom repositories** → `https://github.com/yannik2480/hikvision_bridge`
-> with category **Integration**.
 
 <details>
 <summary><b>Manual installation</b></summary>
