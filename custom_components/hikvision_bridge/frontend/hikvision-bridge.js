@@ -232,6 +232,15 @@ function clipListOf(recordings, events) {
   return clips;
 }
 
+// Cameras whose clips share the clip list with those of the camera playing (#138), kept in this
+// browser. Each one costs the device a search of its recordings, so there is a limit.
+const CLIP_CAMERAS_KEY = `${DOMAIN}.clip-cameras`;
+const CLIP_CAMERAS_MAX = 8;
+const cameraKey = (camera) => `${camera.entry_id}/${camera.channel_id}`;
+const NO_DATA = { recordings: [], events: [] };
+// A clip starts at the key frame before its moment: that far before its start it is playing already.
+const CLIP_EARLY = 5e3;
+
 // The view of the timeline area the user chose last: the timeline or the clip list.
 const VIEW_KEY = `${DOMAIN}.view`;
 function savedView() {
@@ -406,6 +415,7 @@ const ICONS = {
   caret: icon("M7 10l5 5 5-5H7z"),
   expand: icon("M10 21v-2H6.41l4.5-4.5-1.41-1.41-4.5 4.5V14H3v7h7m4.5-10.09 4.5-4.5V10h2V3h-7v2h3.59l-4.5 4.5 1.41 1.41z"),
   close: icon("M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"),
+  cams: icon("M4 5h12v10H4V5m14 3.5 4-2.5v8l-4-2.5v-3M2 17h14v2H2v-2z"),
   camsTop: icon("M3 3h18v18H3V3m2 2v5h14V5H5m0 7v7h14v-7H5z"),
 };
 // PTZ buttons on the live picture (#101): one group per kind of move, in this order. Only the
@@ -593,6 +603,26 @@ const STYLE = `
   .viewer .controls .segmented button { height: calc(var(--hb-h) - 4px); min-height: 0; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; }
   .viewer .controls .segmented svg { display: none; width: 18px; height: 18px; fill: currentColor; }
   .viewer .controls .day-bar .zoom + .zoom { margin-left: -6px; }
+  /* Which cameras share the clip list (#138). */
+  .viewer .controls .cam-picker { position: relative; flex: none; }
+  .viewer .controls .cam-picker[hidden] { display: none; }
+  .viewer .controls .pick-cams { display: inline-flex; align-items: center; gap: 5px; height: var(--hb-h); box-sizing: border-box; padding: 0 10px 0 7px; font-size: 13px; background: none; border: 1px solid var(--hb-line); border-radius: calc(var(--hb-h) / 2); cursor: pointer; }
+  .viewer .controls .pick-cams:hover { background: color-mix(in srgb, var(--hb-text) 8%, transparent); }
+  .viewer .controls .pick-cams.shared { border-color: var(--hb-accent); }
+  .viewer .controls .pick-cams svg { width: 18px; height: 18px; fill: currentColor; }
+  .cam-menu {
+    position: fixed; inset: auto; margin: 0; width: min(280px, calc(100vw - 16px)); max-height: min(360px, calc(100vh - 16px)); box-sizing: border-box;
+    padding: 6px; border: 1px solid var(--hb-line); border-radius: 12px; overflow-y: auto;
+    background: var(--card-background-color, var(--hb-surface)); color: var(--hb-text);
+    box-shadow: 0 16px 40px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.2); font: inherit; font-size: 14px;
+  }
+  .cam-menu.fallback { display: none; position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 10; }
+  .cam-menu.fallback.open { display: block; }
+  .cam-menu label { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+  .cam-menu label:hover { background: color-mix(in srgb, var(--hb-text) 8%, transparent); }
+  .cam-menu input { margin: 0; accent-color: var(--hb-accent); flex: none; }
+  .cam-menu label:has(:disabled) { cursor: default; opacity: .6; }
+  .cam-menu .of { color: var(--hb-muted); font-size: 12px; }
   .viewer .controls .day-bar .legend { flex: 1 1 140px; min-width: 0; padding: 0; gap: 2px 10px; background: none; font-size: 13px; align-content: center; align-items: center; min-height: var(--hb-h); }
   .viewer .controls .day-bar .legend:empty { display: none; }
   .viewer .controls .day-bar .legend span, .viewer .controls .day-bar .legend button.event { font-size: 13px; line-height: 1; }
@@ -635,6 +665,9 @@ const STYLE = `
     .viewer .controls .brk1 { order: 70; }
     .viewer .controls .day-bar .view-switch { order: 80; }
     .viewer .controls .day-bar .zoom { order: 90; }
+    .viewer .controls .cam-picker { order: 95; margin-top: 4px; }
+    .viewer .controls .pick-cams { padding: 0 8px 0 5px; }
+    .viewer .controls .pick-cams .lbl { display: none; }
     .viewer .controls .grow { order: 100; }
     .viewer .controls .source { order: 110; }
     .viewer .controls [data-action="download"] { order: 120; }
@@ -758,6 +791,8 @@ const STYLE = `
   .clip-card.failed .none { display: flex; }
   .clip-card .clip-time { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .clip-card .clip-kind { font-size: 12px; color: var(--hb-muted); }
+  .clip-card .clip-camera { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .clip-card .clip-camera:empty { display: none; }
   .clip-card .clip-kind.with-events { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .clip-card .clip-kind.with-events::before { display: none; }
   .clip-card .clip-events { display: inline-flex; gap: 2px; flex: none; }
@@ -1922,6 +1957,17 @@ class DigitalZoom {
 /* ------------------------------------------------------------------- viewer */
 
 const POPOVER = Object.prototype.hasOwnProperty.call(HTMLElement.prototype, "popover");
+// A popover next to its button: below it, or above where there is no room. The size counts
+// until the popover has one of its own.
+function placePopup(button, popup, width, height) {
+  if (!POPOVER) return;
+  const rect = button.getBoundingClientRect();
+  const wide = popup.offsetWidth || width;
+  const high = popup.offsetHeight || height;
+  const below = innerHeight - rect.bottom - 8 >= high + 6;
+  popup.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - wide - 8))}px`;
+  popup.style.top = `${below ? rect.bottom + 6 : Math.max(8, rect.top - high - 6)}px`;
+}
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 function firstWeekday(hass) {
@@ -1995,13 +2041,7 @@ class Calendar {
   }
 
   _place() {
-    if (!POPOVER) return;
-    const rect = this.button.getBoundingClientRect();
-    const width = this.popup.offsetWidth || 296;
-    const height = this.popup.offsetHeight || 360;
-    const below = innerHeight - rect.bottom - 8 >= height + 6;
-    this.popup.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - width - 8))}px`;
-    this.popup.style.top = `${below ? rect.bottom + 6 : Math.max(8, rect.top - height - 6)}px`;
+    placePopup(this.button, this.popup, 296, 360);
   }
 
   async render() {
@@ -2106,6 +2146,9 @@ class Viewer {
     this.hasAudio = null; // whether the current stream carries sound; null until known
     this.day = startOfDay(new Date());
     this.data = { recordings: [], events: [] };
+    this.cameras = []; // those that can share the clip list (#138); none in a dashboard card
+    this._shared = new Set(); // keys of the cameras chosen for it, empty for only the one playing
+    this._others = new Map(); // camera key -> { camera, source, day, data } of the others in it
     root.innerHTML = `
       <div class="viewer">
         <div class="stage">
@@ -2157,6 +2200,10 @@ class Viewer {
             </div>
             <button class="icon-button zoom" data-action="zoom-in">${ICONS.plus}</button>
             <button class="icon-button zoom" data-action="zoom-out">${ICONS.minus}</button>
+            <div class="cam-picker" hidden>
+              <button class="pick-cams">${ICONS.cams}<span class="lbl"></span><span class="count"></span></button>
+              <div class="cam-menu" role="dialog"></div>
+            </div>
             <div class="legend"></div>
             <div class="unread-box">
               <button class="unread" data-action="unread-only" aria-pressed="false" hidden></button>
@@ -2231,6 +2278,7 @@ class Viewer {
     for (const type of ["wheel", "touchstart", "touchmove", "pointerdown"]) {
       root.querySelector(".clips").addEventListener(type, () => (this._clipsTouched = performance.now()), { passive: true });
     }
+    this._cameraMenu(root.querySelector(".pick-cams"), root.querySelector(".cam-menu"));
     this._previewDialog();
     this._clipSize = savedNumber(CLIP_SIZE_KEY, (v) => v in CLIP_SIZES, CLIP_SIZE_DEFAULT);
     this._pictureMisses = new Map(); // camera and source -> misses in a row, -1 once it had one
@@ -2341,6 +2389,8 @@ class Viewer {
     this._previewSize.disconnect();
     this.timeline.destroy();
     this._clipObserver?.disconnect();
+    if (this._closeMenu) document.removeEventListener("click", this._closeMenu);
+    this._othersRun = (this._othersRun || 0) + 1; // cameras still being read are dropped
     this.player.stop();
   }
 
@@ -2453,6 +2503,7 @@ class Viewer {
     this._legend();
     this._unreadBar();
     this._ptzButtons();
+    this._cameraPicker();
   }
 
   // The PTZ buttons of the camera whose button entities are on (#101), shown on the live picture.
@@ -2517,8 +2568,9 @@ class Viewer {
   }
 
   _legend() {
-    const kinds = [...new Set(this.data.recordings.map((r) => r.kind))];
-    const events = [...new Set(this.data.events.map((e) => e.kind))];
+    const listed = this._listedCameras();
+    const kinds = [...new Set(listed.flatMap((l) => l.data.recordings.map((r) => r.kind)))];
+    const events = [...new Set(listed.flatMap((l) => l.data.events.map((e) => e.kind)))];
     this.root.querySelector(".legend").innerHTML = [
       ...kinds.map((k) => `<span style="--c:${KIND_COLORS[k] || KIND_COLORS.other}">${this.t.recording(k)}</span>`),
       ...events.map((k) => {
@@ -2566,12 +2618,183 @@ class Viewer {
     this.hass = hass;
   }
 
-  async setCamera(camera) {
-    if (this.camera && camera && this.camera.entry_id === camera.entry_id && this.camera.channel_id === camera.channel_id) return;
+  // ---- several cameras in one clip list (#138)
+
+  // The cameras the list can show, from the panel.
+  setCameras(cameras) {
+    this.cameras = cameras;
+    try {
+      const known = new Set(cameras.map(cameraKey));
+      const stored = JSON.parse(localStorage.getItem(CLIP_CAMERAS_KEY) || "[]");
+      this._shared = new Set(stored.filter((key) => known.has(key)).slice(0, CLIP_CAMERAS_MAX));
+    } catch (_err) {
+      /* storage unavailable: only the camera playing */
+    }
+    this._cameraPicker();
+  }
+
+  // The cameras in the clip list besides the one playing.
+  _alsoListed() {
+    if (this.view !== "clips" || !this.camera) return [];
+    const own = cameraKey(this.camera);
+    return this.cameras.filter((c) => cameraKey(c) !== own && this._shared.has(cameraKey(c)) && c.sources.length);
+  }
+
+  // Recordings and events of the day of every camera on screen: the one playing, and in the clip
+  // list the others whose answer has come.
+  _listedCameras() {
+    const listed = this.camera ? [{ camera: this.camera, source: this.source, data: this.data }] : [];
+    for (const camera of this._alsoListed()) {
+      const other = this._others.get(cameraKey(camera));
+      if (other?.day === this.day.getTime()) listed.push(other);
+    }
+    return listed;
+  }
+
+  _dataOf(clip) {
+    if (this.camera && clip.cam === cameraKey(this.camera)) return this.data;
+    return this._others.get(clip.cam)?.data ?? NO_DATA;
+  }
+
+  // Reads the day of the other cameras, one after the other: they are often on the same recorder.
+  async _loadOthers() {
+    const run = (this._othersRun = (this._othersRun || 0) + 1);
+    const day = this.day;
+    for (const camera of this._alsoListed()) {
+      const source = camera.sources.includes(this.source) ? this.source : camera.sources[0];
+      const result = await this._readDay(camera, source, day).catch(() => null);
+      if (run !== this._othersRun || this.day !== day) return;
+      const key = cameraKey(camera);
+      const kept = this._others.get(key);
+      // As in loadTimeline: a camera that does not answer keeps the clips it has.
+      if (!result || (result.error && kept?.day === day.getTime())) continue;
+      this._others.set(key, { camera, source, day: day.getTime(), data: { recordings: result.recordings, events: result.events } });
+      this._showListed();
+    }
+  }
+
+  _showListed() {
+    this._legend();
+    this._unreadBar();
+    this._renderClips();
+    this._hint();
+  }
+
+  _cameraMenu(button, menu) {
+    if (POPOVER) {
+      menu.popover = "auto";
+      button.popoverTargetElement = menu;
+      menu.addEventListener("toggle", (e) => {
+        if (e.newState === "open") placePopup(button, menu, 280, 240);
+      });
+    } else {
+      menu.classList.add("fallback");
+      button.addEventListener("click", () => menu.classList.toggle("open"));
+      this._closeMenu = (e) => {
+        if (!e.composedPath().some((el) => el === menu || el === button)) menu.classList.remove("open");
+      };
+      document.addEventListener("click", this._closeMenu);
+    }
+    menu.addEventListener("change", (e) => this._shareCamera(e.target.value, e.target.checked));
+  }
+
+  // The button that says how many cameras are in the list, and its menu.
+  _cameraPicker() {
+    const cameras = this.cameras.filter((c) => c.sources.length);
+    const picker = this.root.querySelector(".cam-picker");
+    picker.hidden = this.view !== "clips" || cameras.length < 2;
+    const count = this._alsoListed().length + 1;
+    const button = picker.querySelector(".pick-cams");
+    button.classList.toggle("shared", count > 1);
+    button.querySelector(".lbl").textContent = this.t.ui("cameras");
+    button.querySelector(".count").textContent = String(count);
+    button.title = `${this.t.ui("view_clips")}: ${this.t.ui("cameras")}`;
+    button.setAttribute("aria-label", `${button.title} (${count})`);
+    const menu = picker.querySelector(".cam-menu");
+    menu.setAttribute("aria-label", button.title);
+    const own = this.camera && cameraKey(this.camera);
+    const devices = new Set(cameras.map((c) => c.entry_id)).size > 1;
+    // The boxes are kept while the menu is open: a new one would lose the keyboard focus.
+    const shown = [...menu.querySelectorAll("input")];
+    if (shown.map((box) => box.value).join() !== cameras.map(cameraKey).join()) {
+      menu.replaceChildren(
+        ...cameras.map((camera) => {
+          const box = Object.assign(document.createElement("input"), { type: "checkbox", value: cameraKey(camera) });
+          const name = Object.assign(document.createElement("span"), { textContent: `${camera.name} ` });
+          if (devices) name.append(Object.assign(document.createElement("span"), { className: "of", textContent: camera.device }));
+          const label = document.createElement("label");
+          label.append(box, name);
+          return label;
+        }),
+      );
+    }
+    for (const box of menu.querySelectorAll("input")) {
+      // The camera playing is always in the list.
+      box.checked = box.value === own || this._shared.has(box.value);
+      box.disabled = box.value === own || (!box.checked && count >= CLIP_CAMERAS_MAX);
+    }
+  }
+
+  _shareCamera(key, on) {
+    if (!this.camera) return;
+    const own = cameraKey(this.camera);
+    // The camera playing now stays in the list when a clip of another one plays.
+    if (on) this._shared.add(own).add(key);
+    else this._shared.delete(key);
+    if (!this._alsoListed().length) this._shared.clear();
+    try {
+      localStorage.setItem(CLIP_CAMERAS_KEY, JSON.stringify([...this._shared]));
+    } catch (_err) {
+      /* storage unavailable: applies until the page is reloaded */
+    }
+    this._cameraPicker();
+    this._showListed();
+    this._loadOthers();
+  }
+
+  // Plays a clip of the list; one of another camera changes to that camera.
+  async _playClip(clip) {
+    this._going = clip;
+    this.onCamera?.(clip.camera);
+    try {
+      if (clip.cam === cameraKey(this.camera)) {
+        this._turn = (this._turn || 0) + 1; // a change to another camera still under way is dropped
+        await this.seek(new Date(clip.start));
+      } else await this.setCamera(clip.camera, clip.start);
+    } finally {
+      if (this._going === clip) this._going = null;
+    }
+  }
+
+  // The clip of the camera playing that holds a moment, the later one where two overlap.
+  _clipAt(time) {
+    const own = this._clips.filter((c) => c.cam === cameraKey(this.camera) && time < c.end);
+    return own.filter((c) => c.start <= time).pop() ?? own.find((c) => c.start - CLIP_EARLY <= time) ?? null;
+  }
+
+  // Previous and next in a list of several cameras go by its order: their clips overlap in time.
+  _clipStep(direction, position) {
+    const at = this._going ?? this._clipAt(position);
+    const index = at ? this._clips.findIndex((c) => c.cam === at.cam && c.start === at.start) : -1;
+    if (direction === "next") return index >= 0 ? this._clips[index + 1] : this._clips.find((c) => c.start > position);
+    if (index < 0) return this._clips.filter((c) => c.start < position).pop();
+    // A clip played more than 2 s starts over first.
+    return !this._going && position > at.start + 2000 ? at : this._clips[index - 1];
+  }
+
+  // `at` is the moment to play there; without it the camera follows the one before.
+  async setCamera(camera, at = null) {
+    if (this.camera && camera && cameraKey(this.camera) === cameraKey(camera)) return;
     // During playback the next camera continues at the recorded time now shown.
-    const resume = this.camera && this.mode === "playback" ? (this._target?.time ?? this.player.position ?? this.timeline.playhead) : null;
-    const paused = this.video.paused;
+    const resume = at ?? (this.camera && this.mode === "playback" ? (this._target?.time ?? this.player.position ?? this.timeline.playhead) : null);
+    const paused = at == null && this.video.paused;
+    const turn = (this._turn = (this._turn || 0) + 1);
     await this.player.stop();
+    if (turn !== this._turn) return; // another camera was chosen meanwhile
+    // What is known of the day stays in the clip list, and is there at once on the way back.
+    if (this.camera && this._loadedKey) {
+      this._others.set(cameraKey(this.camera), { camera: this.camera, source: this.source, day: this.day.getTime(), data: this.data });
+    }
     this.camera = camera;
     this.zoom.zoomTo(VIDEO_ZOOM_MIN); // another camera starts with the whole picture
     this._ptzButtons();
@@ -2586,8 +2809,16 @@ class Viewer {
     select.innerHTML = camera.sources.map((s) => `<option value="${s}">${this.t.source(s)}</option>`).join("");
     select.title = this.t.ui("source");
     if (this.source) select.value = this.source;
-    this.data = { recordings: [], events: [] };
-    this._loadedKey = null;
+    const known = this._others.get(cameraKey(camera));
+    if (known && known.day === this.day.getTime() && known.source === this.source) {
+      this._timelineKey = this._loadedKey = this._dayKey();
+      this.data = known.data;
+      this._showDay();
+    } else {
+      this.data = { recordings: [], events: [] };
+      this._loadedKey = null;
+    }
+    this._cameraPicker();
     this.loadTimeline();
     if (resume == null || !camera.sources.length) return this.goLive();
     await this.seek(new Date(resume));
@@ -2639,13 +2870,41 @@ class Viewer {
     this.loadTimeline();
   }
 
+  _dayKey() {
+    return `${cameraKey(this.camera)}/${this.source}/${this.day.getTime()}`;
+  }
+
+  // Recordings and events of one day of a camera, from the device.
+  async _readDay(camera, source, day) {
+    const result = await this.hass.callWS({
+      type: `${DOMAIN}/timeline`,
+      entry_id: camera.entry_id,
+      channel_id: camera.channel_id,
+      source: source || "auto",
+      start: day.toISOString(),
+      end: new Date(day.getTime() + DAY).toISOString(),
+    });
+    // iso keeps the server's own start: the read state of an event is keyed by it.
+    const parse = (list) => list.map((i) => ({ ...i, iso: i.start, start: new Date(i.start).getTime(), end: new Date(i.end).getTime() }));
+    return { error: result.error, recordings: parse(result.recordings), events: parse(result.events) };
+  }
+
+  // Puts the day of the camera on the timeline and into the clip list.
+  _showDay() {
+    this.timeline.loading = this.loading = false;
+    this.timeline.recordings = this.data.recordings;
+    this.timeline.events = this._shownEvents();
+    this.timeline.draw();
+    this._showListed();
+  }
+
   async loadTimeline() {
     const camera = this.camera;
     if (!camera) return;
     const day = this.day;
     if (this.timeline.dayStart !== day.getTime()) this.timeline.setDay(day);
     this._dateLabel();
-    const key = `${camera.entry_id}/${camera.channel_id}/${this.source}/${day.getTime()}`;
+    const key = this._dayKey();
     // A day not shown yet is loading until its search answers; the minute refresh of today
     // keeps the recordings on screen meanwhile.
     if (key !== this._timelineKey) {
@@ -2663,39 +2922,24 @@ class Viewer {
       this._unreadBar();
     }
     try {
-      const result = await this.hass.callWS({
-        type: `${DOMAIN}/timeline`,
-        entry_id: camera.entry_id,
-        channel_id: camera.channel_id,
-        source: this.source || "auto",
-        start: day.toISOString(),
-        end: new Date(day.getTime() + DAY).toISOString(),
-      });
+      const result = await this._readDay(camera, this.source, day);
       if (key !== this._timelineKey) return;
       // A refresh the device did not answer keeps what is on screen: an empty answer would drop
       // the whole list, and the next one load every picture again (#137).
       if (result.error && this._loadedKey === key) return;
       this._loadedKey = result.error ? null : key;
-      // iso keeps the server's own start: the read state of an event is keyed by it.
-      const parse = (list) => list.map((i) => ({ ...i, iso: i.start, start: new Date(i.start).getTime(), end: new Date(i.end).getTime() }));
-      this.data = { recordings: parse(result.recordings), events: parse(result.events) };
+      this.data = { recordings: result.recordings, events: result.events };
     } catch (_err) {
       if (key !== this._timelineKey || this._loadedKey === key) return;
       this.data = { recordings: [], events: [] };
     }
-    this.timeline.loading = this.loading = false;
-    this.timeline.recordings = this.data.recordings;
-    this.timeline.events = this._shownEvents();
-    this.timeline.draw();
-    this._legend();
-    this._unreadBar();
-    this._renderClips();
-    this._hint();
+    this._showDay();
+    this._loadOthers();
   }
 
   // Events of the day not read yet, with the button that marks them all read.
   _unreadBar() {
-    const count = this.data.events.filter((ev) => !ev.read).length;
+    const count = this._listedCameras().reduce((sum, l) => sum + l.data.events.filter((ev) => !ev.read).length, 0);
     const badge = this.root.querySelector(".unread");
     const button = this.root.querySelector(".mark-read");
     badge.textContent = `${this.t.ui("unread")}: ${count}`;
@@ -2717,7 +2961,8 @@ class Viewer {
     this._readTimer = setTimeout(() => {
       if (this.view !== "clips" || this.mode !== "playback" || this.video.paused || this.video.seeking) return;
       const position = this.player.position;
-      const clip = position == null ? null : this._clips.find((c) => c.start <= position && position < c.end);
+      const own = cameraKey(this.camera);
+      const clip = position == null ? null : this._clips.find((c) => c.cam === own && c.start <= position && position < c.end);
       if (!clip) return;
       const unread = this.data.events.filter((ev) => !ev.read && ev.start < clip.end && ev.end >= clip.start);
       if (unread.length) this._markRead(unread);
@@ -2742,8 +2987,7 @@ class Viewer {
     if (played.length) this._markRead(played);
   }
 
-  _markRead(events, read = true) {
-    const camera = this.camera;
+  _markRead(events, read = true, camera = this.camera) {
     if (!camera || !events.length) return;
     for (const ev of events) {
       ev.read = read;
@@ -2763,23 +3007,25 @@ class Viewer {
   }
 
   async _markAll() {
-    const camera = this.camera;
     const day = this.day;
-    if (!camera) return;
-    try {
-      await this.hass.callWS({
-        type: `${DOMAIN}/events/read_all`,
-        entry_id: camera.entry_id,
-        channel_id: camera.channel_id,
-        start: day.toISOString(),
-        end: new Date(day.getTime() + DAY).toISOString(),
-      });
-    } catch (_err) {
-      return;
+    // Those of every camera in the list: they are in the count next to the button.
+    for (const { camera } of this._listedCameras()) {
+      if (!this._dataOf({ cam: cameraKey(camera) }).events.some((ev) => !ev.read)) continue;
+      try {
+        await this.hass.callWS({
+          type: `${DOMAIN}/events/read_all`,
+          entry_id: camera.entry_id,
+          channel_id: camera.channel_id,
+          start: day.toISOString(),
+          end: new Date(day.getTime() + DAY).toISOString(),
+        });
+      } catch (_err) {
+        continue;
+      }
+      // Another camera or day may be on screen by now: only what is still shown changes.
+      if (this.day !== day) return;
+      for (const ev of this._dataOf({ cam: cameraKey(camera) }).events) ev.read = true;
     }
-    // Another camera or day may be on screen by now: only what is still shown changes.
-    if (this.camera !== camera || this.day !== day) return;
-    for (const ev of this.data.events) ev.read = true;
     this.timeline.draw();
     this._unreadBar();
     if (this._unreadOnly) this._toggleUnreadOnly(); // nothing left to show
@@ -2796,7 +3042,7 @@ class Viewer {
   _toggleRead(clip) {
     const events = this._eventsOf(clip);
     const unread = events.filter((ev) => !ev.read);
-    this._markRead(unread.length ? unread : events, unread.length > 0);
+    this._markRead(unread.length ? unread : events, unread.length > 0, clip.camera);
   }
 
   // ---- clip list: one picture per recording, loaded when it scrolls into view
@@ -2815,7 +3061,9 @@ class Viewer {
     this.root.querySelector(".clips").hidden = !clips;
     this.root.querySelector(".splitter").hidden = !clips;
     this._showClipSize();
+    this._legend();
     this._unreadBar();
+    this._cameraPicker();
     for (const button of this.root.querySelectorAll("[data-action^='view-']")) {
       button.classList.toggle("active", button.dataset.action === `view-${this.view}`);
     }
@@ -2823,6 +3071,7 @@ class Viewer {
       this._renderClips(true);
       // The clip playing is shown at once, not after the list was left alone for FOLLOW_RESUME.
       this._markClip(this.player.position ?? this.timeline.playhead, true);
+      this._loadOthers();
     }
   }
 
@@ -2830,49 +3079,62 @@ class Viewer {
   // the legend, and with "unread" on those with nothing unread. Continuous recordings stay with
   // the legend: they are there without any detection too.
   _clipWanted(clip) {
-    const events = this.data.events.filter((ev) => ev.start < clip.end && ev.end >= clip.start);
+    const events = this._dataOf(clip).events.filter((ev) => ev.start < clip.end && ev.end >= clip.start);
     const shown = events.filter((ev) => !this.hiddenEvents.has(ev.kind));
     if (events.length && !shown.length && clip.kind !== "continuous") return false;
     return !this._unreadOnly || shown.some((ev) => !ev.read || this._readSince.has(`${ev.entity_id}|${ev.iso}`));
   }
 
-  _renderClips(force = false) {
-    const box = this.root.querySelector(".clips");
-    const camera = this.camera;
-    const source = this.source;
+  // The clips of one camera, as the list shows them.
+  _clipsOfCamera({ camera, source, data }) {
+    if (!source) return [];
     // Recorders mark event recordings just "event": the kinds of the events in a clip tell
     // what set it off (motion, intrusion, ...), the most telling first (#64).
     const eventKinds = (clip) =>
-      [...new Set(this.data.events.filter((ev) => ev.start < clip.end && ev.end >= clip.start).map((ev) => ev.kind))].sort(
+      [...new Set(data.events.filter((ev) => ev.start < clip.end && ev.end >= clip.start).map((ev) => ev.kind))].sort(
         (a, b) => eventRank(b) - eventRank(a),
       );
-    const base = camera && source ? `${camera.entry_id}/${camera.channel_id}/${source}` : "";
-    const shown = this._shownEvents();
+    const cam = cameraKey(camera);
+    const base = `${cam}/${source}`;
+    const shown = data.events.filter((ev) => !this.hiddenEvents.has(ev.kind));
     // The picture the device kept at the most telling detection of a clip; the file of an event
     // recording starts seconds before that, often without anything to see yet.
     const moment = (clip) => {
       if (clip.at != null) return tellingMoment(clip, shown);
-      return clip.kind === "continuous" ? null : tellingMoment(clip, this.data.events);
+      return clip.kind === "continuous" ? null : tellingMoment(clip, data.events);
     };
     const picture = (at) => `/api/${DOMAIN}/detection_picture/${base}/${Math.floor(at / 1000)}`;
-    this._clips = base
-      ? clipListOf(this.data.recordings, shown).filter((clip) => this._clipWanted(clip)).map((clip) => {
-          const first = `/api/${DOMAIN}/thumbnail/${base}/${clip.token}`;
-          const at = moment(clip);
-          return {
-            ...clip,
-            base,
-            key: `${base}|${clip.start}|${at ?? ""}`, // the picture a card shows
-            events: eventKinds(clip),
-            thumb: at != null ? picture(at) : first,
-            // Without such a picture the first one of the file; for a detection in a continuous
-            // recording that would show another moment.
-            fallback: at != null && clip.at == null ? first : null,
-          };
-        })
-      : [];
-    const signature = `${base}#${this._clips
-      .map((c) => `${c.start}|${c.end}|${c.kind}|${c.token}|${c.thumb}|${c.events.join(",")}`)
+    return clipListOf(data.recordings, shown)
+      .map((clip) => ({ ...clip, cam, camera }))
+      .filter((clip) => this._clipWanted(clip))
+      .map((clip) => {
+        const first = `/api/${DOMAIN}/thumbnail/${base}/${clip.token}`;
+        const at = moment(clip);
+        return {
+          ...clip,
+          base,
+          key: `${base}|${clip.start}|${at ?? ""}`, // the picture a card shows
+          events: eventKinds(clip),
+          thumb: at != null ? picture(at) : first,
+          // Without such a picture the first one of the file; for a detection in a continuous
+          // recording that would show another moment.
+          fallback: at != null && clip.at == null ? first : null,
+        };
+      });
+  }
+
+  _renderClips(force = false) {
+    const box = this.root.querySelector(".clips");
+    const listed = this._listedCameras();
+    const several = this._alsoListed().length > 0;
+    // Clips of several cameras by time; those that start together in the order of the cameras,
+    // whichever of them plays.
+    const rank = new Map(this.cameras.map((c, i) => [cameraKey(c), i]));
+    this._clips = listed
+      .flatMap((one) => this._clipsOfCamera(one))
+      .sort((a, b) => a.start - b.start || (rank.get(a.cam) ?? 0) - (rank.get(b.cam) ?? 0));
+    const signature = `${several}#${listed.length ? cameraKey(listed[0].camera) : ""}#${this._clips
+      .map((c) => `${c.base}|${c.start}|${c.end}|${c.kind}|${c.token}|${c.thumb}|${c.events.join(",")}`)
       .join(";")}`;
     if (!force && signature === this._clipSignature) return;
     this._clipSignature = signature;
@@ -2895,10 +3157,18 @@ class Viewer {
           : kind;
         return `<div class="clip-item"><button class="clip-card" data-action="clip" data-index="${index}" style="--c:${KIND_COLORS[clip.kind] || KIND_COLORS.other}" aria-label="${time} ${kind}">
           <span class="thumb"><img alt="" data-index="${index}"><span class="none">${this.t.ui("no_picture")}</span></span>
-          <span class="clip-time">${time}</span><span class="clip-kind${clip.events.length ? " with-events" : ""}">${label}</span>
+          <span class="clip-time">${time}</span><span class="clip-camera"></span><span class="clip-kind${clip.events.length ? " with-events" : ""}">${label}</span>
         </button><button class="icon-button expand" data-action="preview" data-index="${index}" title="${this.t.ui("preview")}" aria-label="${this.t.ui("preview")} ${time}">${ICONS.expand}</button><button class="icon-button mark" data-action="clip-read" data-index="${index}"></button></div>`;
       })
       .join("");
+    if (several) {
+      // Names come from the user: never through innerHTML.
+      box.querySelectorAll(".clip-card").forEach((card, index) => {
+        const { name } = this._clips[index].camera;
+        card.querySelector(".clip-camera").textContent = name;
+        card.setAttribute("aria-label", `${name} ${card.getAttribute("aria-label")}`);
+      });
+    }
     this._clipDots();
     const images = [...box.querySelectorAll("img")].filter((img) => {
       const clip = this._clips[Number(img.dataset.index)];
@@ -2990,7 +3260,7 @@ class Viewer {
   // The stills a recorder takes itself can be 4CIF, a wide picture squeezed into 4:3 (#133). As
   // the video does (_fit), such a picture gets the camera's shape back; it covers its 16:9 card.
   _shapePicture(img) {
-    const shape = cameraShape(this.camera);
+    const shape = cameraShape(img.clip?.camera);
     const own = img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0;
     const squeezed = shape && own && Math.abs(shape / own - 1) >= 0.05;
     img.classList.toggle("squeezed", Boolean(squeezed));
@@ -3030,7 +3300,7 @@ class Viewer {
     if (!clip) return;
     if (action === "close" || action === "play") {
       this.root.querySelector(".preview").close();
-      if (action === "play") this.seek(new Date(clip.start));
+      if (action === "play") this._playClip(clip);
     } else if (action === "read") {
       this._toggleRead(clip);
       this._previewBar();
@@ -3043,14 +3313,16 @@ class Viewer {
   // The clip before or after the one shown. The list may have been read again meanwhile, so it
   // goes by time and not by place in the list.
   _previewStep(direction) {
-    const at = this._previewed.start;
+    const { cam, start: at } = this._previewed;
+    const index = this._clips.findIndex((c) => c.cam === cam && c.start === at);
+    if (index >= 0) return this._clips[index + (direction === "next" ? 1 : -1)] ?? null;
     if (direction === "next") return this._clips.find((c) => c.start > at) ?? null;
     return this._clips.filter((c) => c.start < at).pop() ?? null;
   }
 
   // The events in a clip that can be read or unread; those of the recorder have no such state.
   _eventsOf(clip) {
-    return this.data.events.filter((ev) => !ev.recorder && ev.start < clip.end && ev.end >= clip.start);
+    return this._dataOf(clip).events.filter((ev) => !ev.recorder && ev.start < clip.end && ev.end >= clip.start);
   }
 
   // Shows a clip's picture large. Its events are read then: they have been looked at.
@@ -3064,7 +3336,7 @@ class Viewer {
     if (!dialog.open) dialog.showModal();
     this._loadPicture(img, clip, () => this._fitPreview(), () => dialog.classList.add("failed"));
     const unread = this._eventsOf(clip).filter((ev) => !ev.read);
-    if (unread.length) this._markRead(unread);
+    if (unread.length) this._markRead(unread, true, clip.camera);
     this._previewBar();
   }
 
@@ -3076,6 +3348,7 @@ class Viewer {
     dialog.querySelector(".none").textContent = t("no_picture");
     const text = dialog.querySelector(".preview-text");
     text.textContent = `${clock(new Date(clip.start))} - ${clock(new Date(clip.end))} `;
+    if (this._alsoListed().length) text.prepend(`${clip.camera.name} · `);
     text.append(Object.assign(document.createElement("span"), { textContent: kinds }));
     const labels = { prev: "previous_event", play: "play", next: "next_event", close: "close" };
     for (const [action, key] of Object.entries(labels)) {
@@ -3099,7 +3372,7 @@ class Viewer {
     const img = this.root.querySelector(".preview img");
     if (!img.naturalHeight) return;
     const own = img.naturalWidth / img.naturalHeight;
-    const camera = cameraShape(this.camera);
+    const camera = cameraShape(this._previewed?.camera);
     const shape = camera && Math.abs(camera / own - 1) >= 0.05 ? camera : own;
     const stage = img.parentElement;
     const width = Math.min(stage.clientWidth, stage.clientHeight * shape);
@@ -3116,15 +3389,24 @@ class Viewer {
     this._clipPosition = position;
     if (position == null || last == null || this.mode !== "playback" || this.video.paused || this._target) return;
     if (position < last || position - last > 2000) return;
-    const ended = this._clips.find((c) => c.at != null && last < c.end && position >= c.end);
+    const own = cameraKey(this.camera);
+    const several = this._alsoListed().length > 0;
+    const ended = this._clips.find((c) => c.cam === own && (c.at != null || several) && last < c.end && position >= c.end);
     if (!ended) return;
+    if (several) {
+      // By the order of the list; a clip of this camera that has begun already plays on.
+      const following = this._clips[this._clips.indexOf(ended) + 1];
+      if (following && (following.cam !== own || following.start > position + 1000)) this._playClip(following);
+      return;
+    }
     const next = this._clips.find((c) => c.start >= ended.end);
     if (next && next.start > position + 1000) this.seek(new Date(next.start));
   }
 
   // Highlights the clip the playhead is in.
   _markClip(position, force = false) {
-    const index = position == null ? -1 : this._clips.findIndex((c) => c.start <= position && position < c.end);
+    const own = this.camera && cameraKey(this.camera);
+    const index = position == null ? -1 : this._clips.findIndex((c) => c.cam === own && c.start <= position && position < c.end);
     const box = this.root.querySelector(".clips");
     if (index !== this._activeClip || force) {
       this._activeClip = index;
@@ -3156,7 +3438,7 @@ class Viewer {
     let text = "";
     if (this.camera && !this.camera.sources.length) text = "";
     else if (this.loading) text = this.t.ui("loading");
-    else if (this.camera && !this.data.recordings.length) text = this.t.ui("no_recordings");
+    else if (this.camera && !this._listedCameras().some((l) => l.data.recordings.length)) text = this.t.ui("no_recordings");
     else if (this.mode === "playback" && this.player.level === "original" && this.camera?.codec?.includes("265") && !this.player.canHevc)
       text = this.t.ui("hevc_hint");
     hint.textContent = text;
@@ -3315,6 +3597,16 @@ class Viewer {
       return;
     }
     this._brokeOff = null;
+    if (this.view === "clips" && this._alsoListed().length) {
+      // The next clip of the list, which may be one of another camera.
+      const until = position ?? session.end;
+      const own = cameraKey(this.camera);
+      const at = this._clips.filter((c) => c.cam === own && c.start <= until && until <= c.end + 2000).pop();
+      const following = at ? this._clips[this._clips.indexOf(at) + 1] : this._clips.find((c) => c.start > until);
+      report(following ? "next" : "none");
+      if (following) this._playClip(following);
+      return;
+    }
     const from = stuck ? position : this.player.session.end;
     const current = this._recordingAt(stuck ? position : this.player.session.end - 1000);
     // Recordings of back-to-back events overlap (pre-record time): the next one may start
@@ -3394,6 +3686,11 @@ class Viewer {
         this.seek(new Date(position + 10e3));
         break;
       case "prev": {
+        if (this.view === "clips" && this._alsoListed().length) {
+          const before = this._clipStep("prev", position);
+          if (before) this._playClip(before);
+          break;
+        }
         if (this.view === "clips") {
           // In the clip list the buttons go by clip: a clip played more than 2 s starts over first.
           const prevClip = [...this._clips].sort((a, b) => b.start - a.start).find((c) => c.start < position - 2000);
@@ -3405,6 +3702,11 @@ class Viewer {
         break;
       }
       case "next": {
+        if (this.view === "clips" && this._alsoListed().length) {
+          const after = this._clipStep("next", position);
+          if (after) this._playClip(after);
+          break;
+        }
         if (this.view === "clips") {
           const nextClip = [...this._clips].sort((a, b) => a.start - b.start).find((c) => c.start > position + 1000);
           if (nextClip) this.seek(new Date(nextClip.start));
@@ -3420,7 +3722,7 @@ class Viewer {
         break;
       case "clip": {
         const clip = this._clips[Number(e.target.closest("[data-action]").dataset.index)];
-        if (clip) this.seek(new Date(clip.start));
+        if (clip) this._playClip(clip);
         break;
       }
       case "preview": {
@@ -3821,6 +4123,8 @@ class HikvisionBridgePanel extends HTMLElement {
       this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }));
     });
     this.viewer = new Viewer(this.shadowRoot.querySelector("main"), this._hass);
+    // A clip of another camera plays from the clip list: the camera list follows.
+    this.viewer.onCamera = (camera) => this._highlight(this.cameras.indexOf(camera));
     this.texts = makeTranslator({});
     this._camsTop(this._stored("hikvision-bridge-cams") === "top");
     this._applyConfig();
@@ -3888,6 +4192,7 @@ class HikvisionBridgePanel extends HTMLElement {
       button.addEventListener("click", () => this._select(i));
     });
     this._fillFilter(devices);
+    this.viewer.setCameras(cameras);
     const saved = this._stored("hikvision-bridge-camera");
     const index = Math.max(0, cameras.findIndex((c) => `${c.entry_id}/${c.channel_id}` === saved));
     this._select(index);
@@ -3944,14 +4249,20 @@ class HikvisionBridgePanel extends HTMLElement {
   }
 
   _select(index) {
+    this._highlight(index);
+    this.viewer.setCamera(this.cameras[index]);
+  }
+
+  // Marks the camera playing in the list, and remembers it.
+  _highlight(index) {
     const camera = this.cameras[index];
+    if (!camera) return;
     this.shadowRoot.querySelectorAll(".cam").forEach((b, i) => b.classList.toggle("active", i === index));
     try {
       localStorage.setItem("hikvision-bridge-camera", `${camera.entry_id}/${camera.channel_id}`);
     } catch (_err) {
       /* private mode */
     }
-    this.viewer.setCamera(camera);
   }
 
   // Symbols of the detections going on now, on the preview of each camera (#140). Runs on every

@@ -364,10 +364,11 @@ picture in the middle and a timeline of the day at the bottom.
 
 | | |
 | --- | --- |
-| **Cameras** | With several recorders or cameras set up, a filter above the camera list shows the cameras of one device only; the browser remembers it |
+| **Cameras** | With several recorders or cameras set up, a filter above the camera list shows the cameras of one device only; the browser remembers it. The small pictures show a symbol for every detection that is going on at that camera |
 | **Timeline** | Recordings coloured by kind and the detections of the event sensors (from Home Assistant's history). Events the recorder kept no video of are drawn faded. Events count as seen once the video plays them |
 | **Navigate** | Click or drag to jump in time; scroll or pinch with two fingers to zoom from 24 hours down to about 2 minutes. After scrolling or zooming by hand the view stays put and follows the playhead again after 15 seconds |
 | **Clips** | The clip list shows one card per recording. An event recording shows the picture the recorder stored at the detection (a person or vehicle before plain motion, the camera's own picture before a still of the recorder), or else the first picture of the file. In a continuous recording every detection gets a card of its own, from 5 seconds before it to 10 seconds after it, with the picture the recorder stored at that moment (when it stores pictures, on a schedule or on detection). A detection's card plays on into the next one, past the quiet stretch in between |
+| **Several cameras** | The camera button in the clip list adds the clips of other cameras (up to 8 together), sorted by time. A clip plays to its end and then the next one of the list, whichever camera it is from. The filters, *Unread* and *Mark all read* count for all cameras in the list; the browser remembers the choice |
 | **Clip size** | In the clip list the + and - buttons change the size of the pictures; dragging the bar below the video gives the list more or less height. The browser remembers both |
 | **Large picture** | The button on a clip's picture shows it over the whole window. Wheel or pinch zooms, the arrow keys or buttons go to the clip before or after, *Play* starts the recording. The clip's events count as read then, a button makes them unread again |
 | **Filter** | In the clip list the legend also hides the clips that hold only detections of the kinds switched off, and a click on *Unread* leaves only the clips with unread detections. The dot on a card marks its detections read or unread without opening it |

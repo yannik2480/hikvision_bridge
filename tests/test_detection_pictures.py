@@ -210,9 +210,9 @@ def test_clip_list_has_a_clip_per_detection() -> None:
     assert "ev.start - DETECTION_BEFORE" in clip_list
     assert "Math.max(ev.start, ev.end) + DETECTION_AFTER" in clip_list
     assert "if (last && start <= last.end)" in clip_list
-    render = _method(script, "  _renderClips(force = false) {")
-    assert "const shown = this._shownEvents();" in render
-    assert "clipListOf(this.data.recordings, shown)" in render
+    render = _method(script, "  _clipsOfCamera({ camera, source, data }) {")
+    assert "data.events.filter((ev) => !this.hiddenEvents.has(ev.kind))" in render
+    assert "clipListOf(data.recordings, shown)" in render
     assert "/detection_picture/${base}/${Math.floor(at / 1000)}" in render
     assert "/thumbnail/${base}/${clip.token}" in render
     # A detection's clip goes on to the next clip at its end, only when played across it.
@@ -220,7 +220,7 @@ def test_clip_list_has_a_clip_per_detection() -> None:
     assert "this._nextDetection(this.player.position);" in frame
     step = _method(script, "  _nextDetection(position) {")
     assert "position - last > 2000" in step
-    assert "c.at != null && last < c.end && position >= c.end" in step
+    assert "(c.at != null || several) && last < c.end && position >= c.end" in step
     toggle = _method(script, "  toggleEvent(kind) {")
     assert "this._renderClips();" in toggle
 
@@ -228,7 +228,7 @@ def test_clip_list_has_a_clip_per_detection() -> None:
 def test_event_clips_show_the_stored_picture_first() -> None:
     """Event recordings show the device's picture of the detection, else the file's first (#133)."""
     script = PANEL_SCRIPT.read_text(encoding="utf-8")
-    render = _method(script, "  _renderClips(force = false) {")
+    render = _method(script, "  _clipsOfCamera({ camera, source, data }) {")
     assert "const at = moment(clip);" in render
     # The picture is the one of the most telling event: the vehicle, not the motion before it.
     assert "if (clip.at != null) return tellingMoment(clip, shown);" in render
@@ -247,8 +247,9 @@ def test_clip_picture_opens_large() -> None:
     assert 'data-action="preview"' in _method(script, "  _renderClips(force = false) {")
     preview = _method(script, "  _preview(clip) {")
     assert "dialog.showModal();" in preview
-    assert "if (unread.length) this._markRead(unread);" in preview
-    # The list may be read again while the picture is open: the neighbours go by time.
+    # The events belong to the camera of the clip, not always the one playing (#138).
+    assert "if (unread.length) this._markRead(unread, true, clip.camera);" in preview
+    # The list may be read again while the picture is open: a clip that is gone goes by time.
     step = _method(script, "  _previewStep(direction) {")
     assert "c.start > at" in step
     assert "c.start < at" in step
@@ -265,7 +266,7 @@ def test_squeezed_stills_get_the_cameras_shape() -> None:
     assert "() => this._shapePicture(img)" in _method(script, "  _loadCard(img) {")
     assert "shown();" in _method(script, "  async _loadPicture(img, clip, shown, failed) {")
     shape = _method(script, "  _shapePicture(img) {")
-    assert "const shape = cameraShape(this.camera);" in shape
+    assert "const shape = cameraShape(img.clip?.camera);" in shape
     assert 'classList.toggle("squeezed", Boolean(squeezed))' in shape
     assert ".clip-card img.squeezed {" in script
     assert "const shape = cameraShape(this.camera);" in _method(script, "  _fit() {")

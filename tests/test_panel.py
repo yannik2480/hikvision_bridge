@@ -1772,6 +1772,29 @@ def test_clip_list_keeps_its_pictures() -> None:
     assert "this._timelineKey = key;\n      this._loadedKey = null;" in load
 
 
+def test_clip_list_can_hold_several_cameras() -> None:
+    """Clips of several cameras in one list by time, played one after the other (#138)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    render = _method(script, "  _renderClips(force = false) {")
+    assert ".sort((a, b) => a.start - b.start ||" in render
+    # Camera names come from the user and never go through innerHTML.
+    assert 'card.querySelector(".clip-camera").textContent = name;' in render
+    # The other cameras are only read for the clip list, and one after the other.
+    also = _method(script, "  _alsoListed() {")
+    assert 'if (this.view !== "clips" || !this.camera) return [];' in also
+    others = _method(script, "  async _loadOthers() {")
+    assert "for (const camera of this._alsoListed()) {" in others
+    assert "if (run !== this._othersRun || this.day !== day) return;" in others
+    # At the end of a clip the next one of the list plays, whichever camera it is from.
+    assert "this._playClip(following)" in _method(script, "  _nextDetection(position) {")
+    assert "this._playClip(following)" in _method(script, "  onEnded() {")
+    # A change of camera overtaken by a newer one is dropped.
+    switch = _method(script, "  async setCamera(camera, at = null) {")
+    stopped = switch.index("await this.player.stop();")
+    assert switch.index("if (turn !== this._turn) return;") > stopped
+    assert switch.index("this.camera = camera;") > switch.index("if (turn !== this._turn) return;")
+
+
 def test_clip_list_can_be_filtered() -> None:
     """The legend and the unread count choose the clips; a card turns its read state (#135, #138)."""
     script = PANEL_SCRIPT.read_text(encoding="utf-8")
