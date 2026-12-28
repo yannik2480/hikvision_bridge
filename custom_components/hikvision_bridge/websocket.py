@@ -128,6 +128,8 @@ def ws_cameras(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
                     "sources": [s.key for s in sources(bridge, channel.channel_id)],
                     "live": live,
                     "ptz": ptz,
+                    # Detection sensors: entity id -> kind, for the symbols on the preview (#140).
+                    "events": _event_entities(hass, bridge, channel.channel_id),
                     "audio": {str(s.rank): s.audio for s in channel.streams if s.rank <= 2},
                     "audio_codec": {
                         str(s.rank): s.audio_codec for s in channel.streams if s.rank <= 2

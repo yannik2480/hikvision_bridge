@@ -161,6 +161,9 @@ const HIDDEN_EVENTS_KEY = "hikvision-bridge.hidden-events";
 const VOLUME_KEY = "hikvision-bridge.volume";
 // The device whose cameras the panel's list shows (its entry id), kept in this browser (#124).
 const DEVICE_KEY = "hikvision-bridge.device";
+// Detections going on now, shown on the preview of a camera in the panel's list (#140): this many
+// at most, the most telling ones.
+const ACTIVE_EVENTS_MAX = 4;
 // A click on an event badge starts the event's recording file from its beginning when the event comes at
 // most this long after it (the pre-record time of event recordings); else at the event.
 const EVENT_LEAD_MAX = 60e3;
@@ -3671,6 +3674,7 @@ class HikvisionBridgePanel extends HTMLElement {
     if (first) this._build();
     else if (this.viewer) this.viewer.setHass(hass);
     this._thumbs();
+    this._activeEvents();
   }
 
   get hass() {
@@ -3720,7 +3724,12 @@ class HikvisionBridgePanel extends HTMLElement {
         .cam { display: flex; gap: 10px; align-items: center; width: 100%; padding: 8px 12px; background: none; border: 0; border-left: 3px solid transparent; cursor: pointer; text-align: left; }
         .cam:hover { background: color-mix(in srgb, var(--hb-text) 6%, transparent); }
         .cam.active { border-left-color: var(--hb-accent); background: color-mix(in srgb, var(--hb-accent) 12%, transparent); }
+        .cam .pic { position: relative; display: block; flex: none; line-height: 0; }
         .cam img, .cam .noimg { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; background: #000; flex: none; }
+        /* Detections going on now (#140), on the preview. */
+        .cam .now { position: absolute; right: 3px; bottom: 3px; display: flex; gap: 2px; }
+        .cam .now span { display: block; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(0,0,0,.45); }
+        .cam .now svg { display: block; width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--c); fill: #fff; box-sizing: border-box; }
         .cam .name { font-size: 14px; }
         .cam .sub { font-size: 12px; color: var(--hb-muted); }
         .cam.offline { opacity: .5; }
@@ -3830,6 +3839,7 @@ class HikvisionBridgePanel extends HTMLElement {
       this.texts = makeTranslator(r);
       this.shadowRoot.querySelector("aside h2").textContent = this.texts.ui("cameras");
       this._labelFilter();
+      this._activeEvents(true); // now with the names of the detections
       this._camsTop(this.hasAttribute("cams-top"));
     });
     this.shadowRoot.querySelector(".device-filter").addEventListener("change", (event) => {
@@ -3866,7 +3876,7 @@ class HikvisionBridgePanel extends HTMLElement {
       .map(
         (c, i) => `
         <button class="cam${c.online ? "" : " offline"}" data-index="${i}">
-          <img alt="" loading="lazy">
+          <span class="pic"><img alt="" loading="lazy"><span class="now"></span></span>
           <span><div class="name"></div><div class="sub"></div></span>
         </button>`,
       )
@@ -3882,6 +3892,7 @@ class HikvisionBridgePanel extends HTMLElement {
     const index = Math.max(0, cameras.findIndex((c) => `${c.entry_id}/${c.channel_id}` === saved));
     this._select(index);
     this._thumbs(true);
+    this._activeEvents();
   }
 
   // The device filter above the camera list. It only helps when there is more than one device
@@ -3941,6 +3952,25 @@ class HikvisionBridgePanel extends HTMLElement {
       /* private mode */
     }
     this.viewer.setCamera(camera);
+  }
+
+  // Symbols of the detections going on now, on the preview of each camera (#140). Runs on every
+  // state change of Home Assistant: a preview is only touched when its detections changed.
+  _activeEvents(force = false) {
+    if (!this.shadowRoot || !this.cameras.length) return;
+    this.shadowRoot.querySelectorAll(".cam").forEach((button, i) => {
+      const box = button.querySelector(".now");
+      const on = Object.entries(this.cameras[i].events || {}).filter(([entity]) => this._hass.states[entity]?.state === "on");
+      const kinds = [...new Set(on.map(([, kind]) => kind))].sort((a, b) => eventRank(b) - eventRank(a) || a.localeCompare(b));
+      const signature = kinds.join(",");
+      if (!force && box.dataset.kinds === signature) return;
+      box.dataset.kinds = signature;
+      box.innerHTML = kinds
+        .slice(0, ACTIVE_EVENTS_MAX)
+        .map((kind) => `<span style="--c:${EVENT_COLORS[kind] || "var(--hb-accent)"}">${symbolIcon(kind)}</span>`)
+        .join("");
+      box.title = kinds.map((kind) => this.texts.event(kind)).join(", ");
+    });
   }
 
   _thumbs(refresh = false) {

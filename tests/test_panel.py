@@ -259,6 +259,9 @@ async def test_cameras_and_timeline(hass: HomeAssistant, serve, hass_ws_client) 
     assert camera["channel_id"] == "1"
     assert camera["sources"] == ["card"]
     assert camera["live"]
+    # The detection sensors with their kinds, for the symbols on the preview (#140).
+    assert "motion" in camera["events"].values()
+    assert all(hass.states.get(entity_id) is not None for entity_id in camera["events"])
 
     period = {"start": (START - timedelta(minutes=5)).isoformat(), "end": START.isoformat()}
     await client.send_json_auto_id(
@@ -1723,6 +1726,19 @@ def test_camera_list_can_show_one_device() -> None:
     assert "localStorage.setItem(DEVICE_KEY, device)" in panel
     # .cam sets display, which would win over the hidden attribute.
     assert ".cam[hidden], .device-filter[hidden] { display: none; }" in panel
+
+
+def test_camera_list_shows_detections_going_on() -> None:
+    """The previews in the camera list carry the symbols of the detections that are on (#140)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    panel = script[script.index("class HikvisionBridgePanel") :]
+    active = panel[panel.index("  _activeEvents(force = false) {") :]
+    active = active[: active.index("\n  }\n")]
+    assert 'this._hass.states[entity]?.state === "on"' in active
+    # It runs on every state change of Home Assistant: nothing is drawn again without need.
+    assert "if (!force && box.dataset.kinds === signature) return;" in active
+    hass = panel[panel.index("  set hass(hass) {") :]
+    assert "this._activeEvents();" in hass[: hass.index("\n  }\n")]
 
 
 def test_clip_list_can_be_resized() -> None:
