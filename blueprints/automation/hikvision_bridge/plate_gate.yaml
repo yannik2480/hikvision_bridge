@@ -1,0 +1,99 @@
+blueprint:
+  name: Hikvision Bridge – open the gate for known license plates
+  description: >-
+    When an ANPR camera reads a license plate that is on the camera's own allow list or on
+    the list you enter here, run the actions of your choice, for example open a gate.
+    Plates on the camera's block list never open. A plate can be copied onto a sheet of
+    paper, so do not use it as the only protection of a door to the house.
+  domain: automation
+  source_url: https://github.com/yannik2480/hikvision_bridge/blob/main/blueprints/automation/hikvision_bridge/plate_gate.yaml
+  input:
+    detection_event:
+      name: Detection event
+      description: The detection event entity of the plate camera (event.<channel>_detection).
+      selector:
+        entity:
+          filter:
+            - integration: hikvision_bridge
+              domain: event
+    open_actions:
+      name: Actions
+      description: What happens for a known plate, for example switch on an alarm output or open a cover.
+      selector:
+        action: {}
+    use_camera_list:
+      name: Use the camera's allow list
+      description: Accept every plate the camera reports as being on its allow list.
+      default: true
+      selector:
+        boolean: {}
+    plates:
+      name: Plates
+      description: >-
+        More plates that are accepted. Spaces, hyphens and upper or lower case do not matter.
+      default: []
+      selector:
+        text:
+          multiple: true
+    min_confidence:
+      name: Lowest confidence
+      description: >-
+        Plates the camera is less sure about are ignored, also when it reports no confidence.
+        0 turns this check off.
+      default: 80
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+    cooldown:
+      name: Quiet time
+      description: After the actions ran, further plates are ignored for this long.
+      default: 10
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: s
+
+mode: single
+max_exceeded: silent
+
+variables:
+  use_camera_list: !input use_camera_list
+  plates: !input plates
+  min_confidence: !input min_confidence
+  cooldown: !input cooldown
+
+triggers:
+  - trigger: state
+    entity_id: !input detection_event
+    not_to:
+      - unavailable
+      - unknown
+
+conditions:
+  # After a restart or a lost connection the entity gets its last event back: that is no new car.
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none and trigger.from_state.state != 'unavailable' }}
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type == 'anpr' }}"
+  - condition: template
+    value_template: >-
+      {{ min_confidence | float(0) == 0
+         or trigger.to_state.attributes.get('confidence') | float(-1) >= min_confidence | float(0) }}
+  - condition: template
+    value_template: >-
+      {% set seen = trigger.to_state.attributes.get('plate') | default('', true) | string
+         | upper | regex_replace('[\W_]', '') %}
+      {% set camera_list = trigger.to_state.attributes.get('list') %}
+      {% set known = plates | map('string') | map('upper')
+         | map('regex_replace', '[\W_]', '') | list %}
+      {{ seen != '' and camera_list != 'block'
+         and ((use_camera_list and camera_list == 'allow') or seen in known) }}
+
+actions:
+  - sequence: !input open_actions
+  - delay:
+      seconds: "{{ cooldown | int(0) }}"

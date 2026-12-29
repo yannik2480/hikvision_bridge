@@ -693,6 +693,12 @@ actions:
 <details>
 <summary><b>Open the gate for plates on the camera's allow list</b></summary>
 
+Ready-made as a blueprint, also with your own list of plates and a lowest confidence:
+
+[![Import the blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fyannik2480%2Fhikvision_bridge%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhikvision_bridge%2Fplate_gate.yaml)
+
+Or as a plain automation:
+
 ```yaml
 triggers:
   - trigger: state
