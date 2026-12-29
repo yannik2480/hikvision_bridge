@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Hikvision Bridge</title>
+  <rect width="512" height="512" rx="116" fill="#14264f"/>
+  <g transform="translate(256 256) scale(1.13) translate(-256 -256)">
+    <!-- house, its opening is the bridge arch -->
+    <path d="M256 124 L396 236 V388 H352 V300 A96 96 0 0 0 160 300 V388 H116 V236 Z" fill="#fff" stroke="#fff" stroke-width="36" stroke-linejoin="round"/>
+    <!-- lens, same centre as the arch -->
+    <circle cx="256" cy="300" r="50" fill="#ff4d5e"/>
+  </g>
+</svg>
