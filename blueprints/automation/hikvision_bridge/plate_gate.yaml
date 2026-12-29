@@ -86,10 +86,10 @@ conditions:
   - condition: template
     value_template: >-
       {% set seen = trigger.to_state.attributes.get('plate') | default('', true) | string
-         | upper | regex_replace('[\W_]', '') %}
+         | upper | regex_replace('[\\W_]', '') %}
       {% set camera_list = trigger.to_state.attributes.get('list') %}
       {% set known = plates | map('string') | map('upper')
-         | map('regex_replace', '[\W_]', '') | list %}
+         | map('regex_replace', '[\\W_]', '') | list %}
       {{ seen != '' and camera_list != 'block'
          and ((use_camera_list and camera_list == 'allow') or seen in known) }}
 

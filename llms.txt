@@ -63,6 +63,7 @@ This file is a short overview of the project. The full user guide is the README.
 
 ## Where to find things
 
+- Website with short guides (recordings, NVR setup, door stations, license plates, comparison): https://yannik2480.github.io/hikvision_bridge/
 - Full README (features, installation, setup, troubleshooting, example automations, tested devices): https://github.com/yannik2480/hikvision_bridge/blob/main/README.md
 - Installation and setup: https://github.com/yannik2480/hikvision_bridge#installation
 - Tested devices: https://github.com/yannik2480/hikvision_bridge#tested-devices
