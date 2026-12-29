@@ -2,7 +2,7 @@
 
 > Hikvision Bridge is a free, open-source Home Assistant custom integration (HACS) that connects Hikvision cameras, NVRs/DVRs and video intercoms to Home Assistant locally over the ISAPI protocol. It uses push events from the device's alert stream rather than polling, supports live streams, recordings with a timeline viewer, detection switches and image settings, and optionally Hik-Connect cloud status and alarm areas. License: Apache 2.0. Author: yannik2480.
 
-This file is a short overview of the project. The full user guide is the README. Developer and design notes are in the docs folder.
+This file is a short overview of the project. The full user guide is the website, the README is a short introduction.
 
 ## Key facts
 
@@ -14,7 +14,7 @@ This file is a short overview of the project. The full user guide is the README.
 - Interface translated into 30 languages. English and German are the reference translations.
 - Local-first: events arrive by push; nothing is polled once per second. Hik-Connect is optional and cloud-based.
 - Designed to be careful with logins: a rejected password is not retried in a loop, because Hikvision devices lock users after failed logins.
-- Tested with NVRs (e.g. DS-7608NXI-I2/8P/S), a DVR (DS-7104HQHI-K1), AcuSense and ColorVu G2/G3 cameras, a PTZ camera (DS-2DE5425IW-AE) and door stations (DS-KD8003-IME1(B), DS-KV6113-PE1(C)); an ANPR camera (iDS-2CD7A46G0/P-IZHSY) is in use by a user. The full list is in the README. Other ISAPI devices should work; the project asks for reports of models that do or do not.
+- Tested with NVRs (e.g. DS-7608NXI-I2/8P/S), a DVR (DS-7104HQHI-K1), AcuSense and ColorVu G2/G3 cameras, a PTZ camera (DS-2DE5425IW-AE) and door stations (DS-KD8003-IME1(B), DS-KV6113-PE1(C)); an ANPR camera (iDS-2CD7A46G0/P-IZHSY) is in use by a user. The full list is on the website. Other ISAPI devices should work; the project asks for reports of models that do or do not.
 
 ## What it provides
 
@@ -41,7 +41,7 @@ This file is a short overview of the project. The full user guide is the README.
 - ONVIF (built in): works across brands, live view, events and PTZ. No recordings playback.
 - Hikvision Next (HACS): live view, detection switches, alarm outputs, storage status and reboot. No recordings playback, image settings, PTZ or door station functions listed.
 - Hikvision Bridge (HACS): the above for Hikvision devices, plus recordings with a timeline, image settings, PTZ with presets, door stations, plate recognition, siren and strobe light. Needs Home Assistant 2026.9 or newer.
-- Table with sources (as of December 2026): https://github.com/yannik2480/hikvision_bridge#compared-with-other-integrations
+- Table with sources (as of December 2026): https://yannik2480.github.io/hikvision_bridge/comparison/
 
 ## Known limits
 
@@ -63,15 +63,19 @@ This file is a short overview of the project. The full user guide is the README.
 
 ## Where to find things
 
-- Website with short guides (recordings, NVR setup, door stations, license plates, comparison): https://yannik2480.github.io/hikvision_bridge/
-- Full README (features, installation, setup, troubleshooting, example automations, tested devices): https://github.com/yannik2480/hikvision_bridge/blob/main/README.md
-- Installation and setup: https://github.com/yannik2480/hikvision_bridge#installation
-- Tested devices: https://github.com/yannik2480/hikvision_bridge#tested-devices
-- Troubleshooting: https://github.com/yannik2480/hikvision_bridge#troubleshooting
-- Example automations: https://github.com/yannik2480/hikvision_bridge#example-automations
-- Architecture: https://github.com/yannik2480/hikvision_bridge/blob/main/docs/ARCHITECTURE.md
-- Specification: https://github.com/yannik2480/hikvision_bridge/blob/main/docs/SPEC.md
-- Device findings and test log: https://github.com/yannik2480/hikvision_bridge/blob/main/docs/DEVICE_FINDINGS.md
+- Website, in English, German, French, Spanish, Italian and Dutch: https://yannik2480.github.io/hikvision_bridge/
+- Setup, options, user rights, Hik-Connect: https://yannik2480.github.io/hikvision_bridge/setup/
+- Add an NVR or DVR: https://yannik2480.github.io/hikvision_bridge/nvr/
+- Tested devices: https://yannik2480.github.io/hikvision_bridge/devices/
+- Recordings: https://yannik2480.github.io/hikvision_bridge/recordings/
+- Viewer controls, formats, encrypted recordings: https://yannik2480.github.io/hikvision_bridge/panel/
+- Door stations: https://yannik2480.github.io/hikvision_bridge/door-station/
+- License plates: https://yannik2480.github.io/hikvision_bridge/license-plates/
+- Example automations: https://yannik2480.github.io/hikvision_bridge/automations/
+- All entities and actions: https://yannik2480.github.io/hikvision_bridge/entities/
+- Troubleshooting and known limits: https://yannik2480.github.io/hikvision_bridge/help/
+- Comparison with other integrations: https://yannik2480.github.io/hikvision_bridge/comparison/
+- README: https://github.com/yannik2480/hikvision_bridge/blob/main/README.md
 - Issues and feature requests: https://github.com/yannik2480/hikvision_bridge/issues
 - Releases: https://github.com/yannik2480/hikvision_bridge/releases
 - Manifest (version, requirements): https://github.com/yannik2480/hikvision_bridge/blob/main/custom_components/hikvision_bridge/manifest.json
