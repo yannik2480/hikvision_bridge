@@ -81,6 +81,10 @@ triggers:
       - unknown
 
 conditions:
+  # After a restart or a lost connection the entity gets its last event back: that is no new one.
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none and trigger.from_state.state != 'unavailable' }}
   - condition: template
     value_template: >-
       {{ kinds | length == 0 or trigger.to_state.attributes.event_type in kinds }}
