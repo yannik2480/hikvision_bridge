@@ -18,6 +18,9 @@ const FOLLOW_RESUME = 15e3;
 // Two fingers on the timeline zoom one step each time their distance changes by this factor.
 const PINCH_STEP = 1.5;
 const HEVC = 'video/mp4; codecs="hvc1.1.6.L153.B0"';
+// Whether this browser plays H.265 of a picture size, by size (see Player.playsOriginal). A graphics card
+// can know H.265 and still refuse large pictures: some stop at 4096x2304, below 4608x2592.
+const HEVC_FITS = new Map();
 // Playback speeds of recordings, as the Hik-Connect app offers them.
 const SPEEDS = [0.5, 1, 2, 4, 8];
 // Digital zoom of the panel video: from the whole picture up to this magnification.
@@ -1236,6 +1239,41 @@ class Player {
     );
   }
 
+  _sizeKey(camera) {
+    return camera.resolution || `${camera.entry_id}:${camera.channel_id}`;
+  }
+
+  // Whether the browser plays the recordings of the camera as they are, as far as known.
+  playsOriginal(camera) {
+    if (!camera?.codec?.includes("265")) return true;
+    return this.canHevc && HEVC_FITS.get(this._sizeKey(camera)) !== false;
+  }
+
+  // Asks the browser whether it decodes H.265 in the picture size of the camera. Only a clear no
+  // counts; onDecodeError catches a size that turns out not to play (see refused).
+  async _askSize(camera) {
+    const key = this._sizeKey(camera);
+    const size = /^(\d+)x(\d+)$/.exec(camera.resolution || "");
+    if (!size || HEVC_FITS.has(key) || !navigator.mediaCapabilities?.decodingInfo) return;
+    try {
+      const info = await navigator.mediaCapabilities.decodingInfo({
+        type: "media-source",
+        video: { contentType: HEVC, width: Number(size[1]), height: Number(size[2]), bitrate: 8e6, framerate: 25 },
+      });
+      if (!HEVC_FITS.has(key)) HEVC_FITS.set(key, info.supported !== false);
+    } catch (_err) {
+      /* unknown: try it */
+    }
+  }
+
+  // Whether the video that failed was refused as a whole, not stopped by a damaged part.
+  // Notes its picture size as one that does not play.
+  refused() {
+    if (!this._refusal) return false;
+    HEVC_FITS.set(this._sizeKey(this.camera), false);
+    return true;
+  }
+
   // Which picture the video shows: recordings of one camera.
   _key() {
     return this.camera ? `${this.mode}:${this.camera.entry_id}:${this.camera.channel_id}` : null;
@@ -1245,6 +1283,12 @@ class Player {
   // loaded again: the panel starts the recording again beyond the damaged part (onDecodeError).
   _mediaError() {
     const error = this.video.error;
+    // Code 4: the browser has no decoder for this video (damaged data it could not even read is
+    // reported by the CHUNK_DEMUXER). Noted at once, also while the start still runs: hls.js
+    // loads the video again after an error, which clears it. Only through hls.js: a video the
+    // browser loads itself fails the same way without a network.
+    if (error?.code === 4 && this.hls && this.mode === "playback" && this.level === "original" && this.camera?.codec?.includes("265") && !/CHUNK_DEMUXER/.test(error.message || ""))
+      this._refusal = error;
     // Code 1 is a load that was cancelled on purpose.
     if (!error || error.code === 1 || this.mode !== "playback" || !this.session || this.starting != null) return;
     this.host.onDecodeError?.(error);
@@ -1256,6 +1300,7 @@ class Player {
   decodeProblem() {
     const video = this.video;
     if (this.mode !== "playback" || !this.session || this.starting != null) return false;
+    if (this._refusal) return true;
     if (video.error && video.error.code !== 1) return true;
     if (video.paused || video.seeking || video.ended) {
       this._stuck = null;
@@ -1308,6 +1353,7 @@ class Player {
   async _attach(url, token) {
     this._freeze();
     this._detach();
+    this._refusal = null;
     const video = this.video;
     const nativeHls = video.canPlayType("application/vnd.apple.mpegurl");
     if (nativeHls && !window.MediaSource) {
@@ -1653,8 +1699,16 @@ class Player {
     this.quality = quality;
     this.camera = camera;
     this.source = source;
+    if (quality === "auto" && camera.codec?.includes("265") && this.canHevc && !HEVC_FITS.has(this._sizeKey(camera))) {
+      // A start like any other meanwhile: a newer one drops it.
+      const token = ++this.token;
+      this.starting = token;
+      await this._askSize(camera);
+      if (this.starting === token) this.starting = null;
+      if (token !== this.token) return;
+    }
     let level = quality === "auto" ? "original" : quality;
-    if (quality === "auto" && camera.codec && camera.codec.includes("265") && !this.canHevc) level = "compatible";
+    if (quality === "auto" && !this.playsOriginal(camera)) level = "compatible";
     this._applySpeed();
     await this._play(time, level, resumeAt);
   }
@@ -3439,7 +3493,7 @@ class Viewer {
     if (this.camera && !this.camera.sources.length) text = "";
     else if (this.loading) text = this.t.ui("loading");
     else if (this.camera && !this._listedCameras().some((l) => l.data.recordings.length)) text = this.t.ui("no_recordings");
-    else if (this.mode === "playback" && this.player.level === "original" && this.camera?.codec?.includes("265") && !this.player.canHevc)
+    else if (this.mode === "playback" && this.player.level === "original" && !this.player.playsOriginal(this.camera))
       text = this.t.ui("hevc_hint");
     hint.textContent = text;
     hint.hidden = !text;
@@ -3522,6 +3576,18 @@ class Viewer {
     const session = this.player.session;
     // Given up on this recording already: the stopped video stays as it is (no next recording).
     if (this._decodeGaveUp === session.session_id) return;
+    // Not damaged: the browser does not play this picture size at all. Skipping would not help.
+    if (this.player.refused()) {
+      console.info("[hikvision-bridge] the browser does not play this H.265 recording", this.camera.resolution || "", this.player._refusal.message || "");
+      this._decodeFail = null;
+      if (this.quality === "auto") {
+        this.player.play(this.camera, this.source, position, this.quality, position);
+      } else {
+        this._decodeGaveUp = session.session_id;
+        this.showMessage(this.t.ui("hevc_hint"));
+      }
+      return;
+    }
     const now = Date.now();
     const last = this._decodeFail;
     const level = last && last.camera === this.camera && now - last.time < 30e3 ? last.level + 1 : 0;
@@ -3781,8 +3847,10 @@ class Viewer {
       this.data.recordings.find((r) => r.start <= position && r.end > position) ||
       this.data.recordings.find((r) => r.start > position);
     if (!recording || !this.camera) return;
-    // Compatible playback means the browser lacks the codec: download as H.264 then too.
-    const format = this.player.level === "compatible" ? "h264" : "mp4";
+    // Compatible playback means the browser lacks the codec: download as H.264 then too. A picture
+    // only too large for the graphics card keeps its full size: other players show the file.
+    const large = this.quality === "auto" && this.player.canHevc;
+    const format = this.player.level === "compatible" && !large ? "h264" : "mp4";
     const path = `/api/${DOMAIN}/recording/${this.camera.entry_id}/${this.camera.channel_id}/${this.source}/${format}/${recording.token}?download=1`;
     const signed = await this.hass.callWS({ type: "auth/sign_path", path, expires: 3600 });
     const link = document.createElement("a");

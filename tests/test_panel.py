@@ -1711,6 +1711,29 @@ def test_undecodable_part_of_a_recording_is_skipped() -> None:
     )
 
 
+def test_picture_size_the_browser_refuses_plays_converted() -> None:
+    """H.265 larger than the graphics card decodes is no damage: "auto" converts it."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    play = _method(script, "  async play(camera, source, time, quality, resumeAt = null) {")
+    assert "await this._askSize(camera);" in play
+    # A newer start (or live) during the question wins.
+    assert "if (token !== this.token) return;" in play
+    assert 'if (quality === "auto" && !this.playsOriginal(camera)) level = "compatible";' in play
+    # Noted before the check for a running start, as hls.js clears the error soon after.
+    error = _method(script, "  _mediaError() {")
+    assert "error?.code === 4 && this.hls" in error
+    assert "!/CHUNK_DEMUXER/.test(error.message" in error
+    assert error.index("this._refusal = error;") < error.index("this.starting != null")
+    assert "if (this._refusal) return true;" in _method(script, "  decodeProblem() {")
+    assert "this._refusal = null;" in _method(script, "  async _attach(url, token) {")
+    handler = _method(script, "  onDecodeError(error) {")
+    assert handler.index("this.player.refused()") < handler.index("DECODE_SKIPS[level]")
+    assert 'this.showMessage(this.t.ui("hevc_hint"));' in handler
+    # The download keeps the full picture.
+    download = _method(script, "  async _download(position) {")
+    assert 'this.player.level === "compatible" && !large ? "h264" : "mp4"' in download
+
+
 def test_camera_list_can_show_one_device() -> None:
     """The panel filters its camera list by device and keeps the choice (#124)."""
     script = PANEL_SCRIPT.read_text(encoding="utf-8")
