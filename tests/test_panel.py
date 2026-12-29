@@ -1740,6 +1740,14 @@ def test_picture_size_the_browser_refuses_plays_converted() -> None:
     assert 'this.player.level === "compatible" && !large ? "h264" : "mp4"' in download
 
 
+def test_previews_wait_for_home_assistant() -> None:
+    """A preview asked for while Home Assistant starts counts as a failed login there."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    thumbs = _method(script, "  _thumbs(refresh = false) {")
+    assert "this._hass.connected === false) return;" in thumbs
+    assert 'state.state === "unavailable"' in thumbs
+
+
 def test_camera_list_can_show_one_device() -> None:
     """The panel filters its camera list by device and keeps the choice (#124)."""
     script = PANEL_SCRIPT.read_text(encoding="utf-8")

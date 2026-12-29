@@ -4355,15 +4355,17 @@ class HikvisionBridgePanel extends HTMLElement {
     });
   }
 
+  // Not without a connection to Home Assistant: while it starts, it takes a picture asked for before
+  // its camera is set up for a failed login, and a few of those ban the address of the browser.
   _thumbs(refresh = false) {
-    if (!this.shadowRoot || !this.cameras.length) return;
+    if (!this.shadowRoot || !this.cameras.length || this._hass.connected === false) return;
     this.shadowRoot.querySelectorAll(".cam").forEach((button, i) => {
       if (button.hidden) return;
       const camera = this.cameras[i];
       const entity = camera.live.low || camera.live.high;
       const state = entity && this._hass.states[entity];
       const img = button.querySelector("img");
-      if (!state || !state.attributes.entity_picture) return;
+      if (!state || state.state === "unavailable" || !state.attributes.entity_picture) return;
       if (!img.src || refresh) img.src = `${state.attributes.entity_picture}&t=${Math.floor(Date.now() / 10e3)}`;
     });
   }
