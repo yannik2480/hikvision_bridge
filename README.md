@@ -9,6 +9,11 @@
 </p>
 
 <p align="center">
+  An alternative to the built-in Hikvision and ONVIF integrations,<br>
+  for those who also want recordings, image settings, door stations and licence plates.
+</p>
+
+<p align="center">
   <a href="https://github.com/yannik2480/hikvision_bridge/releases/latest"><img src="https://img.shields.io/github/v/release/yannik2480/hikvision_bridge?style=for-the-badge&label=release&color=10306b" alt="Latest release"></a>
   <a href="https://github.com/yannik2480/hikvision_bridge/releases"><img src="https://img.shields.io/github/v/release/yannik2480/hikvision_bridge?include_prereleases&style=for-the-badge&label=beta&color=14a898" alt="Latest beta"></a>
   <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Default-41BDF5?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white" alt="HACS default repository"></a>
@@ -37,6 +42,7 @@
 
 <p align="center">
   <a href="#features"><b>Features</b></a> ·
+  <a href="#compared-with-other-integrations"><b>Comparison</b></a> ·
   <a href="#installation"><b>Installation</b></a> ·
   <a href="#setup"><b>Setup</b></a> ·
   <a href="#recordings-panel-and-card"><b>Panel</b></a> ·
@@ -204,6 +210,36 @@ How it behaves:
   with backlight compensation), you get an error message and nothing else changes.
 * **Behind a recorder** the settings go through the recorder, or straight to the camera when a direct
   camera connection exists. Siren, strobe light on/off and two-way audio need a direct camera connection.
+
+## Compared with other integrations
+
+Hikvision Bridge is an alternative to Home Assistant's built-in Hikvision integration, to ONVIF and to
+Hikvision Next, for when you want more than live view and motion.
+
+| | [Built-in Hikvision](https://www.home-assistant.io/integrations/hikvision) | [ONVIF](https://www.home-assistant.io/integrations/onvif) | [Hikvision Next](https://github.com/maciej-or/hikvision_next) | Hikvision Bridge |
+| --- | :---: | :---: | :---: | :---: |
+| Installation | Built in | Built in | HACS | HACS |
+| Works with other brands | Rebrands | ✅ | Rebrands | Rebrands (untested) |
+| Live view and snapshots | ✅ | ✅ | ✅ | ✅ |
+| Motion and smart detections | ✅ | Depends on the camera | ✅ | ✅ |
+| Switch detections on and off | – | – | ✅ | ✅ |
+| Alarm outputs | – | – | ✅ | ✅ |
+| Restart the device | – | ✅ | ✅ | ✅ |
+| Recorder storage | Disk errors | Storage failure | ✅ | ✅ |
+| PTZ | – | ✅ (action) | – | ✅ (buttons, presets, action) |
+| Image settings (day/night, WDR, light) | – | IR lamp, autofocus | – | ✅ |
+| Play recordings, with a timeline | – | – | – | ✅ |
+| Licence plates (ANPR) | – | – | – | ✅ |
+| Door station: unlock, ringing, access log | – | – | – | ✅ |
+| Siren and strobe light | – | – | – | ✅ |
+| Hik-Connect status and alarm areas | – | – | – | ✅ (optional) |
+
+<sub>As of December 2026, from the documentation and code of each project. – means not listed there. What you
+get always depends on the model and firmware. Something wrong or outdated? Please open an issue.</sub>
+
+**When another one fits better:** the built-in integration is enough for live view and simple motion
+sensors and needs no HACS. ONVIF is the better pick for cameras of mixed brands. Hikvision Bridge needs
+Home Assistant 2026.9 or newer.
 
 ## Installation
 
@@ -575,7 +611,9 @@ Replace the entity ids with your own.
 > [!TIP]
 > The blueprint [`detection_snapshot.yaml`](https://github.com/yannik2480/hikvision_bridge/blob/main/blueprints/automation/hikvision_bridge/detection_snapshot.yaml)
 > saves a snapshot to the media folder when a detection event fires and sends it to a phone. Copy it to
-> `config/blueprints/automation/hikvision_bridge/` and create an automation from it.
+> `config/blueprints/automation/hikvision_bridge/` and create an automation from it, or import it directly:
+>
+> [![Import the blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fyannik2480%2Fhikvision_bridge%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhikvision_bridge%2Fdetection_snapshot.yaml)
 
 <details>
 <summary><b>Turn on the white light when someone crosses the line at night</b></summary>
@@ -689,10 +727,37 @@ actions:
 | PTZ | DS-2DE5425IW-AE(T5)(B) | V5.8.13 build 260402 |
 | Camera | DS-2CD2023G2-IU | V5.7.0 build 241023 |
 | Camera | DS-I253M(C) | V5.7.3 build 260403 |
+| ANPR camera | iDS-2CD7A46G0/P-IZHSY (reported by a user) | not reported |
 | Doorbell | DS-KD8003-IME1(B) (Video Intercom Door Station) | V3.7.3 build 260915 |
 | Doorbell | DS-KV6113-PE1(C) (Villa Door Station) | V3.7.0 |
 
 Other ISAPI devices should work. Please [report models](https://github.com/yannik2480/hikvision_bridge/issues/new/choose) that do or do not.
+
+## Common questions
+
+**How do I watch the recordings of a Hikvision NVR in Home Assistant?**
+Add the recorder, then open the sidebar viewer or the media browser. Recordings stay on the recorder or
+memory card and are played from there, see [Recordings](#recordings).
+
+**Do I need Hik-Connect or a cloud account?**
+No. Cameras, recorders and door stations are reached in the local network. Hik-Connect is only for cloud
+status and alarm areas.
+
+**Do I have to add every camera behind an NVR?**
+No, the recorder brings all its channels along. A direct camera connection is optional and adds, for
+example, the siren and two-way audio volume, see [Cameras behind a recorder](#cameras-behind-a-recorder).
+
+**Can a licence plate open my gate?**
+Yes, with a camera that reads plates itself (ANPR). There is an example that checks the camera's allow list
+under [Example automations](#example-automations).
+
+**Can I open the door of a Hikvision door station?**
+Yes, with the door unlock button. Ringing and call status are entities too, and door stations with an
+access log also report who opened and how.
+
+**Why do I get no motion events?**
+Mostly because *Notify surveillance center* is not ticked for the detection on the device. A repair points
+to it, see [Recommended device settings](#recommended-device-settings).
 
 ## Troubleshooting
 
@@ -733,7 +798,7 @@ logger:
   Hik-Connect live streams, encrypted H.265 and live audio decryption are not supported.
 * In the media browser, only *Seekable* playback seeks; *MP4 as recorded* and *Convert to H.264* start at the beginning of the recorded file. *Seekable* plays recordings as recorded (no conversion to H.264).
 * Cameras play one recording at a time; recordings exist only in main stream quality.
-* Plate recognition (ANPR) follows Hikvision's documented notification format but has not been verified on a real plate camera yet. Plate entities appear when the device lists `ANPR` or `vehicleDetection` among a channel's events; plate events from other channels still reach the bus event.
+* Plate recognition (ANPR) needs a camera that reads plates itself. Plate entities appear when the device lists `ANPR` or `vehicleDetection` among a channel's events; plate events from other channels still reach the bus event.
 
 ## Encrypted live video implementation
 
