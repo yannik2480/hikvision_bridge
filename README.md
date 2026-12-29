@@ -1,5 +1,7 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/banner.svg" alt="Hikvision Bridge: local ISAPI integration for Home Assistant" width="100%">
+  <a href="https://yannik2480.github.io/hikvision_bridge/"><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/website-card.webp" alt="Try the recordings viewer in your browser: open the website" width="100%"></a><br>
+  <a href="https://yannik2480.github.io/hikvision_bridge/"><b>Website with a live demo and all guides</b></a><br>
+  <a href="https://yannik2480.github.io/hikvision_bridge/">English</a>, <a href="https://yannik2480.github.io/hikvision_bridge/de/">Deutsch</a>, <a href="https://yannik2480.github.io/hikvision_bridge/fr/">Français</a>, <a href="https://yannik2480.github.io/hikvision_bridge/es/">Español</a>, <a href="https://yannik2480.github.io/hikvision_bridge/it/">Italiano</a>, <a href="https://yannik2480.github.io/hikvision_bridge/nl/">Nederlands</a>
 </p>
 
 <p align="center">
@@ -14,12 +16,6 @@
 <p align="center">
   Hikvision cameras, recorders (NVR/DVR) and door stations in Home Assistant, local over ISAPI.<br>
   Live view, detections and your recordings on a timeline. No cloud account needed.
-</p>
-
-<p align="center">
-  <a href="https://yannik2480.github.io/hikvision_bridge/"><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/website-card.webp" alt="Try the recordings viewer in your browser: open the website" width="100%"></a><br>
-  <a href="https://yannik2480.github.io/hikvision_bridge/"><b>Website with a live demo and all guides</b></a><br>
-  <a href="https://yannik2480.github.io/hikvision_bridge/">English</a>, <a href="https://yannik2480.github.io/hikvision_bridge/de/">Deutsch</a>, <a href="https://yannik2480.github.io/hikvision_bridge/fr/">Français</a>, <a href="https://yannik2480.github.io/hikvision_bridge/es/">Español</a>, <a href="https://yannik2480.github.io/hikvision_bridge/it/">Italiano</a>, <a href="https://yannik2480.github.io/hikvision_bridge/nl/">Nederlands</a>
 </p>
 
 <p align="center">
