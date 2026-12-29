@@ -1267,10 +1267,12 @@ class Player {
   }
 
   // Whether the video that failed was refused as a whole, not stopped by a damaged part.
-  // Notes its picture size as one that does not play.
+  // Notes the picture size of the camera as one that does not play, unless the browser said that
+  // it does: then the recording has another size, from before the camera was set to a new one.
   refused() {
     if (!this._refusal) return false;
-    HEVC_FITS.set(this._sizeKey(this.camera), false);
+    const key = this._sizeKey(this.camera);
+    if (!HEVC_FITS.get(key)) HEVC_FITS.set(key, false);
     return true;
   }
 
@@ -1694,7 +1696,8 @@ class Player {
 
   // ---- recordings
 
-  async play(camera, source, time, quality, resumeAt = null) {
+  // ``convert`` plays this recording converted, whatever the camera's picture size.
+  async play(camera, source, time, quality, resumeAt = null, convert = false) {
     this.mode = "playback";
     this.quality = quality;
     this.camera = camera;
@@ -1708,7 +1711,7 @@ class Player {
       if (token !== this.token) return;
     }
     let level = quality === "auto" ? "original" : quality;
-    if (quality === "auto" && !this.playsOriginal(camera)) level = "compatible";
+    if (quality === "auto" && (convert || !this.playsOriginal(camera))) level = "compatible";
     this._applySpeed();
     await this._play(time, level, resumeAt);
   }
@@ -3581,7 +3584,7 @@ class Viewer {
       console.info("[hikvision-bridge] the browser does not play this H.265 recording", this.camera.resolution || "", this.player._refusal.message || "");
       this._decodeFail = null;
       if (this.quality === "auto") {
-        this.player.play(this.camera, this.source, position, this.quality, position);
+        this.player.play(this.camera, this.source, position, this.quality, position, true);
       } else {
         this._decodeGaveUp = session.session_id;
         this.showMessage(this.t.ui("hevc_hint"));
