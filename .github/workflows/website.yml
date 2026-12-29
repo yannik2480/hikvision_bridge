@@ -1,0 +1,35 @@
+name: Website
+
+# Builds https://yannik2480.github.io/hikvision_bridge/ and puts it online. Start it by hand after a change.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: website
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: yannik2480/hikvision_bridge_website
+          ref: main
+          ssh-key: ${{ secrets.WEBSITE_KEY }}
+          persist-credentials: false
+      - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1.0.13
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          retention-days: 1
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
