@@ -799,6 +799,9 @@
       },
       "detection_picture": {
         "name": "آخرین تشخیص"
+      },
+      "stored_picture": {
+        "name": "آخرین تشخیص (ضبط‌کننده)"
       }
     }
   },

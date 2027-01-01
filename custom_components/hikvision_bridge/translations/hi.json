@@ -799,6 +799,9 @@
       },
       "detection_picture": {
         "name": "अंतिम पहचान"
+      },
+      "stored_picture": {
+        "name": "अंतिम पहचान (रिकॉर्डर)"
       }
     }
   },

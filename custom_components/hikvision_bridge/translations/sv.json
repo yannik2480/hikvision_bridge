@@ -799,6 +799,9 @@
       },
       "detection_picture": {
         "name": "Senaste detektering"
+      },
+      "stored_picture": {
+        "name": "Senaste detektering (inspelare)"
       }
     }
   },

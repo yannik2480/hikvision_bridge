@@ -62,6 +62,7 @@
     },
     "image": {
       "detection_picture": { "default": "mdi:image-marker" },
+      "stored_picture": { "default": "mdi:image-search" },
       "anpr_scene_picture": { "default": "mdi:car-side" },
       "anpr_plate_picture": { "default": "mdi:card-text-outline" }
     },

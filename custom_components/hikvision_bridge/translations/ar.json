@@ -799,6 +799,9 @@
       },
       "detection_picture": {
         "name": "آخر اكتشاف"
+      },
+      "stored_picture": {
+        "name": "آخر اكتشاف (المسجل)"
       }
     }
   },

@@ -799,6 +799,9 @@
       },
       "detection_picture": {
         "name": "Phát hiện gần nhất"
+      },
+      "stored_picture": {
+        "name": "Phát hiện gần nhất (đầu ghi)"
       }
     }
   },

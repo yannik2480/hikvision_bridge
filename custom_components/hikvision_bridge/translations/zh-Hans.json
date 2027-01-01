@@ -799,6 +799,9 @@
       },
       "detection_picture": {
         "name": "最近一次检测"
+      },
+      "stored_picture": {
+        "name": "最近一次检测 (录像机)"
       }
     }
   },

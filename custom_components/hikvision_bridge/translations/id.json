@@ -799,6 +799,9 @@
       },
       "detection_picture": {
         "name": "Deteksi terakhir"
+      },
+      "stored_picture": {
+        "name": "Deteksi terakhir (perekam)"
       }
     }
   },

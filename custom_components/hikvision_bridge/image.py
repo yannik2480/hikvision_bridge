@@ -1,6 +1,8 @@
-"""Image entities: plate pictures of ANPR cameras, and a still taken at each detection."""
+"""Image entities: plate pictures of ANPR cameras, and the pictures of the last detection."""
 
 from __future__ import annotations
+
+import asyncio
 
 from aiohikvision.isapi.wire.scrub import scrubbed_logger
 from aiohikvision.parsers.vocabulary import Kind
@@ -15,8 +17,9 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import DOMAIN
 from .entity import BridgeEntity, add_entities, drop_entities
-from .runtime import identity
+from .runtime import identity, pictures
 from .runtime.bridge import DeviceBridge
+from .runtime.playback import SOURCE_AUTO, pick_source
 from .runtime.router import Hit, signal_trigger
 
 _LOGGER = scrubbed_logger(__name__)
@@ -39,6 +42,11 @@ PICTURE_KINDS = frozenset(
 )
 # Camera entities a detection still is taken from, best first (main, then sub stream).
 STILL_SOURCES = ("stream_1", "stream_2")
+# Seconds to wait before each look for the picture the recorder keeps of a detection: first until
+# the camera's own picture can be there (``pictures.NEAR``), last past ``pictures.AFTER``.
+STORED_WAITS = (8, 10, 15)
+# Say least about what was seen; a detection of another kind is the better one to show.
+VAGUE_KINDS = frozenset({Kind.MOTION, Kind.PIR})
 
 
 async def async_setup_entry(
@@ -58,9 +66,19 @@ async def async_setup_entry(
             for channel in channels
             if channel.kinds & PICTURE_KINDS
         )
+        entities.extend(
+            StoredPicture(hass, bridge, channel.channel_id)
+            for channel in channels
+            if channel.kinds & PICTURE_KINDS
+            and pick_source(bridge, channel.channel_id, SOURCE_AUTO)
+        )
     add_entities(bridge, async_add_entities, entities)
     if not bridge.receives_events:
-        stale = ((channel.channel_id, "detection_picture") for channel in channels)
+        stale = (
+            (channel.channel_id, feature)
+            for channel in channels
+            for feature in ("detection_picture", "stored_picture")
+        )
         drop_entities(hass, bridge, "image", stale)
 
 
@@ -167,6 +185,75 @@ class DetectionPicture(BridgeEntity, ImageEntity):
                 return
         finally:
             self._fetching = False
+
+    async def async_image(self) -> bytes | None:
+        return self._picture
+
+
+class StoredPicture(BridgeEntity, ImageEntity):
+    """The picture the recorder kept of the last detection, as the clip list shows it (#141).
+
+    Off by default: every detection then costs a search and a picture. It comes some seconds
+    after the detection, once the recorder has stored it.
+    """
+
+    _attr_should_poll = False
+    _attr_translation_key = "stored_picture"
+    _attr_entity_registry_enabled_default = False
+    _attr_content_type = "image/jpeg"
+
+    def __init__(self, hass: HomeAssistant, bridge: DeviceBridge, channel_id: str) -> None:
+        ImageEntity.__init__(self, hass)
+        BridgeEntity.__init__(self, bridge, channel_id, "stored_picture")
+        self._picture: bytes | None = None
+        self._looking: asyncio.Task[None] | None = None
+        self._vague = False  # the detection looked for is of a VAGUE_KINDS
+        self._attr_extra_state_attributes = {"kind": None}
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass, signal_trigger(self.bridge.entry.entry_id), self._on_hit
+            )
+        )
+
+    async def async_will_remove_from_hass(self) -> None:
+        if self._looking is not None:
+            self._looking.cancel()
+        await super().async_will_remove_from_hass()
+
+    @callback
+    def _on_hit(self, hit: Hit) -> None:
+        if hit.channel != self.channel_id or hit.kind not in PICTURE_KINDS:
+            return
+        vague = hit.kind in VAGUE_KINDS
+        if self._looking is not None and not self._looking.done():
+            # Detections of one scene come together: the first counts, but one that says more
+            # replaces plain motion.
+            if vague or not self._vague:
+                return
+            self._looking.cancel()
+        self._vague = vague
+        self._looking = self.bridge.entry.async_create_background_task(
+            self.hass, self._look(hit), f"{DOMAIN}_stored_picture"
+        )
+
+    async def _look(self, hit: Hit) -> None:
+        for wait in STORED_WAITS:
+            await asyncio.sleep(wait)
+            source = pick_source(self.bridge, self.channel_id, SOURCE_AUTO)
+            if source is None:
+                return
+            picture = await pictures.picture_at(source.link, source.track, hit.frame.received)
+            if picture is None:
+                continue  # not stored yet, or the device is busy
+            if picture:
+                self._picture = picture
+                self._attr_image_last_updated = hit.frame.received
+                self._attr_extra_state_attributes = {"kind": hit.kind.value}
+                self.async_write_ha_state()
+            return
 
     async def async_image(self) -> bytes | None:
         return self._picture

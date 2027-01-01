@@ -799,6 +799,9 @@
       },
       "detection_picture": {
         "name": "Ultimo rilevamento"
+      },
+      "stored_picture": {
+        "name": "Ultimo rilevamento (registratore)"
       }
     }
   },

@@ -799,6 +799,9 @@
       },
       "detection_picture": {
         "name": "最後の検知"
+      },
+      "stored_picture": {
+        "name": "最後の検知 (レコーダー)"
       }
     }
   },

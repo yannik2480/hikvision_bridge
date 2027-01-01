@@ -799,6 +799,9 @@
       },
       "detection_picture": {
         "name": "Son algılama"
+      },
+      "stored_picture": {
+        "name": "Son algılama (kayıt cihazı)"
       }
     }
   },

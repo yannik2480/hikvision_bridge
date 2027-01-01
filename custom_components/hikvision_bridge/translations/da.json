@@ -799,6 +799,9 @@
       },
       "detection_picture": {
         "name": "Seneste registrering"
+      },
+      "stored_picture": {
+        "name": "Seneste registrering (optager)"
       }
     }
   },

@@ -799,6 +799,9 @@
       },
       "detection_picture": {
         "name": "Dernière détection"
+      },
+      "stored_picture": {
+        "name": "Dernière détection (enregistreur)"
       }
     }
   },
