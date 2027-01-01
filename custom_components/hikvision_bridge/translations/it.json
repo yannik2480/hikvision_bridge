@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Data e ora nell'immagine"
+      },
+      "name_overlay": {
+        "name": "Nome telecamera nell'immagine"
+      },
       "motion_detection": {
         "name": "Rilevamento movimento"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Festività {number}"
+      },
+      "hold_door": {
+        "name": "Mantieni porta aperta"
+      },
+      "hold_door_numbered": {
+        "name": "Mantieni porta {door} aperta"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Scostamento orologio"
+      },
+      "open_streams": {
+        "name": "Flussi video aperti"
+      },
       "storage_status": {
         "name": "Archiviazione {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Frequenza fotogrammi flusso principale"
+      },
+      "sub_frame_rate": {
+        "name": "Frequenza fotogrammi flusso secondario"
+      },
       "ptz_preset": {
         "name": "Preset PTZ"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Bitrate massimo flusso principale"
+      },
+      "sub_max_bitrate": {
+        "name": "Bitrate massimo flusso secondario"
+      },
+      "door_open_time": {
+        "name": "Durata apertura porta"
+      },
+      "door_open_time_numbered": {
+        "name": "Durata apertura porta {door}"
+      },
+      "talk_volume": {
+        "name": "Volume chiamata"
+      },
+      "talk_time": {
+        "name": "Durata massima chiamata"
+      },
+      "max_ring_time": {
+        "name": "Durata massima squillo"
+      },
+      "motion_sensitivity": {
+        "name": "Sensibilità movimento"
+      },
       "day_night_sensitivity": {
         "name": "Sensibilità giorno/notte"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Scegli una telecamera.",
         "cameras_top": "Telecamere sopra il video",
         "cameras_left": "Telecamere accanto al video",
+        "all_cameras": "Tutte le telecamere",
+        "wall_size": "Telecamere insieme",
+        "previous_cameras": "Telecamere precedenti",
+        "next_cameras": "Telecamere successive",
+        "no_recording_now": "Nessuna registrazione in questo momento.",
+        "hevc_wall": "Questo browser non può riprodurre questa registrazione H.265. Apri la telecamera per vederla convertita.",
         "all_devices": "Tutti i dispositivi",
         "device_filter": "Mostra le telecamere di questo dispositivo",
         "pick_day": "Scegli un giorno",

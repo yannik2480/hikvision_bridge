@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Ngày giờ trên hình"
+      },
+      "name_overlay": {
+        "name": "Tên camera trên hình"
+      },
       "motion_detection": {
         "name": "Phát hiện chuyển động"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Ngày lễ {number}"
+      },
+      "hold_door": {
+        "name": "Giữ cửa mở"
+      },
+      "hold_door_numbered": {
+        "name": "Giữ cửa {door} mở"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Độ lệch đồng hồ"
+      },
+      "open_streams": {
+        "name": "Luồng video đang mở"
+      },
       "storage_status": {
         "name": "Lưu trữ {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Tốc độ khung hình luồng chính"
+      },
+      "sub_frame_rate": {
+        "name": "Tốc độ khung hình luồng phụ"
+      },
       "ptz_preset": {
         "name": "Điểm đặt trước PTZ"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Tốc độ bit tối đa luồng chính"
+      },
+      "sub_max_bitrate": {
+        "name": "Tốc độ bit tối đa luồng phụ"
+      },
+      "door_open_time": {
+        "name": "Thời gian mở cửa"
+      },
+      "door_open_time_numbered": {
+        "name": "Thời gian mở cửa {door}"
+      },
+      "talk_volume": {
+        "name": "Âm lượng cuộc gọi"
+      },
+      "talk_time": {
+        "name": "Thời gian gọi tối đa"
+      },
+      "max_ring_time": {
+        "name": "Thời gian đổ chuông tối đa"
+      },
+      "motion_sensitivity": {
+        "name": "Độ nhạy chuyển động"
+      },
       "day_night_sensitivity": {
         "name": "Độ nhạy ngày/đêm"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Hãy chọn một camera.",
         "cameras_top": "Camera phía trên video",
         "cameras_left": "Camera bên cạnh video",
+        "all_cameras": "Tất cả camera",
+        "wall_size": "Số camera cùng lúc",
+        "previous_cameras": "Các camera trước",
+        "next_cameras": "Các camera tiếp theo",
+        "no_recording_now": "Không có bản ghi vào thời điểm này.",
+        "hevc_wall": "Trình duyệt này không thể phát bản ghi H.265 này. Mở camera để xem bản đã chuyển đổi.",
         "all_devices": "Tất cả thiết bị",
         "device_filter": "Hiển thị camera của thiết bị này",
         "pick_day": "Chọn ngày",

@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Datum en tijd in beeld"
+      },
+      "name_overlay": {
+        "name": "Cameranaam in beeld"
+      },
       "motion_detection": {
         "name": "Bewegingsdetectie"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Feestdag {number}"
+      },
+      "hold_door": {
+        "name": "Deur openhouden"
+      },
+      "hold_door_numbered": {
+        "name": "Deur {door} openhouden"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Klokafwijking"
+      },
+      "open_streams": {
+        "name": "Open videostreams"
+      },
       "storage_status": {
         "name": "Opslag {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Beeldsnelheid hoofdstream"
+      },
+      "sub_frame_rate": {
+        "name": "Beeldsnelheid substream"
+      },
       "ptz_preset": {
         "name": "PTZ-preset"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Maximale bitrate hoofdstream"
+      },
+      "sub_max_bitrate": {
+        "name": "Maximale bitrate substream"
+      },
+      "door_open_time": {
+        "name": "Openingstijd deur"
+      },
+      "door_open_time_numbered": {
+        "name": "Openingstijd deur {door}"
+      },
+      "talk_volume": {
+        "name": "Gespreksvolume"
+      },
+      "talk_time": {
+        "name": "Maximale gespreksduur"
+      },
+      "max_ring_time": {
+        "name": "Maximale beltijd"
+      },
+      "motion_sensitivity": {
+        "name": "Bewegingsgevoeligheid"
+      },
       "day_night_sensitivity": {
         "name": "Dag/nachtgevoeligheid"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Kies een camera.",
         "cameras_top": "Camera's boven de video",
         "cameras_left": "Camera's naast de video",
+        "all_cameras": "Alle camera's",
+        "wall_size": "Camera's tegelijk",
+        "previous_cameras": "Vorige camera's",
+        "next_cameras": "Volgende camera's",
+        "no_recording_now": "Geen opname op dit tijdstip.",
+        "hevc_wall": "Deze browser kan deze H.265-opname niet afspelen. Open de camera om de opname geconverteerd te bekijken.",
         "all_devices": "Alle apparaten",
         "device_filter": "Camera's van dit apparaat tonen",
         "pick_day": "Kies een dag",

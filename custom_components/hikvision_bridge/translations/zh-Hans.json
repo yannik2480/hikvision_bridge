@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "画面中的日期和时间"
+      },
+      "name_overlay": {
+        "name": "画面中的摄像机名称"
+      },
       "motion_detection": {
         "name": "移动侦测"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "节假日 {number}"
+      },
+      "hold_door": {
+        "name": "保持门常开"
+      },
+      "hold_door_numbered": {
+        "name": "保持门 {door} 常开"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "时钟偏差"
+      },
+      "open_streams": {
+        "name": "打开的视频流"
+      },
       "storage_status": {
         "name": "存储 {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "主码流帧率"
+      },
+      "sub_frame_rate": {
+        "name": "子码流帧率"
+      },
       "ptz_preset": {
         "name": "PTZ 预置点"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "主码流最大码率"
+      },
+      "sub_max_bitrate": {
+        "name": "子码流最大码率"
+      },
+      "door_open_time": {
+        "name": "开门时长"
+      },
+      "door_open_time_numbered": {
+        "name": "门 {door} 开门时长"
+      },
+      "talk_volume": {
+        "name": "通话音量"
+      },
+      "talk_time": {
+        "name": "最长通话时间"
+      },
+      "max_ring_time": {
+        "name": "最长响铃时间"
+      },
+      "motion_sensitivity": {
+        "name": "移动侦测灵敏度"
+      },
       "day_night_sensitivity": {
         "name": "日夜切换灵敏度"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "请选择摄像机。",
         "cameras_top": "摄像机显示在视频上方",
         "cameras_left": "摄像机显示在视频旁边",
+        "all_cameras": "所有摄像机",
+        "wall_size": "同时显示的摄像机",
+        "previous_cameras": "上一组摄像机",
+        "next_cameras": "下一组摄像机",
+        "no_recording_now": "此时间没有录像。",
+        "hevc_wall": "此浏览器无法播放该 H.265 录像。请打开该摄像机观看转换后的录像。",
         "all_devices": "所有设备",
         "device_filter": "显示此设备的摄像机",
         "pick_day": "选择日期",

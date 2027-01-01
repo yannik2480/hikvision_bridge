@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Dato og tid i bildet"
+      },
+      "name_overlay": {
+        "name": "Kameranavn i bildet"
+      },
       "motion_detection": {
         "name": "Bevegelsesdeteksjon"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Helligdag {number}"
+      },
+      "hold_door": {
+        "name": "Hold døren åpen"
+      },
+      "hold_door_numbered": {
+        "name": "Hold dør {door} åpen"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Klokkeavvik"
+      },
+      "open_streams": {
+        "name": "Åpne videostrømmer"
+      },
       "storage_status": {
         "name": "Lagring {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Bildefrekvens for hovedstrøm"
+      },
+      "sub_frame_rate": {
+        "name": "Bildefrekvens for understrøm"
+      },
       "ptz_preset": {
         "name": "PTZ-forhåndsinnstilling"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Maks. bitrate for hovedstrøm"
+      },
+      "sub_max_bitrate": {
+        "name": "Maks. bitrate for understrøm"
+      },
+      "door_open_time": {
+        "name": "Døråpningstid"
+      },
+      "door_open_time_numbered": {
+        "name": "Åpningstid for dør {door}"
+      },
+      "talk_volume": {
+        "name": "Samtalevolum"
+      },
+      "talk_time": {
+        "name": "Maks. samtaletid"
+      },
+      "max_ring_time": {
+        "name": "Maks. ringetid"
+      },
+      "motion_sensitivity": {
+        "name": "Bevegelsesfølsomhet"
+      },
       "day_night_sensitivity": {
         "name": "Dag/natt-følsomhet"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Velg et kamera.",
         "cameras_top": "Kameraer over videoen",
         "cameras_left": "Kameraer ved siden av videoen",
+        "all_cameras": "Alle kameraer",
+        "wall_size": "Kameraer samtidig",
+        "previous_cameras": "Forrige kameraer",
+        "next_cameras": "Neste kameraer",
+        "no_recording_now": "Ingen opptak på dette tidspunktet.",
+        "hevc_wall": "Denne nettleseren kan ikke spille av dette H.265-opptaket. Åpne kameraet for å se det konvertert.",
         "all_devices": "Alle enheter",
         "device_filter": "Vis kameraene til denne enheten",
         "pick_day": "Velg en dag",

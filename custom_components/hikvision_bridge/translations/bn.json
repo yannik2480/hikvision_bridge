@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "ছবিতে তারিখ ও সময়"
+      },
+      "name_overlay": {
+        "name": "ছবিতে ক্যামেরার নাম"
+      },
       "motion_detection": {
         "name": "গতি শনাক্তকরণ"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "ছুটির দিন {number}"
+      },
+      "hold_door": {
+        "name": "দরজা খোলা রাখুন"
+      },
+      "hold_door_numbered": {
+        "name": "দরজা {door} খোলা রাখুন"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "ঘড়ির বিচ্যুতি"
+      },
+      "open_streams": {
+        "name": "খোলা ভিডিও স্ট্রিম"
+      },
       "storage_status": {
         "name": "স্টোরেজ {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "প্রধান স্ট্রিমের ফ্রেম রেট"
+      },
+      "sub_frame_rate": {
+        "name": "সাব স্ট্রিমের ফ্রেম রেট"
+      },
       "ptz_preset": {
         "name": "PTZ প্রিসেট"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "প্রধান স্ট্রিমের সর্বোচ্চ বিটরেট"
+      },
+      "sub_max_bitrate": {
+        "name": "সাব স্ট্রিমের সর্বোচ্চ বিটরেট"
+      },
+      "door_open_time": {
+        "name": "দরজা খোলা থাকার সময়"
+      },
+      "door_open_time_numbered": {
+        "name": "দরজা {door} খোলা থাকার সময়"
+      },
+      "talk_volume": {
+        "name": "কলের ভলিউম"
+      },
+      "talk_time": {
+        "name": "কলের সর্বোচ্চ সময়"
+      },
+      "max_ring_time": {
+        "name": "রিং হওয়ার সর্বোচ্চ সময়"
+      },
+      "motion_sensitivity": {
+        "name": "গতি সংবেদনশীলতা"
+      },
       "day_night_sensitivity": {
         "name": "দিন/রাত সংবেদনশীলতা"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "একটি ক্যামেরা বেছে নিন।",
         "cameras_top": "ক্যামেরা ভিডিওর উপরে",
         "cameras_left": "ক্যামেরা ভিডিওর পাশে",
+        "all_cameras": "সব ক্যামেরা",
+        "wall_size": "একসঙ্গে ক্যামেরা",
+        "previous_cameras": "আগের ক্যামেরা",
+        "next_cameras": "পরের ক্যামেরা",
+        "no_recording_now": "এই সময়ে কোনো রেকর্ডিং নেই।",
+        "hevc_wall": "এই ব্রাউজার এই H.265 রেকর্ডিং চালাতে পারে না। রূপান্তরিত অবস্থায় দেখতে ক্যামেরাটি খুলুন।",
         "all_devices": "সব ডিভাইস",
         "device_filter": "যে ডিভাইসের ক্যামেরা দেখানো হবে",
         "pick_day": "দিন বেছে নিন",

@@ -1,15 +1,18 @@
-"""Switches: detections per channel, alarm outputs, input arming and schedule holidays."""
+"""Switches: detections per channel, alarm outputs, input arming, holidays and held doors."""
 
 from __future__ import annotations
 
 import re
 from typing import Any
 
+from aiohikvision.isapi.wire.scrub import scrubbed_logger
 from aiohikvision.models.detections import Detection
 from aiohikvision.models.io import Port, PortKind
 from aiohikvision.models.system import Holiday
 from aiohikvision.parsers.vocabulary import Kind
 from aiohikvision.services.detections import Detections
+from aiohikvision.services.intercom.access_log import DoorMode
+from aiohikvision.services.intercom.door_mode import hold_door_open
 from aiohikvision.services.io import IO
 from aiohikvision.services.privacy import Privacy
 from aiohikvision.services.system import System
@@ -31,6 +34,8 @@ from .entity import (
 from .runtime.bridge import DeviceBridge
 from .runtime.faults import BridgeFault, write_error
 from .runtime.profile import IoPort
+
+_LOGGER = scrubbed_logger(__name__)
 
 PARALLEL_UPDATES = 1
 
@@ -62,6 +67,7 @@ async def async_setup_entry(
         for port_id in channel.armable_inputs
     )
     entities.extend(HolidaySwitch(bridge, holiday) for holiday in profile.holidays)
+    entities.extend(HoldDoorSwitch(bridge, door_no) for door_no in profile.hold_doors)
     add_entities(bridge, async_add_entities, entities)
     # Lock relays of a door station listed as outputs by earlier versions (#109).
     drop_entities(
@@ -268,6 +274,53 @@ class HolidaySwitch(PolledEntity, SwitchEntity):
             raise write_error(err) from err
         self.coordinator.data.holidays[self._holiday_id] = on
         self.async_write_ha_state()
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._apply(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._apply(False)
+
+
+class HoldDoorSwitch(PolledEntity, SwitchEntity):
+    """Holds a door of a door station open: unlocked until it is switched off again.
+
+    Starts disabled, and is a configuration entity so that switching a whole area or a voice
+    assistant does not unlock the door by accident.
+    """
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_entity_registry_enabled_default = False
+
+    def __init__(self, bridge: DeviceBridge, door_no: int) -> None:
+        super().__init__(bridge, None, f"hold_door_{door_no}")
+        self._door_no = door_no
+        if bridge.profile.intercom and len(bridge.profile.intercom.doors) > 1:
+            self._attr_translation_key = "hold_door_numbered"
+            self._attr_translation_placeholders = {"door": str(door_no)}
+        else:
+            self._attr_translation_key = "hold_door"
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.bridge.followed_doors.add(self._door_no)
+        self.async_on_remove(lambda: self.bridge.followed_doors.discard(self._door_no))
+
+    @property
+    def is_on(self) -> bool | None:
+        mode = self.coordinator.data.door_modes.get(self._door_no)
+        return None if mode is None else mode is DoorMode.ALWAYS_OPEN
+
+    async def _apply(self, held: bool) -> None:
+        try:
+            await hold_door_open(self.bridge.link, self._door_no, held=held)
+        except BridgeFault as err:
+            raise write_error(err) from err
+        try:
+            # Show what the door does, not what was asked of it; the poll follows a late change.
+            await self.bridge.async_read_doors()
+        except BridgeFault as err:
+            _LOGGER.debug("Door mode not read back: %s", type(err).__name__)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self._apply(True)

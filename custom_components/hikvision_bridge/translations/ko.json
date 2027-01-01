@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "화면의 날짜 및 시간"
+      },
+      "name_overlay": {
+        "name": "화면의 카메라 이름"
+      },
       "motion_detection": {
         "name": "동작 감지"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "휴일 {number}"
+      },
+      "hold_door": {
+        "name": "문 열림 유지"
+      },
+      "hold_door_numbered": {
+        "name": "문 {door} 열림 유지"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "시계 편차"
+      },
+      "open_streams": {
+        "name": "열린 비디오 스트림"
+      },
       "storage_status": {
         "name": "저장소 {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "메인 스트림 프레임 속도"
+      },
+      "sub_frame_rate": {
+        "name": "서브 스트림 프레임 속도"
+      },
       "ptz_preset": {
         "name": "PTZ 프리셋"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "메인 스트림 최대 비트레이트"
+      },
+      "sub_max_bitrate": {
+        "name": "서브 스트림 최대 비트레이트"
+      },
+      "door_open_time": {
+        "name": "문 열림 시간"
+      },
+      "door_open_time_numbered": {
+        "name": "문 {door} 열림 시간"
+      },
+      "talk_volume": {
+        "name": "통화 음량"
+      },
+      "talk_time": {
+        "name": "최대 통화 시간"
+      },
+      "max_ring_time": {
+        "name": "최대 벨 울림 시간"
+      },
+      "motion_sensitivity": {
+        "name": "움직임 감도"
+      },
       "day_night_sensitivity": {
         "name": "주간/야간 감도"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "카메라를 선택하세요.",
         "cameras_top": "카메라를 동영상 위에 표시",
         "cameras_left": "카메라를 동영상 옆에 표시",
+        "all_cameras": "모든 카메라",
+        "wall_size": "동시에 표시할 카메라",
+        "previous_cameras": "이전 카메라",
+        "next_cameras": "다음 카메라",
+        "no_recording_now": "이 시간의 녹화가 없습니다.",
+        "hevc_wall": "이 브라우저는 이 H.265 녹화를 재생할 수 없습니다. 카메라를 열면 변환하여 볼 수 있습니다.",
         "all_devices": "모든 장치",
         "device_filter": "이 장치의 카메라 표시",
         "pick_day": "날짜 선택",

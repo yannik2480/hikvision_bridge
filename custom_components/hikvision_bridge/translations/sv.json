@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Datum och tid i bilden"
+      },
+      "name_overlay": {
+        "name": "Kameranamn i bilden"
+      },
       "motion_detection": {
         "name": "Rörelsedetektering"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Helgdag {number}"
+      },
+      "hold_door": {
+        "name": "Håll dörren öppen"
+      },
+      "hold_door_numbered": {
+        "name": "Håll dörr {door} öppen"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Klockavvikelse"
+      },
+      "open_streams": {
+        "name": "Öppna videoströmmar"
+      },
       "storage_status": {
         "name": "Lagring {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Bildfrekvens huvudström"
+      },
+      "sub_frame_rate": {
+        "name": "Bildfrekvens underström"
+      },
       "ptz_preset": {
         "name": "PTZ-förinställning"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Max bithastighet huvudström"
+      },
+      "sub_max_bitrate": {
+        "name": "Max bithastighet underström"
+      },
+      "door_open_time": {
+        "name": "Dörröppningstid"
+      },
+      "door_open_time_numbered": {
+        "name": "Öppningstid dörr {door}"
+      },
+      "talk_volume": {
+        "name": "Samtalsvolym"
+      },
+      "talk_time": {
+        "name": "Längsta samtalstid"
+      },
+      "max_ring_time": {
+        "name": "Längsta ringtid"
+      },
+      "motion_sensitivity": {
+        "name": "Rörelsekänslighet"
+      },
       "day_night_sensitivity": {
         "name": "Dag/natt-känslighet"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Välj en kamera.",
         "cameras_top": "Kameror ovanför videon",
         "cameras_left": "Kameror bredvid videon",
+        "all_cameras": "Alla kameror",
+        "wall_size": "Kameror samtidigt",
+        "previous_cameras": "Föregående kameror",
+        "next_cameras": "Nästa kameror",
+        "no_recording_now": "Ingen inspelning vid den här tiden.",
+        "hevc_wall": "Den här webbläsaren kan inte spela upp den här H.265-inspelningen. Öppna kameran för att se den konverterad.",
         "all_devices": "Alla enheter",
         "device_filter": "Visa kamerorna för den här enheten",
         "pick_day": "Välj en dag",

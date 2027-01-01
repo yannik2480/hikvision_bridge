@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Tanggal dan waktu di gambar"
+      },
+      "name_overlay": {
+        "name": "Nama kamera di gambar"
+      },
       "motion_detection": {
         "name": "Deteksi gerakan"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Hari libur {number}"
+      },
+      "hold_door": {
+        "name": "Tahan pintu tetap terbuka"
+      },
+      "hold_door_numbered": {
+        "name": "Tahan pintu {door} tetap terbuka"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Deviasi jam"
+      },
+      "open_streams": {
+        "name": "Stream video terbuka"
+      },
       "storage_status": {
         "name": "Penyimpanan {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Laju bingkai stream utama"
+      },
+      "sub_frame_rate": {
+        "name": "Laju bingkai sub stream"
+      },
       "ptz_preset": {
         "name": "Preset PTZ"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Bitrate maksimum stream utama"
+      },
+      "sub_max_bitrate": {
+        "name": "Bitrate maksimum sub stream"
+      },
+      "door_open_time": {
+        "name": "Durasi buka pintu"
+      },
+      "door_open_time_numbered": {
+        "name": "Durasi buka pintu {door}"
+      },
+      "talk_volume": {
+        "name": "Volume panggilan"
+      },
+      "talk_time": {
+        "name": "Durasi panggilan maksimum"
+      },
+      "max_ring_time": {
+        "name": "Durasi dering maksimum"
+      },
+      "motion_sensitivity": {
+        "name": "Sensitivitas gerakan"
+      },
       "day_night_sensitivity": {
         "name": "Sensitivitas siang/malam"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Pilih kamera.",
         "cameras_top": "Kamera di atas video",
         "cameras_left": "Kamera di samping video",
+        "all_cameras": "Semua kamera",
+        "wall_size": "Kamera sekaligus",
+        "previous_cameras": "Kamera sebelumnya",
+        "next_cameras": "Kamera berikutnya",
+        "no_recording_now": "Tidak ada rekaman pada waktu ini.",
+        "hevc_wall": "Browser ini tidak dapat memutar rekaman H.265 ini. Buka kameranya untuk menonton versi yang dikonversi.",
         "all_devices": "Semua perangkat",
         "device_filter": "Tampilkan kamera perangkat ini",
         "pick_day": "Pilih hari",

@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Date et heure dans l'image"
+      },
+      "name_overlay": {
+        "name": "Nom de la caméra dans l'image"
+      },
       "motion_detection": {
         "name": "Détection de mouvement"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Jour férié {number}"
+      },
+      "hold_door": {
+        "name": "Maintenir la porte ouverte"
+      },
+      "hold_door_numbered": {
+        "name": "Maintenir la porte {door} ouverte"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Écart de l'horloge"
+      },
+      "open_streams": {
+        "name": "Flux vidéo ouverts"
+      },
       "storage_status": {
         "name": "Stockage {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Images par seconde du flux principal"
+      },
+      "sub_frame_rate": {
+        "name": "Images par seconde du flux secondaire"
+      },
       "ptz_preset": {
         "name": "Préréglage PTZ"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Débit maximal du flux principal"
+      },
+      "sub_max_bitrate": {
+        "name": "Débit maximal du flux secondaire"
+      },
+      "door_open_time": {
+        "name": "Durée d'ouverture de la porte"
+      },
+      "door_open_time_numbered": {
+        "name": "Durée d'ouverture de la porte {door}"
+      },
+      "talk_volume": {
+        "name": "Volume d'appel"
+      },
+      "talk_time": {
+        "name": "Durée maximale d'appel"
+      },
+      "max_ring_time": {
+        "name": "Durée maximale de sonnerie"
+      },
+      "motion_sensitivity": {
+        "name": "Sensibilité au mouvement"
+      },
       "day_night_sensitivity": {
         "name": "Sensibilité jour/nuit"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Choisissez une caméra.",
         "cameras_top": "Caméras au-dessus de la vidéo",
         "cameras_left": "Caméras à côté de la vidéo",
+        "all_cameras": "Toutes les caméras",
+        "wall_size": "Caméras à la fois",
+        "previous_cameras": "Caméras précédentes",
+        "next_cameras": "Caméras suivantes",
+        "no_recording_now": "Aucun enregistrement à ce moment.",
+        "hevc_wall": "Ce navigateur ne peut pas lire cet enregistrement H.265. Ouvrez la caméra pour le voir converti.",
         "all_devices": "Tous les appareils",
         "device_filter": "Afficher les caméras de cet appareil",
         "pick_day": "Choisir un jour",

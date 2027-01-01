@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "تصویر میں تاریخ اور وقت"
+      },
+      "name_overlay": {
+        "name": "تصویر میں کیمرے کا نام"
+      },
       "motion_detection": {
         "name": "حرکت کی شناخت"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "تعطیل {number}"
+      },
+      "hold_door": {
+        "name": "دروازہ کھلا رکھیں"
+      },
+      "hold_door_numbered": {
+        "name": "دروازہ {door} کھلا رکھیں"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "گھڑی کا انحراف"
+      },
+      "open_streams": {
+        "name": "کھلی ویڈیو اسٹریمز"
+      },
       "storage_status": {
         "name": "اسٹوریج {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "مرکزی اسٹریم کا فریم ریٹ"
+      },
+      "sub_frame_rate": {
+        "name": "ذیلی اسٹریم کا فریم ریٹ"
+      },
       "ptz_preset": {
         "name": "PTZ پری سیٹ"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "مرکزی اسٹریم کا زیادہ سے زیادہ بٹ ریٹ"
+      },
+      "sub_max_bitrate": {
+        "name": "ذیلی اسٹریم کا زیادہ سے زیادہ بٹ ریٹ"
+      },
+      "door_open_time": {
+        "name": "دروازہ کھلنے کا دورانیہ"
+      },
+      "door_open_time_numbered": {
+        "name": "دروازہ {door} کھلنے کا دورانیہ"
+      },
+      "talk_volume": {
+        "name": "کال کی آواز"
+      },
+      "talk_time": {
+        "name": "کال کا زیادہ سے زیادہ دورانیہ"
+      },
+      "max_ring_time": {
+        "name": "گھنٹی کا زیادہ سے زیادہ دورانیہ"
+      },
+      "motion_sensitivity": {
+        "name": "حرکت کی حساسیت"
+      },
       "day_night_sensitivity": {
         "name": "دن/رات حساسیت"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "ایک کیمرا منتخب کریں۔",
         "cameras_top": "کیمرے ویڈیو کے اوپر",
         "cameras_left": "کیمرے ویڈیو کے ساتھ",
+        "all_cameras": "تمام کیمرے",
+        "wall_size": "ایک ساتھ کیمرے",
+        "previous_cameras": "پچھلے کیمرے",
+        "next_cameras": "اگلے کیمرے",
+        "no_recording_now": "اس وقت کوئی ریکارڈنگ نہیں ہے۔",
+        "hevc_wall": "یہ براؤزر یہ H.265 ریکارڈنگ نہیں چلا سکتا۔ اسے تبدیل شدہ شکل میں دیکھنے کے لیے کیمرا کھولیں۔",
         "all_devices": "تمام آلات",
         "device_filter": "اس آلے کے کیمرے دکھائیں",
         "pick_day": "دن منتخب کریں",

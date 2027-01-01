@@ -12,11 +12,19 @@ import time
 from aiohikvision.isapi.wire.feed import frame_from_json, frame_from_xml
 from aiohikvision.isapi.wire.xmlview import parse
 from aiohikvision.parsers.vocabulary import Kind, canonical
+from aiohikvision.services.intercom.access_log import DoorMode
 from aiohttp import web
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import (
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+    EntityCategory,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 import pytest
@@ -216,9 +224,14 @@ async def test_door_station_sets_up_without_its_screen_and_buttons(
         "/ISAPI/VideoIntercom/SubModules?format=json",
         "/ISAPI/System/IO/outputs/capabilities",
         "/ISAPI/System/IO/inputs/capabilities",
-        "/ISAPI/AccessControl/Door/param/1",
     )
-    for path in unused:
+    # Read for their settings, which a failure only leaves out.
+    optional = (
+        "/ISAPI/AccessControl/Door/param/1",
+        "/ISAPI/VideoIntercom/operationTime/capabilities",
+        "/ISAPI/System/Audio/AudioIn/channels/1/capabilities",
+    )
+    for path in (*unused, *optional):
         device.overrides[path] = (503, refused)
     server = await serve(device)
     entry = device_entry(server, device)
@@ -808,6 +821,136 @@ async def test_no_door_contact_without_work_status(hass: HomeAssistant, serve) -
     )
     form = await hass.config_entries.options.async_init(entry.entry_id)
     assert OPT_DOOR_CONTACT_INVERTED not in form["data_schema"].schema
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+HOLD_CAPS = DOOR_CAPS.replace("open,close", "open,close,alwaysOpen,resume")
+HOLD_CAPS_MULTI = DOOR_CAPS_MULTI.replace("open,close", "open,close,alwaysOpen,resume")
+
+
+def _door_status(*doors: int) -> str:
+    """AcsWorkStatus with a mode per door (2 held open, 3 held closed, 4 normal) and no contact."""
+    return json.dumps({"AcsWorkStatus": {"doorStatus": list(doors)}})
+
+
+def _hold_switches(hass: HomeAssistant, entry) -> list[er.RegistryEntry]:
+    return sorted(
+        (
+            item
+            for item in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+            if "_hold_door_" in item.unique_id
+        ),
+        key=lambda item: item.unique_id,
+    )
+
+
+async def _enable(hass: HomeAssistant, entry, item: er.RegistryEntry) -> None:
+    er.async_get(hass).async_update_entity(item.entity_id, disabled_by=None)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+def test_door_modes() -> None:
+    assert door_contacts.parse_modes(_door_status(4, 2, 3, 1)) == {
+        1: DoorMode.NORMAL,
+        2: DoorMode.ALWAYS_OPEN,
+        3: DoorMode.ALWAYS_CLOSED,
+        4: None,
+    }
+    for text in (None, "not json", "[]", '{"AcsWorkStatus": {"magneticStatus": [0]}}'):
+        assert door_contacts.parse_modes(text) == {}
+
+
+async def test_hold_door_open(hass: HomeAssistant, serve) -> None:
+    device, entry = await _door_station(hass, serve, HOLD_CAPS, _door_status(4, 4))
+    (hold,) = _hold_switches(hass, entry)
+    assert hold.translation_key == "hold_door"
+    # It leaves a door unlocked: off until the user wants it, and its status is not polled.
+    assert hold.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert hold.entity_category is EntityCategory.CONFIG
+    device.requests.clear()
+    await entry.runtime_data.async_poll_intercom()
+    assert door_contacts.PATH not in {path for _, path in device.requests}
+
+    await _enable(hass, entry, hold)
+    bridge: DeviceBridge = entry.runtime_data
+    await bridge.async_poll_intercom()
+    await hass.async_block_till_done()
+    assert hass.states.get(hold.entity_id).state == STATE_OFF
+
+    async def call(service: str) -> str:
+        device.writes.clear()
+        await hass.services.async_call(
+            "switch", service, {"entity_id": hold.entity_id}, blocking=True
+        )
+        ((method, path, body),) = device.writes
+        assert (method, path) == ("PUT", "/ISAPI/AccessControl/RemoteControl/door/1")
+        return re.search(r"<cmd>(\w+)</cmd>", body)[1]
+
+    # A door station that takes the command but keeps the door locked is not shown as held.
+    assert await call("turn_on") == "alwaysOpen"
+    assert hass.states.get(hold.entity_id).state == STATE_OFF
+
+    device.documents[door_contacts.PATH] = _door_status(2, 4)
+    assert await call("turn_on") == "alwaysOpen"
+    assert hass.states.get(hold.entity_id).state == STATE_ON
+
+    device.documents[door_contacts.PATH] = _door_status(4, 4)
+    assert await call("turn_off") == "resume"
+    assert hass.states.get(hold.entity_id).state == STATE_OFF
+
+    # Held open at the door station itself, then asleep: followed by the poll.
+    for status, state in ((2, STATE_ON), (1, STATE_UNKNOWN)):
+        device.documents[door_contacts.PATH] = _door_status(status, 4)
+        await bridge.async_poll_intercom()
+        await hass.async_block_till_done()
+        assert hass.states.get(hold.entity_id).state == state
+
+    # Refused: an error, and no change.
+    device.responders["/ISAPI/AccessControl/RemoteControl/door/1"] = lambda _method, _body: (
+        web.Response(status=403)
+    )
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "switch", "turn_on", {"entity_id": hold.entity_id}, blocking=True
+        )
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert bridge.followed_doors == set()
+
+
+async def test_hold_door_open_numbered(hass: HomeAssistant, serve) -> None:
+    device, entry = await _door_station(hass, serve, HOLD_CAPS_MULTI, _door_status(4, 2))
+    _one, two = _hold_switches(hass, entry)
+    assert two.translation_key == "hold_door_numbered"
+    await _enable(hass, entry, two)
+    await entry.runtime_data.async_poll_intercom()
+    await hass.async_block_till_done()
+    assert hass.states.get(two.entity_id).state == STATE_ON
+    device.writes.clear()
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": two.entity_id}, blocking=True
+    )
+    assert device.writes[0][1] == "/ISAPI/AccessControl/RemoteControl/door/2"
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize(
+    ("door_caps", "work_status"),
+    [
+        (DOOR_CAPS, _door_status(4)),
+        # Could be held open, but not brought back.
+        (DOOR_CAPS.replace("open,close", "open,alwaysOpen"), _door_status(4)),
+        # No status that shows whether the door is held.
+        (HOLD_CAPS, None),
+    ],
+)
+async def test_no_hold_door_switch(hass: HomeAssistant, serve, door_caps, work_status) -> None:
+    _device, entry = await _door_station(hass, serve, door_caps, work_status)
+    assert _hold_switches(hass, entry) == []
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
 

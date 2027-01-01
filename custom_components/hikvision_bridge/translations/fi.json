@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Päivämäärä ja aika kuvassa"
+      },
+      "name_overlay": {
+        "name": "Kameran nimi kuvassa"
+      },
       "motion_detection": {
         "name": "Liiketunnistus"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Pyhäpäivä {number}"
+      },
+      "hold_door": {
+        "name": "Pidä ovi auki"
+      },
+      "hold_door_numbered": {
+        "name": "Pidä ovi {door} auki"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Kellon poikkeama"
+      },
+      "open_streams": {
+        "name": "Avoimet videovirrat"
+      },
       "storage_status": {
         "name": "Tallennustila {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Päävirran kuvanopeus"
+      },
+      "sub_frame_rate": {
+        "name": "Alivirran kuvanopeus"
+      },
       "ptz_preset": {
         "name": "PTZ-esiasetus"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Päävirran suurin bittinopeus"
+      },
+      "sub_max_bitrate": {
+        "name": "Alivirran suurin bittinopeus"
+      },
+      "door_open_time": {
+        "name": "Oven aukioloaika"
+      },
+      "door_open_time_numbered": {
+        "name": "Oven {door} aukioloaika"
+      },
+      "talk_volume": {
+        "name": "Puhelun äänenvoimakkuus"
+      },
+      "talk_time": {
+        "name": "Puhelun enimmäiskesto"
+      },
+      "max_ring_time": {
+        "name": "Soiton enimmäiskesto"
+      },
+      "motion_sensitivity": {
+        "name": "Liikkeen herkkyys"
+      },
       "day_night_sensitivity": {
         "name": "Päivä/yö-herkkyys"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Valitse kamera.",
         "cameras_top": "Kamerat videon yläpuolella",
         "cameras_left": "Kamerat videon vieressä",
+        "all_cameras": "Kaikki kamerat",
+        "wall_size": "Kameroita kerralla",
+        "previous_cameras": "Edelliset kamerat",
+        "next_cameras": "Seuraavat kamerat",
+        "no_recording_now": "Ei tallennetta tältä ajalta.",
+        "hevc_wall": "Tämä selain ei voi toistaa tätä H.265-tallennetta. Avaa kamera katsoaksesi sen muunnettuna.",
         "all_devices": "Kaikki laitteet",
         "device_filter": "Näytä tämän laitteen kamerat",
         "pick_day": "Valitse päivä",

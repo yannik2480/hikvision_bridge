@@ -12,7 +12,8 @@ from aiohikvision.models.streaming import Stream
 from aiohikvision.parsers.io import SYSTEM_IO, parse_state, parse_states, port_path
 from aiohikvision.parsers.streaming import parse_streams
 from aiohikvision.parsers.vocabulary import SWITCHABLE, Kind, canonical
-from aiohikvision.services.intercom.capabilities import read_capabilities
+from aiohikvision.services.intercom.capabilities import IntercomCapabilities, read_capabilities
+from aiohikvision.services.intercom.door_mode import HOLD_OPEN, RESUME
 from aiohikvision.services.intercom.talk import read as read_talk
 from aiohikvision.services.linkage import parse_triggers
 from aiohikvision.services.privacy import Privacy
@@ -248,7 +249,7 @@ async def discover(device: Device, *, probe_switches: bool = True) -> DeviceProf
     )
     profile.intercom = await read_capabilities(device.link)
     if profile.intercom and profile.intercom.doors:
-        profile.door_contacts = await _door_contacts(device, profile.intercom.doors)
+        await _read_doors(device, profile, profile.intercom)
         await _hide_silent_ports(device, profile)
         if camera := local.get("1"):
             # A door station logs its camera's motion in the access log, which arrives as
@@ -281,15 +282,25 @@ async def _zero_channel(device: Device) -> bool:
     )
 
 
-async def _door_contacts(device: Device, doors: tuple[int, ...]) -> tuple[int, ...]:
-    """Doors whose contact the door station reports; none where it has no such status."""
+async def _read_doors(
+    device: Device, profile: DeviceProfile, intercom: IntercomCapabilities
+) -> None:
+    """Doors whose contact the door station reports, and those it can hold open.
+
+    Holding open needs both commands, as a door held open stays unlocked until it is brought
+    back, and a status that shows it.
+    """
     try:
-        values = await door_contacts.read(device.link)
+        status = await door_contacts.read(device.link)
     except BridgeFault:
-        return ()
-    if values is None:
-        return ()
-    return tuple(door for door in doors if door <= len(values) and values[door - 1] is not None)
+        return
+    values = door_contacts.parse(status) or ()
+    profile.door_contacts = tuple(
+        door for door in intercom.doors if door <= len(values) and values[door - 1] is not None
+    )
+    if {HOLD_OPEN, RESUME} <= set(intercom.door_commands):
+        modes = door_contacts.parse_modes(status)
+        profile.hold_doors = tuple(door for door in intercom.doors if door in modes)
 
 
 async def _hide_silent_ports(device: Device, profile: DeviceProfile) -> None:

@@ -49,6 +49,10 @@ async def async_setup_entry(
         entities.append(Reboots(bridge, channel_id))
         if channel_id is None and profile.shape.records:
             entities.append(MemoryUse(bridge, channel_id))
+    if profile.clock:
+        entities.append(ClockDeviation(bridge))
+    if profile.sessions:
+        entities.append(OpenStreams(bridge))
     entities.append(NetworkAddress(bridge, None))
     if identity.uses_channel_devices(profile):
         entities.extend(
@@ -278,6 +282,41 @@ class Reboots(_HealthBase):
         if health is None or health.reboots_timestamp is None:
             return None
         return {"reported_timestamp": health.reboots_timestamp.isoformat()}
+
+
+class _GaugeBase(PolledEntity, SensorEntity):
+    """A number the device tells about itself; only asked for while the sensor is in use."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    feature: str
+
+    def __init__(self, bridge: DeviceBridge) -> None:
+        super().__init__(bridge, None, self.feature)
+        self._attr_translation_key = self.feature
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.feature in self.coordinator.data.gauges
+
+    @property
+    def native_value(self) -> int | None:
+        return self.coordinator.data.gauges.get(self.feature)
+
+
+class ClockDeviation(_GaugeBase):
+    """How far the device's clock is ahead of Home Assistant's (behind when negative)."""
+
+    feature = "clock_deviation"
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.SECONDS
+
+
+class OpenStreams(_GaugeBase):
+    """How many clients stream video from the device; it only takes a limited number."""
+
+    feature = "open_streams"
 
 
 class NetworkAddress(PolledEntity, SensorEntity):

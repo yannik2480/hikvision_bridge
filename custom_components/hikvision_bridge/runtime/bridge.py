@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -19,7 +20,7 @@ from aiohikvision.parsers.media import wall_offset
 from aiohikvision.parsers.system import TIME as SYSTEM_TIME
 from aiohikvision.parsers.vocabulary import Kind
 from aiohikvision.services.detections import Detections
-from aiohikvision.services.health import read_recording, read_status
+from aiohikvision.services.health import read_recording, read_session_count, read_status
 from aiohikvision.services.intercom.access_log import AccessLog
 from aiohikvision.services.intercom.capabilities import read_call_status
 from aiohikvision.services.io import IO
@@ -69,6 +70,8 @@ from . import (
     raw_events,
     recordings,
 )
+from .channel_settings import ADDED
+from .device_settings import door_station_settings, stream_settings
 from .faults import BridgeFault
 from .hookin import webhook_wanted
 from .live import LiveRelay
@@ -229,6 +232,8 @@ class DeviceBridge:
     _unsubs: list[CALLBACK_TYPE] = field(default_factory=list)
     _last_audit: datetime | None = None
     _intercom_busy: bool = field(default=False, init=False)
+    # Doors whose hold open switch is in use: only then is their mode asked for.
+    followed_doors: set[int] = field(default_factory=set, init=False)
     access_log: AccessLog | None = field(default=None, init=False)
     _access_log_busy: bool = field(default=False, init=False)
     _access_log_unsub: CALLBACK_TYPE | None = field(default=None, init=False)
@@ -262,6 +267,15 @@ class DeviceBridge:
         """Whether settings of the camera itself are reachable for this channel."""
         direct = self.routes.get(channel_id)
         return (direct is not None and direct.healthy) or not self.profile.shape.records
+
+    def setting_route(self, channel_id: str | None) -> tuple[IsapiLink, str] | None:
+        """Where the settings of a camera or of the device are; None while out of reach.
+
+        A recorder is never asked in place of its camera: it would answer for itself.
+        """
+        if channel_id is None:
+            return self.link, "1"
+        return self.route(channel_id) if self.reaches_camera(channel_id) else None
 
     def channel_address(self, channel_id: str | None) -> str | None:
         """Network address of the camera of a channel (or of the device itself)."""
@@ -339,6 +353,9 @@ class DeviceBridge:
         armed = await IO(self.link).armed() or {}
         profile.armable_inputs = tuple(p for p in armed if p in profile.inputs)
         profile.holidays = await self._read_holidays()
+        clock = await self._optional(System(self.link).clock())
+        profile.clock = clock is not None and clock.local_time is not None
+        profile.sessions = await self._optional(read_session_count(self.link)) is not None
         for channel in profile.channels.values():
             if channel.online is False:
                 continue
@@ -357,6 +374,17 @@ class DeviceBridge:
                             key: ImageCapability.from_library(capability, specs[key])
                             for key, capability in capabilities.items()
                         }
+                    )
+                if reaches_camera:
+                    found.update(await self._added_settings(link, remote))
+                    profile.settings.extend(
+                        await stream_settings(
+                            link,
+                            self._optional,
+                            channel_id,
+                            remote,
+                            {stream.rank for stream in channel.streams},
+                        )
                     )
                 channel.image = found
                 channel.strobe_trigger = reaches_camera and any(
@@ -393,6 +421,38 @@ class DeviceBridge:
                 self.report_channel_fault(channel_id, err)
             except BridgeFault as err:
                 _LOGGER.debug("Channel capabilities incomplete: %s", type(err).__name__)
+
+        if profile.intercom is not None:
+            profile.settings.extend(
+                await door_station_settings(
+                    self.link,
+                    self._optional,
+                    profile.intercom.doors,
+                    volumes=not any(
+                        "speaker_volume" in channel.image for channel in profile.channels.values()
+                    ),
+                )
+            )
+
+    async def _optional[T](self, read: Awaitable[T]) -> T | None:
+        """A read the setup can do without: None where it fails; refused logins raise."""
+        try:
+            return await read
+        except (BadCredentials, LockedOut):
+            raise
+        except BridgeFault as err:
+            _LOGGER.debug("Optional resource unreadable: %s", type(err).__name__)
+            return None
+
+    async def _added_settings(self, link: IsapiLink, remote: str) -> dict[str, ImageCapability]:
+        """The settings of channel_settings.ADDED; one that fails does not cost the others."""
+        found = {}
+        for source in ADDED.values():
+            capabilities = await self._optional(source.read_capabilities(link, remote)) or {}
+            for spec in source.settings:
+                if spec.key in capabilities:
+                    found[spec.key] = ImageCapability.from_library(capabilities[spec.key], spec)
+        return found
 
     async def _read_holidays(self) -> tuple[Holiday, ...]:
         """The holidays of the device's schedules; none where it has none or refuses them."""
@@ -565,7 +625,9 @@ class DeviceBridge:
 
     def schedule_intercom_poll(self) -> None:
         caps = self.profile.intercom
-        if caps is None or not (caps.has_call_status or self.profile.door_contacts):
+        if caps is None or not (
+            caps.has_call_status or self.profile.door_contacts or self.profile.hold_doors
+        ):
             return
         self.entry.async_create_task(self.hass, self.async_poll_intercom(), "intercom_poll")
         unsubscribe = async_track_time_interval(
@@ -588,8 +650,8 @@ class DeviceBridge:
             caps = self.profile.intercom
             if caps is not None and caps.has_call_status:
                 await self._poll_call_status()
-            if self.profile.door_contacts:
-                await self._poll_door_contacts()
+            if self.profile.door_contacts or self.followed_doors:
+                await self.async_read_doors()
         except (BadCredentials, LockedOut) as err:
             if isinstance(err, LockedOut):
                 self.report_lockout(err)
@@ -611,11 +673,16 @@ class DeviceBridge:
             new_data = replace(self.refresher.data, call_status=status)
             self.refresher.async_set_updated_data(new_data)
 
-    async def _poll_door_contacts(self) -> None:
-        values = await door_contacts.read(self.link)
-        if self.refresher.data is not None and self.refresher.data.door_contacts != values:
+    async def async_read_doors(self) -> None:
+        """Read the contact and the mode of the doors; one request answers both."""
+        status = await door_contacts.read(self.link)
+        data = self.refresher.data
+        if data is None:
+            return
+        contacts, modes = door_contacts.parse(status), door_contacts.parse_modes(status)
+        if (data.door_contacts, data.door_modes) != (contacts, modes):
             self.refresher.async_set_updated_data(
-                replace(self.refresher.data, door_contacts=values)
+                replace(data, door_contacts=contacts, door_modes=modes)
             )
 
     def schedule_access_log(self) -> None:

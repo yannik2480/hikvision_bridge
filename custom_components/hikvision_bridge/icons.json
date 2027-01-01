@@ -26,6 +26,16 @@
     "switch": {
       "holiday": { "default": "mdi:calendar-star" },
       "holiday_numbered": { "default": "mdi:calendar-star" },
+      "hold_door": {
+        "default": "mdi:door-closed-lock",
+        "state": { "on": "mdi:door-open" }
+      },
+      "hold_door_numbered": {
+        "default": "mdi:door-closed-lock",
+        "state": { "on": "mdi:door-open" }
+      },
+      "date_overlay": { "default": "mdi:calendar-clock" },
+      "name_overlay": { "default": "mdi:format-text" },
       "park_action": { "default": "mdi:parking" },
       "motion_detection": { "default": "mdi:motion-sensor" },
       "line_crossing_detection": { "default": "mdi:vector-line" },
@@ -56,6 +66,8 @@
       "cpu_load": { "default": "mdi:cpu-64-bit" },
       "memory_use": { "default": "mdi:memory" },
       "reboots": { "default": "mdi:restart-alert" },
+      "clock_deviation": { "default": "mdi:clock-alert-outline" },
+      "open_streams": { "default": "mdi:video-wireless-outline" },
       "network_address": { "default": "mdi:ip-network-outline" },
       "license_plate": { "default": "mdi:card-text-outline" },
       "call_status": { "default": "mdi:phone-in-talk" }
@@ -87,6 +99,8 @@
       "doorbell": { "default": "mdi:doorbell-video" }
     },
     "select": {
+      "main_frame_rate": { "default": "mdi:filmstrip" },
+      "sub_frame_rate": { "default": "mdi:filmstrip" },
       "ptz_preset": { "default": "mdi:map-marker-radius-outline" },
       "day_night": { "default": "mdi:theme-light-dark" },
       "supplement_light": { "default": "mdi:lightbulb-on-outline" },
@@ -112,6 +126,14 @@
       "white_light_brightness": { "default": "mdi:lightbulb-on" },
       "ir_light_brightness": { "default": "mdi:lightbulb-night" },
       "white_light_duration": { "default": "mdi:timer-outline" },
+      "main_max_bitrate": { "default": "mdi:speedometer" },
+      "sub_max_bitrate": { "default": "mdi:speedometer" },
+      "door_open_time": { "default": "mdi:timer-lock-open-outline" },
+      "door_open_time_numbered": { "default": "mdi:timer-lock-open-outline" },
+      "talk_volume": { "default": "mdi:phone-in-talk" },
+      "talk_time": { "default": "mdi:phone-clock" },
+      "max_ring_time": { "default": "mdi:bell-ring-outline" },
+      "motion_sensitivity": { "default": "mdi:motion-sensor" },
       "brightness": { "default": "mdi:brightness-6" },
       "contrast": { "default": "mdi:contrast-box" },
       "saturation": { "default": "mdi:palette" },

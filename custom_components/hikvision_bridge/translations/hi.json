@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "चित्र में दिनांक और समय"
+      },
+      "name_overlay": {
+        "name": "चित्र में कैमरे का नाम"
+      },
       "motion_detection": {
         "name": "गति पहचान"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "छुट्टी {number}"
+      },
+      "hold_door": {
+        "name": "दरवाज़ा खुला रखें"
+      },
+      "hold_door_numbered": {
+        "name": "दरवाज़ा {door} खुला रखें"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "घड़ी का विचलन"
+      },
+      "open_streams": {
+        "name": "खुली वीडियो स्ट्रीम"
+      },
       "storage_status": {
         "name": "स्टोरेज {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "मुख्य स्ट्रीम की फ़्रेम दर"
+      },
+      "sub_frame_rate": {
+        "name": "सब स्ट्रीम की फ़्रेम दर"
+      },
       "ptz_preset": {
         "name": "PTZ प्रीसेट"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "मुख्य स्ट्रीम की अधिकतम बिटरेट"
+      },
+      "sub_max_bitrate": {
+        "name": "सब स्ट्रीम की अधिकतम बिटरेट"
+      },
+      "door_open_time": {
+        "name": "दरवाज़ा खुलने की अवधि"
+      },
+      "door_open_time_numbered": {
+        "name": "दरवाज़ा {door} खुलने की अवधि"
+      },
+      "talk_volume": {
+        "name": "कॉल वॉल्यूम"
+      },
+      "talk_time": {
+        "name": "कॉल की अधिकतम अवधि"
+      },
+      "max_ring_time": {
+        "name": "घंटी की अधिकतम अवधि"
+      },
+      "motion_sensitivity": {
+        "name": "गति संवेदनशीलता"
+      },
       "day_night_sensitivity": {
         "name": "दिन/रात संवेदनशीलता"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "एक कैमरा चुनें।",
         "cameras_top": "कैमरे वीडियो के ऊपर",
         "cameras_left": "कैमरे वीडियो के बगल में",
+        "all_cameras": "सभी कैमरे",
+        "wall_size": "एक साथ कैमरे",
+        "previous_cameras": "पिछले कैमरे",
+        "next_cameras": "अगले कैमरे",
+        "no_recording_now": "इस समय कोई रिकॉर्डिंग नहीं है।",
+        "hevc_wall": "यह ब्राउज़र यह H.265 रिकॉर्डिंग नहीं चला सकता। इसे परिवर्तित रूप में देखने के लिए कैमरा खोलें।",
         "all_devices": "सभी डिवाइस",
         "device_filter": "इस डिवाइस के कैमरे दिखाएं",
         "pick_day": "दिन चुनें",

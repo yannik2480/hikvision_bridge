@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Data i godzina na obrazie"
+      },
+      "name_overlay": {
+        "name": "Nazwa kamery na obrazie"
+      },
       "motion_detection": {
         "name": "Wykrywanie ruchu"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Święto {number}"
+      },
+      "hold_door": {
+        "name": "Utrzymuj drzwi otwarte"
+      },
+      "hold_door_numbered": {
+        "name": "Utrzymuj drzwi {door} otwarte"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Odchylenie zegara"
+      },
+      "open_streams": {
+        "name": "Otwarte strumienie wideo"
+      },
       "storage_status": {
         "name": "Pamięć {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Liczba klatek strumienia głównego"
+      },
+      "sub_frame_rate": {
+        "name": "Liczba klatek strumienia pomocniczego"
+      },
       "ptz_preset": {
         "name": "Preset PTZ"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Maks. przepływność strumienia głównego"
+      },
+      "sub_max_bitrate": {
+        "name": "Maks. przepływność strumienia pomocniczego"
+      },
+      "door_open_time": {
+        "name": "Czas otwarcia drzwi"
+      },
+      "door_open_time_numbered": {
+        "name": "Czas otwarcia drzwi {door}"
+      },
+      "talk_volume": {
+        "name": "Głośność rozmowy"
+      },
+      "talk_time": {
+        "name": "Maks. czas rozmowy"
+      },
+      "max_ring_time": {
+        "name": "Maks. czas dzwonienia"
+      },
+      "motion_sensitivity": {
+        "name": "Czułość ruchu"
+      },
       "day_night_sensitivity": {
         "name": "Czułość dzień/noc"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Wybierz kamerę.",
         "cameras_top": "Kamery nad wideo",
         "cameras_left": "Kamery obok wideo",
+        "all_cameras": "Wszystkie kamery",
+        "wall_size": "Kamery jednocześnie",
+        "previous_cameras": "Poprzednie kamery",
+        "next_cameras": "Następne kamery",
+        "no_recording_now": "Brak nagrania w tym czasie.",
+        "hevc_wall": "Ta przeglądarka nie może odtworzyć tego nagrania H.265. Otwórz kamerę, aby obejrzeć je po konwersji.",
         "all_devices": "Wszystkie urządzenia",
         "device_filter": "Pokaż kamery tego urządzenia",
         "pick_day": "Wybierz dzień",

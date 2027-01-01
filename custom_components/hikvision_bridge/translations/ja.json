@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "映像内の日時"
+      },
+      "name_overlay": {
+        "name": "映像内のカメラ名"
+      },
       "motion_detection": {
         "name": "動体検知"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "休日 {number}"
+      },
+      "hold_door": {
+        "name": "ドアを開放状態に保持"
+      },
+      "hold_door_numbered": {
+        "name": "ドア {door} を開放状態に保持"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "時計のずれ"
+      },
+      "open_streams": {
+        "name": "開いている映像ストリーム"
+      },
       "storage_status": {
         "name": "ストレージ {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "メインストリームのフレームレート"
+      },
+      "sub_frame_rate": {
+        "name": "サブストリームのフレームレート"
+      },
       "ptz_preset": {
         "name": "PTZ プリセット"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "メインストリームの最大ビットレート"
+      },
+      "sub_max_bitrate": {
+        "name": "サブストリームの最大ビットレート"
+      },
+      "door_open_time": {
+        "name": "ドアの解錠時間"
+      },
+      "door_open_time_numbered": {
+        "name": "ドア {door} の解錠時間"
+      },
+      "talk_volume": {
+        "name": "通話音量"
+      },
+      "talk_time": {
+        "name": "最大通話時間"
+      },
+      "max_ring_time": {
+        "name": "最大呼び出し時間"
+      },
+      "motion_sensitivity": {
+        "name": "動体検知の感度"
+      },
       "day_night_sensitivity": {
         "name": "昼夜切替感度"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "カメラを選択してください。",
         "cameras_top": "カメラを動画の上に表示",
         "cameras_left": "カメラを動画の横に表示",
+        "all_cameras": "すべてのカメラ",
+        "wall_size": "同時に表示するカメラ",
+        "previous_cameras": "前のカメラ",
+        "next_cameras": "次のカメラ",
+        "no_recording_now": "この時刻の録画はありません。",
+        "hevc_wall": "このブラウザーではこの H.265 録画を再生できません。カメラを開くと変換して再生します。",
         "all_devices": "すべてのデバイス",
         "device_filter": "このデバイスのカメラを表示",
         "pick_day": "日を選択",

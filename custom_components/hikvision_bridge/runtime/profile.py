@@ -15,6 +15,8 @@ if TYPE_CHECKING:
     from aiohikvision.services.intercom.capabilities import IntercomCapabilities
     from aiohikvision.services.intercom.talk import TalkChannel
 
+    from .device_settings import DeviceSetting
+
 
 class DeviceShape(StrEnum):
     CAMERA = "camera"
@@ -240,11 +242,18 @@ class DeviceProfile:
     intercom: IntercomCapabilities | None = None
     # Doors of a door station whose contact (open or closed) the device reports (#105).
     door_contacts: tuple[int, ...] = ()
+    # Doors of a door station that can be held open, and that say whether they are.
+    hold_doors: tuple[int, ...] = ()
     # Ports a door station lists but serves no state for; left out as entities (#109).
     silent_ports: list[BridgePort] = field(default_factory=list)
     talk: TalkChannel | None = None
     # The recorder's zero channel, its cameras in one picture, is switched on (#119).
     zero_channel: bool = False
+    # Settings of streams, doors, volumes and calls (runtime/device_settings.py).
+    settings: list[DeviceSetting] = field(default_factory=list)
+    # It tells its time with the offset from UTC, and how many clients stream from it.
+    clock: bool = False
+    sessions: bool = False
     # Holidays of the device's recording and arming schedules (System/Holidays).
     holidays: tuple[Holiday, ...] = ()
 

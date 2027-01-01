@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Dátum és idő a képen"
+      },
+      "name_overlay": {
+        "name": "Kamera neve a képen"
+      },
       "motion_detection": {
         "name": "Mozgásérzékelés"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Ünnepnap {number}"
+      },
+      "hold_door": {
+        "name": "Ajtó nyitva tartása"
+      },
+      "hold_door_numbered": {
+        "name": "{door}. ajtó nyitva tartása"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Óra eltérése"
+      },
+      "open_streams": {
+        "name": "Nyitott videostreamek"
+      },
       "storage_status": {
         "name": "Tárhely {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Fő stream képkockasebessége"
+      },
+      "sub_frame_rate": {
+        "name": "Alstream képkockasebessége"
+      },
       "ptz_preset": {
         "name": "PTZ előbeállítás"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Fő stream max. bitrátája"
+      },
+      "sub_max_bitrate": {
+        "name": "Alstream max. bitrátája"
+      },
+      "door_open_time": {
+        "name": "Ajtónyitás időtartama"
+      },
+      "door_open_time_numbered": {
+        "name": "{door}. ajtó nyitási időtartama"
+      },
+      "talk_volume": {
+        "name": "Hívás hangereje"
+      },
+      "talk_time": {
+        "name": "Hívás max. időtartama"
+      },
+      "max_ring_time": {
+        "name": "Csengetés max. időtartama"
+      },
+      "motion_sensitivity": {
+        "name": "Mozgásérzékenység"
+      },
       "day_night_sensitivity": {
         "name": "Nappali/éjszakai érzékenység"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Válassz kamerát.",
         "cameras_top": "Kamerák a videó felett",
         "cameras_left": "Kamerák a videó mellett",
+        "all_cameras": "Összes kamera",
+        "wall_size": "Kamerák egyszerre",
+        "previous_cameras": "Előző kamerák",
+        "next_cameras": "Következő kamerák",
+        "no_recording_now": "Ebben az időpontban nincs felvétel.",
+        "hevc_wall": "Ez a böngésző nem tudja lejátszani ezt a H.265 felvételt. Nyissa meg a kamerát az átalakított változathoz.",
         "all_devices": "Minden eszköz",
         "device_filter": "Az eszköz kameráinak megjelenítése",
         "pick_day": "Nap kiválasztása",

@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Ημερομηνία και ώρα στην εικόνα"
+      },
+      "name_overlay": {
+        "name": "Όνομα κάμερας στην εικόνα"
+      },
       "motion_detection": {
         "name": "Ανίχνευση κίνησης"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Αργία {number}"
+      },
+      "hold_door": {
+        "name": "Διατήρηση πόρτας ανοιχτής"
+      },
+      "hold_door_numbered": {
+        "name": "Διατήρηση πόρτας {door} ανοιχτής"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Απόκλιση ρολογιού"
+      },
+      "open_streams": {
+        "name": "Ανοιχτές ροές βίντεο"
+      },
       "storage_status": {
         "name": "Αποθήκευση {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Ρυθμός καρέ κύριας ροής"
+      },
+      "sub_frame_rate": {
+        "name": "Ρυθμός καρέ δευτερεύουσας ροής"
+      },
       "ptz_preset": {
         "name": "Προεπιλογή PTZ"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Μέγιστο bitrate κύριας ροής"
+      },
+      "sub_max_bitrate": {
+        "name": "Μέγιστο bitrate δευτερεύουσας ροής"
+      },
+      "door_open_time": {
+        "name": "Χρόνος ανοίγματος πόρτας"
+      },
+      "door_open_time_numbered": {
+        "name": "Χρόνος ανοίγματος πόρτας {door}"
+      },
+      "talk_volume": {
+        "name": "Ένταση κλήσης"
+      },
+      "talk_time": {
+        "name": "Μέγιστη διάρκεια κλήσης"
+      },
+      "max_ring_time": {
+        "name": "Μέγιστη διάρκεια κουδουνίσματος"
+      },
+      "motion_sensitivity": {
+        "name": "Ευαισθησία κίνησης"
+      },
       "day_night_sensitivity": {
         "name": "Ευαισθησία ημέρας/νύχτας"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Επιλέξτε κάμερα.",
         "cameras_top": "Κάμερες πάνω από το βίντεο",
         "cameras_left": "Κάμερες δίπλα στο βίντεο",
+        "all_cameras": "Όλες οι κάμερες",
+        "wall_size": "Κάμερες ταυτόχρονα",
+        "previous_cameras": "Προηγούμενες κάμερες",
+        "next_cameras": "Επόμενες κάμερες",
+        "no_recording_now": "Δεν υπάρχει εγγραφή αυτή τη στιγμή.",
+        "hevc_wall": "Αυτό το πρόγραμμα περιήγησης δεν μπορεί να αναπαράγει αυτή την εγγραφή H.265. Ανοίξτε την κάμερα για να τη δείτε μετατρεμμένη.",
         "all_devices": "Όλες οι συσκευές",
         "device_filter": "Εμφάνιση καμερών της συσκευής",
         "pick_day": "Επιλογή ημέρας",

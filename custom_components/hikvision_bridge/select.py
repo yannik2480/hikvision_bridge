@@ -10,9 +10,16 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .entity import BridgeEntity, ImageSettingEntity, add_entities, image_entities
+from .entity import (
+    BridgeEntity,
+    DeviceSettingEntity,
+    ImageSettingEntity,
+    add_entities,
+    image_entities,
+)
 from .runtime import ptz_proxy
 from .runtime.bridge import DeviceBridge
+from .runtime.device_settings import DeviceSetting
 from .runtime.faults import BridgeFault, write_error
 from .runtime.profile import ImageCapability
 
@@ -28,6 +35,9 @@ async def async_setup_entry(
         PtzPresetSelect(bridge, channel.channel_id, channel.ptz.presets, proxy=channel.ptz.proxy)
         for channel in bridge.profile.channels.values()
         if channel.ptz is not None and channel.ptz.presets
+    )
+    entities.extend(
+        FrameRateSelect(bridge, s) for s in bridge.profile.settings if s.platform == "select"
     )
     add_entities(bridge, async_add_entities, entities)
 
@@ -64,6 +74,22 @@ class ImageSelect(ImageSettingEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         await self.async_write_value(self._device_option[option])
+
+
+class FrameRateSelect(DeviceSettingEntity, SelectEntity):
+    """Most pictures a second of a stream, among those the camera lists."""
+
+    def __init__(self, bridge: DeviceBridge, setting: DeviceSetting) -> None:
+        super().__init__(bridge, setting)
+        self._attr_options = list(setting.capability.options)
+
+    @property
+    def current_option(self) -> str | None:
+        current = self.current
+        return current.value if current and current.value in self.options else None
+
+    async def async_select_option(self, option: str) -> None:
+        await self.async_write_value(option)
 
 
 class ParkNumberSelect(ImageSettingEntity, SelectEntity):

@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Fecha y hora en la imagen"
+      },
+      "name_overlay": {
+        "name": "Nombre de la cámara en la imagen"
+      },
       "motion_detection": {
         "name": "Detección de movimiento"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Festivo {number}"
+      },
+      "hold_door": {
+        "name": "Mantener puerta abierta"
+      },
+      "hold_door_numbered": {
+        "name": "Mantener puerta {door} abierta"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Desviación del reloj"
+      },
+      "open_streams": {
+        "name": "Transmisiones de vídeo abiertas"
+      },
       "storage_status": {
         "name": "Almacenamiento {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Fotogramas por segundo del flujo principal"
+      },
+      "sub_frame_rate": {
+        "name": "Fotogramas por segundo del flujo secundario"
+      },
       "ptz_preset": {
         "name": "Preajuste PTZ"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Tasa de bits máxima del flujo principal"
+      },
+      "sub_max_bitrate": {
+        "name": "Tasa de bits máxima del flujo secundario"
+      },
+      "door_open_time": {
+        "name": "Tiempo de apertura de la puerta"
+      },
+      "door_open_time_numbered": {
+        "name": "Tiempo de apertura de la puerta {door}"
+      },
+      "talk_volume": {
+        "name": "Volumen de llamada"
+      },
+      "talk_time": {
+        "name": "Duración máxima de llamada"
+      },
+      "max_ring_time": {
+        "name": "Tiempo máximo de timbre"
+      },
+      "motion_sensitivity": {
+        "name": "Sensibilidad de movimiento"
+      },
       "day_night_sensitivity": {
         "name": "Sensibilidad día/noche"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Elige una cámara.",
         "cameras_top": "Cámaras encima del vídeo",
         "cameras_left": "Cámaras junto al vídeo",
+        "all_cameras": "Todas las cámaras",
+        "wall_size": "Cámaras a la vez",
+        "previous_cameras": "Cámaras anteriores",
+        "next_cameras": "Cámaras siguientes",
+        "no_recording_now": "No hay grabación en este momento.",
+        "hevc_wall": "Este navegador no puede reproducir esta grabación H.265. Abre la cámara para verla convertida.",
         "all_devices": "Todos los dispositivos",
         "device_filter": "Mostrar las cámaras de este dispositivo",
         "pick_day": "Elegir un día",

@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Datum a čas v obraze"
+      },
+      "name_overlay": {
+        "name": "Název kamery v obraze"
+      },
       "motion_detection": {
         "name": "Detekce pohybu"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Svátek {number}"
+      },
+      "hold_door": {
+        "name": "Držet dveře otevřené"
+      },
+      "hold_door_numbered": {
+        "name": "Držet dveře {door} otevřené"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Odchylka hodin"
+      },
+      "open_streams": {
+        "name": "Otevřené videostreamy"
+      },
       "storage_status": {
         "name": "Úložiště {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Snímková frekvence hlavního streamu"
+      },
+      "sub_frame_rate": {
+        "name": "Snímková frekvence vedlejšího streamu"
+      },
       "ptz_preset": {
         "name": "Předvolba PTZ"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Max. datový tok hlavního streamu"
+      },
+      "sub_max_bitrate": {
+        "name": "Max. datový tok vedlejšího streamu"
+      },
+      "door_open_time": {
+        "name": "Doba otevření dveří"
+      },
+      "door_open_time_numbered": {
+        "name": "Doba otevření dveří {door}"
+      },
+      "talk_volume": {
+        "name": "Hlasitost hovoru"
+      },
+      "talk_time": {
+        "name": "Max. délka hovoru"
+      },
+      "max_ring_time": {
+        "name": "Max. doba vyzvánění"
+      },
+      "motion_sensitivity": {
+        "name": "Citlivost pohybu"
+      },
       "day_night_sensitivity": {
         "name": "Citlivost den/noc"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Vyberte kameru.",
         "cameras_top": "Kamery nad videem",
         "cameras_left": "Kamery vedle videa",
+        "all_cameras": "Všechny kamery",
+        "wall_size": "Kamery najednou",
+        "previous_cameras": "Předchozí kamery",
+        "next_cameras": "Další kamery",
+        "no_recording_now": "V tuto dobu není žádný záznam.",
+        "hevc_wall": "Tento prohlížeč nemůže přehrát tento záznam H.265. Otevřete kameru a přehrajte ho převedený.",
         "all_devices": "Všechna zařízení",
         "device_filter": "Zobrazit kamery zařízení",
         "pick_day": "Vyberte den",

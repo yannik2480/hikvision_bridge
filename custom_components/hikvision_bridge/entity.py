@@ -20,6 +20,8 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .runtime import identity
 from .runtime.bridge import DeviceBridge
+from .runtime.channel_settings import ADDED, channel_sources
+from .runtime.device_settings import DeviceSetting
 from .runtime.faults import BridgeFault, write_error
 from .runtime.profile import ImageCapability
 from .runtime.refresh import StatusRefresher
@@ -114,6 +116,48 @@ class ImageSettingEntity(PolledEntity):
         await async_write_setting(self.bridge, self.channel_id, self.capability.key, value)
 
 
+class DeviceSettingEntity(PolledEntity):
+    """A setting of a stream, a door, a volume or the calls; starts disabled."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_entity_registry_enabled_default = False
+
+    def __init__(self, bridge: DeviceBridge, setting: DeviceSetting) -> None:
+        super().__init__(bridge, setting.channel_id, setting.feature)
+        self.setting = setting
+        self._attr_translation_key = setting.translation_key
+        if setting.translation_key.endswith("_numbered"):
+            self._attr_translation_placeholders = {"door": str(setting.number)}
+
+    @property
+    def current(self) -> SettingValue | None:
+        return self.coordinator.data.settings.get((self.channel_id, self.setting.feature))
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.current is not None
+
+    async def async_write_value(self, value: int | str) -> None:
+        setting, current = self.setting, self.current
+        route = self.bridge.setting_route(self.channel_id)
+        if current is None or route is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="setting_inactive")
+        link, remote = route
+        resource = setting.resource(remote)
+        written = LibrarySetting(setting.spec.key, resource, setting.capability).written(value)
+        try:
+            await setting.source.write(link, resource, setting.spec.key, current.field, written)
+        except BridgeFault as err:
+            raise write_error(err) from err
+        self.coordinator.data.settings[(self.channel_id, setting.feature)] = SettingValue(
+            current.field, written
+        )
+        self.async_write_ha_state()
+        # A camera may limit one setting by another; read them again.
+        self.coordinator.request_full()
+        await self.coordinator.async_request_refresh()
+
+
 async def async_write_setting(bridge: DeviceBridge, channel_id: str, key: str, value: str) -> None:
     """Write one adjustable setting of a channel and show the new value at once."""
     refresher = bridge.refresher
@@ -124,12 +168,19 @@ async def async_write_setting(bridge: DeviceBridge, channel_id: str, key: str, v
     try:
         capability = bridge.profile.channels[channel_id].image[key]
         setting = LibrarySetting(key, remote, capability.library)
+        source = setting.spec.source
+        if channel_sources()[source].direct_only and not bridge.reaches_camera(channel_id):
+            # The camera's connection is down; the recorder's setting of that id is another one.
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="setting_inactive")
         written: bool | int | str = value
         if setting.spec.kind is SettingKind.NUMBER:
             written = int(value)
         elif setting.spec.kind is SettingKind.SWITCH:
             written = value.lower() == "true"
-        await Settings(link).write(setting, written, current=current)
+        if source in ADDED:
+            await ADDED[source].write(link, remote, key, current.field, setting.written(written))
+        else:
+            await Settings(link).write(setting, written, current=current)
     except BridgeFault as err:
         raise write_error(err) from err
     values = dict(refresher.data.image.get(channel_id, {}))

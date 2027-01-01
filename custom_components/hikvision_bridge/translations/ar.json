@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "التاريخ والوقت في الصورة"
+      },
+      "name_overlay": {
+        "name": "اسم الكاميرا في الصورة"
+      },
       "motion_detection": {
         "name": "اكتشاف الحركة"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "عطلة {number}"
+      },
+      "hold_door": {
+        "name": "إبقاء الباب مفتوحًا"
+      },
+      "hold_door_numbered": {
+        "name": "إبقاء الباب {door} مفتوحًا"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "انحراف الساعة"
+      },
+      "open_streams": {
+        "name": "بثوث الفيديو المفتوحة"
+      },
       "storage_status": {
         "name": "التخزين {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "معدل إطارات البث الرئيسي"
+      },
+      "sub_frame_rate": {
+        "name": "معدل إطارات البث الفرعي"
+      },
       "ptz_preset": {
         "name": "موضع PTZ المسبق"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "أقصى معدل بت للبث الرئيسي"
+      },
+      "sub_max_bitrate": {
+        "name": "أقصى معدل بت للبث الفرعي"
+      },
+      "door_open_time": {
+        "name": "مدة فتح الباب"
+      },
+      "door_open_time_numbered": {
+        "name": "مدة فتح الباب {door}"
+      },
+      "talk_volume": {
+        "name": "مستوى صوت المكالمة"
+      },
+      "talk_time": {
+        "name": "أقصى مدة للمكالمة"
+      },
+      "max_ring_time": {
+        "name": "أقصى مدة للرنين"
+      },
+      "motion_sensitivity": {
+        "name": "حساسية الحركة"
+      },
       "day_night_sensitivity": {
         "name": "حساسية النهار/الليل"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "اختر كاميرا.",
         "cameras_top": "الكاميرات فوق الفيديو",
         "cameras_left": "الكاميرات بجانب الفيديو",
+        "all_cameras": "كل الكاميرات",
+        "wall_size": "الكاميرات في آن واحد",
+        "previous_cameras": "الكاميرات السابقة",
+        "next_cameras": "الكاميرات التالية",
+        "no_recording_now": "لا يوجد تسجيل في هذا الوقت.",
+        "hevc_wall": "لا يمكن لهذا المتصفح تشغيل تسجيل H.265 هذا. افتح الكاميرا لمشاهدته بعد التحويل.",
         "all_devices": "كل الأجهزة",
         "device_filter": "إظهار كاميرات جهاز",
         "pick_day": "اختر يومًا",

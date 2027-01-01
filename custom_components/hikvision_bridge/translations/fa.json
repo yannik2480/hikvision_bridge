@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "تاریخ و زمان در تصویر"
+      },
+      "name_overlay": {
+        "name": "نام دوربین در تصویر"
+      },
       "motion_detection": {
         "name": "تشخیص حرکت"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "تعطیلی {number}"
+      },
+      "hold_door": {
+        "name": "باز نگه داشتن در"
+      },
+      "hold_door_numbered": {
+        "name": "باز نگه داشتن در {door}"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "انحراف ساعت"
+      },
+      "open_streams": {
+        "name": "جریان‌های ویدیویی باز"
+      },
       "storage_status": {
         "name": "ذخیره‌سازی {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "نرخ فریم جریان اصلی"
+      },
+      "sub_frame_rate": {
+        "name": "نرخ فریم جریان فرعی"
+      },
       "ptz_preset": {
         "name": "پیش‌تنظیم PTZ"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "حداکثر نرخ بیت جریان اصلی"
+      },
+      "sub_max_bitrate": {
+        "name": "حداکثر نرخ بیت جریان فرعی"
+      },
+      "door_open_time": {
+        "name": "مدت باز بودن در"
+      },
+      "door_open_time_numbered": {
+        "name": "مدت باز بودن در {door}"
+      },
+      "talk_volume": {
+        "name": "بلندی صدای تماس"
+      },
+      "talk_time": {
+        "name": "حداکثر مدت تماس"
+      },
+      "max_ring_time": {
+        "name": "حداکثر مدت زنگ"
+      },
+      "motion_sensitivity": {
+        "name": "حساسیت حرکت"
+      },
       "day_night_sensitivity": {
         "name": "حساسیت روز/شب"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "یک دوربین انتخاب کنید.",
         "cameras_top": "دوربین‌ها بالای ویدیو",
         "cameras_left": "دوربین‌ها کنار ویدیو",
+        "all_cameras": "همه دوربین‌ها",
+        "wall_size": "دوربین‌های هم‌زمان",
+        "previous_cameras": "دوربین‌های قبلی",
+        "next_cameras": "دوربین‌های بعدی",
+        "no_recording_now": "در این زمان ضبطی وجود ندارد.",
+        "hevc_wall": "این مرورگر نمی‌تواند این ضبط H.265 را پخش کند. برای دیدن نسخه تبدیل‌شده، دوربین را باز کنید.",
         "all_devices": "همه دستگاه‌ها",
         "device_filter": "نمایش دوربین‌های این دستگاه",
         "pick_day": "انتخاب روز",

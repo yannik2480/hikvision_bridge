@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import defaultdict
 from collections.abc import Awaitable
 from dataclasses import dataclass, field
 import time
@@ -17,10 +18,16 @@ from aiohikvision.parsers.ids import numeric_id, seg
 from aiohikvision.parsers.io import SYSTEM_IO, parse_state, parse_states, port_path
 from aiohikvision.parsers.vocabulary import Kind
 from aiohikvision.services.detections import Detections
-from aiohikvision.services.health import DeviceHealth, read_recording, read_status
+from aiohikvision.services.health import (
+    DeviceHealth,
+    read_recording,
+    read_session_count,
+    read_status,
+)
+from aiohikvision.services.intercom.access_log import DoorMode
 from aiohikvision.services.io import IO
 from aiohikvision.services.privacy import Privacy, PrivacyState
-from aiohikvision.services.settings import SOURCES, image as image_settings
+from aiohikvision.services.settings import image as image_settings
 from aiohikvision.services.storage import Storage
 from aiohikvision.services.system import System
 from homeassistant.config_entries import ConfigEntry
@@ -28,6 +35,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from ..const import (
     DOMAIN,
@@ -36,6 +44,8 @@ from ..const import (
     GRACE_BEFORE_UNAVAILABLE,
 )
 from . import identity
+from .channel_settings import ADDED, channel_sources
+from .device_settings import DeviceSetting
 from .discovery import CLOUD_PATH, cloud_state
 from .faults import BridgeFault
 from .profile import ChannelProfile, ChannelSource, StorageUnit, storage_units
@@ -69,12 +79,18 @@ class Snapshot:
     # Keyed by channel id; None is the device of the entry itself.
     health: dict[str | None, DeviceHealth] = field(default_factory=dict)
     recording: dict[str, bool] = field(default_factory=dict)
+    # Seconds the device's clock is ahead (clock_deviation), clients streaming (open_streams).
+    gauges: dict[str, int] = field(default_factory=dict)
+    # By DeviceSetting.feature and its channel.
+    settings: dict[tuple[str | None, str], SettingValue] = field(default_factory=dict)
     # (channel id or None for the entry's device, input port id) -> armed
     armed: dict[tuple[str | None, str], bool] = field(default_factory=dict)
     channel_storage: dict[str, list[StorageUnit]] = field(default_factory=dict)
     call_status: str | None = None
     # magneticStatus of a door station, door 1 first (see runtime/door_contacts.py).
     door_contacts: tuple[int | None, ...] | None = None
+    # Door -> whether it follows its lock or is held open; None where the device does not say.
+    door_modes: dict[int, DoorMode | None] = field(default_factory=dict)
     # Holiday id -> enabled, for the holidays the device listed at setup.
     holidays: dict[int, bool] = field(default_factory=dict)
 
@@ -132,10 +148,13 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
                 image=dict(previous.image),
                 health=dict(previous.health),
                 recording=dict(previous.recording),
+                gauges=dict(previous.gauges),
+                settings=dict(previous.settings),
                 armed=dict(previous.armed),
                 channel_storage=dict(previous.channel_storage),
                 call_status=previous.call_status,
                 door_contacts=previous.door_contacts,
+                door_modes=dict(previous.door_modes),
                 holidays=dict(previous.holidays),
             )
         )
@@ -150,6 +169,8 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
                 await self._read_cloud(snapshot)
                 await self._read_image(snapshot)
                 await self._read_recording(snapshot)
+                await self._read_gauges(snapshot)
+                await self._read_settings(snapshot)
                 await self._read_holidays(snapshot)
             if due(STORAGE_EVERY):
                 await self._read_storage(snapshot)
@@ -329,9 +350,15 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
             previous = snapshot.image.get(channel.channel_id, {})
             values: dict[str, SettingValue] = {}
             readable = failed = False
-            for name, source in SOURCES.items():
+            for name, source in channel_sources().items():
                 wanted = keys & {s.key for s in source.settings}
+                if name in ADDED:
+                    # Each is a request of its own: only for those with an entity in use.
+                    wanted = {key for key in wanted if self._setting_in_use(channel, key)}
                 if not wanted:
+                    continue
+                if source.direct_only and not self._bridge.reaches_camera(channel.channel_id):
+                    # The camera's connection is down; the recorder would answer for itself.
                     continue
                 ok, found = await self._try_read(
                     source.read_values(link, remote, wanted), channel.channel_id
@@ -407,9 +434,13 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
         setting = channel.image[key].setting
         if setting.enabled_default:
             return True
+        return self._in_use(setting.platform, channel.channel_id, f"image_{key}")
+
+    def _in_use(self, platform: str, channel_id: str | None, feature: str) -> bool:
+        """Whether the entity of a feature exists and is not disabled."""
         registry = er.async_get(self.hass)
-        uid = identity.entity_uid(self._bridge.profile, channel.channel_id, f"image_{key}")
-        entity_id = registry.async_get_entity_id(setting.platform, DOMAIN, uid)
+        uid = identity.entity_uid(self._bridge.profile, channel_id, feature)
+        entity_id = registry.async_get_entity_id(platform, DOMAIN, uid)
         entry = registry.async_get(entity_id) if entity_id else None
         return entry is not None and entry.disabled_by is None
 
@@ -435,6 +466,41 @@ class StatusRefresher(DataUpdateCoordinator[Snapshot]):
             _, recording = await self._try_read(read_recording(self._bridge.link))
             if recording is not None:
                 snapshot.recording = recording
+
+    async def _read_settings(self, snapshot: Snapshot) -> None:
+        """Settings of streams, doors, volumes and calls, as far as their entities are in use."""
+        bridge = self._bridge
+        groups: dict[tuple[str | None, str, int], list[DeviceSetting]] = defaultdict(list)
+        for setting in bridge.profile.settings:
+            if self._in_use(setting.platform, setting.channel_id, setting.feature):
+                groups[(setting.channel_id, setting.source_name, setting.number)].append(setting)
+        for (channel_id, _source, _number), settings in groups.items():
+            route = bridge.setting_route(channel_id)
+            if route is None:
+                for setting in settings:
+                    snapshot.settings.pop((channel_id, setting.feature), None)
+                continue
+            link, remote = route
+            first = settings[0]
+            keys = {setting.spec.key for setting in settings}
+            ok, values = await self._try_read(
+                first.source.read_values(link, first.resource(remote), keys), channel_id
+            )
+            for setting in settings:
+                value = (values or {}).get(setting.spec.key)
+                self._settle("setting", snapshot.settings, (channel_id, setting.feature), ok, value)
+
+    async def _read_gauges(self, snapshot: Snapshot) -> None:
+        """Clock deviation and open streams, each only while its sensor is in use."""
+        link, profile = self._bridge.link, self._bridge.profile
+        if profile.clock and self._in_use("sensor", None, "clock_deviation"):
+            ok, clock = await self._try_read(System(link).clock())
+            ahead = clock.ahead_of(dt_util.utcnow()) if clock else None
+            seconds = round(ahead.total_seconds()) if ahead is not None else None
+            self._settle("gauge", snapshot.gauges, "clock_deviation", ok, seconds)
+        if profile.sessions and self._in_use("sensor", None, "open_streams"):
+            ok, count = await self._try_read(read_session_count(link))
+            self._settle("gauge", snapshot.gauges, "open_streams", ok, count)
 
     async def _read_holidays(self, snapshot: Snapshot) -> None:
         if not self._bridge.profile.holidays:

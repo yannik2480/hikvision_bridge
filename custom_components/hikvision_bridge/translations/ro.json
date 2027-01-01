@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Data și ora în imagine"
+      },
+      "name_overlay": {
+        "name": "Numele camerei în imagine"
+      },
       "motion_detection": {
         "name": "Detecție mișcare"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Sărbătoare {number}"
+      },
+      "hold_door": {
+        "name": "Menține ușa deschisă"
+      },
+      "hold_door_numbered": {
+        "name": "Menține ușa {door} deschisă"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Abaterea ceasului"
+      },
+      "open_streams": {
+        "name": "Fluxuri video deschise"
+      },
       "storage_status": {
         "name": "Stocare {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Cadre pe secundă flux principal"
+      },
+      "sub_frame_rate": {
+        "name": "Cadre pe secundă flux secundar"
+      },
       "ptz_preset": {
         "name": "Presetare PTZ"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Rată de biți maximă flux principal"
+      },
+      "sub_max_bitrate": {
+        "name": "Rată de biți maximă flux secundar"
+      },
+      "door_open_time": {
+        "name": "Durata deschiderii ușii"
+      },
+      "door_open_time_numbered": {
+        "name": "Durata deschiderii ușii {door}"
+      },
+      "talk_volume": {
+        "name": "Volumul apelului"
+      },
+      "talk_time": {
+        "name": "Durata maximă a apelului"
+      },
+      "max_ring_time": {
+        "name": "Durata maximă a soneriei"
+      },
+      "motion_sensitivity": {
+        "name": "Sensibilitate la mișcare"
+      },
       "day_night_sensitivity": {
         "name": "Sensibilitate zi/noapte"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Alege o cameră.",
         "cameras_top": "Camere deasupra videoclipului",
         "cameras_left": "Camere lângă videoclip",
+        "all_cameras": "Toate camerele",
+        "wall_size": "Camere simultan",
+        "previous_cameras": "Camerele anterioare",
+        "next_cameras": "Camerele următoare",
+        "no_recording_now": "Nicio înregistrare la această oră.",
+        "hevc_wall": "Acest browser nu poate reda această înregistrare H.265. Deschide camera pentru a o vedea convertită.",
         "all_devices": "Toate dispozitivele",
         "device_filter": "Afișează camerele acestui dispozitiv",
         "pick_day": "Alegeți o zi",

@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Date and time in picture"
+      },
+      "name_overlay": {
+        "name": "Camera name in picture"
+      },
       "motion_detection": {
         "name": "Motion detection"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Holiday {number}"
+      },
+      "hold_door": {
+        "name": "Hold door open"
+      },
+      "hold_door_numbered": {
+        "name": "Hold door {door} open"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Clock deviation"
+      },
+      "open_streams": {
+        "name": "Open video streams"
+      },
       "storage_status": {
         "name": "Storage {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Main stream frame rate"
+      },
+      "sub_frame_rate": {
+        "name": "Sub stream frame rate"
+      },
       "ptz_preset": {
         "name": "PTZ preset"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Main stream maximum bitrate"
+      },
+      "sub_max_bitrate": {
+        "name": "Sub stream maximum bitrate"
+      },
+      "door_open_time": {
+        "name": "Door open time"
+      },
+      "door_open_time_numbered": {
+        "name": "Door {door} open time"
+      },
+      "talk_volume": {
+        "name": "Call volume"
+      },
+      "talk_time": {
+        "name": "Maximum call time"
+      },
+      "max_ring_time": {
+        "name": "Maximum ring time"
+      },
+      "motion_sensitivity": {
+        "name": "Motion sensitivity"
+      },
       "day_night_sensitivity": {
         "name": "Day/night sensitivity"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Select a camera.",
         "cameras_top": "Cameras above the video",
         "cameras_left": "Cameras beside the video",
+        "all_cameras": "All cameras",
+        "wall_size": "Cameras at once",
+        "previous_cameras": "Previous cameras",
+        "next_cameras": "Next cameras",
+        "no_recording_now": "No recording at this time.",
+        "hevc_wall": "This browser cannot play this H.265 recording. Open the camera to watch it converted.",
         "all_devices": "All devices",
         "device_filter": "Show the cameras of this device",
         "pick_day": "Choose a day",

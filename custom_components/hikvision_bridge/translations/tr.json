@@ -356,6 +356,12 @@
       }
     },
     "switch": {
+      "date_overlay": {
+        "name": "Görüntüde tarih ve saat"
+      },
+      "name_overlay": {
+        "name": "Görüntüde kamera adı"
+      },
       "motion_detection": {
         "name": "Hareket algılama"
       },
@@ -415,6 +421,12 @@
       },
       "holiday_numbered": {
         "name": "Tatil {number}"
+      },
+      "hold_door": {
+        "name": "Kapıyı açık tut"
+      },
+      "hold_door_numbered": {
+        "name": "Kapı {door} açık tut"
       }
     },
     "camera": {
@@ -481,6 +493,12 @@
       }
     },
     "sensor": {
+      "clock_deviation": {
+        "name": "Saat sapması"
+      },
+      "open_streams": {
+        "name": "Açık video akışları"
+      },
       "storage_status": {
         "name": "Depolama {unit}",
         "state": {
@@ -589,6 +607,12 @@
       }
     },
     "select": {
+      "main_frame_rate": {
+        "name": "Ana akış kare hızı"
+      },
+      "sub_frame_rate": {
+        "name": "Alt akış kare hızı"
+      },
       "ptz_preset": {
         "name": "PTZ ön ayarı"
       },
@@ -723,6 +747,30 @@
       }
     },
     "number": {
+      "main_max_bitrate": {
+        "name": "Ana akış en yüksek bit hızı"
+      },
+      "sub_max_bitrate": {
+        "name": "Alt akış en yüksek bit hızı"
+      },
+      "door_open_time": {
+        "name": "Kapı açık kalma süresi"
+      },
+      "door_open_time_numbered": {
+        "name": "Kapı {door} açık kalma süresi"
+      },
+      "talk_volume": {
+        "name": "Görüşme ses düzeyi"
+      },
+      "talk_time": {
+        "name": "En uzun görüşme süresi"
+      },
+      "max_ring_time": {
+        "name": "En uzun çalma süresi"
+      },
+      "motion_sensitivity": {
+        "name": "Hareket hassasiyeti"
+      },
       "day_night_sensitivity": {
         "name": "Gündüz/gece hassasiyeti"
       },
@@ -1100,6 +1148,12 @@
         "select_camera": "Bir kamera seçin.",
         "cameras_top": "Kameralar videonun üstünde",
         "cameras_left": "Kameralar videonun yanında",
+        "all_cameras": "Tüm kameralar",
+        "wall_size": "Aynı anda kamera",
+        "previous_cameras": "Önceki kameralar",
+        "next_cameras": "Sonraki kameralar",
+        "no_recording_now": "Bu saatte kayıt yok.",
+        "hevc_wall": "Bu tarayıcı bu H.265 kaydını oynatamıyor. Dönüştürülmüş olarak izlemek için kamerayı açın.",
         "all_devices": "Tüm cihazlar",
         "device_filter": "Bu cihazın kameralarını göster",
         "pick_day": "Gün seçin",
