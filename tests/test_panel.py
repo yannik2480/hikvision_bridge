@@ -1468,7 +1468,7 @@ def test_controls_split_evenly_around_the_playback_buttons() -> None:
     right, the playback buttons centred between them (#95, #96).
 
     The view switch, zoom, legend and unread count follow in a second row inside the controls;
-    narrow widths dissolve the panels into three rows that keep this order.
+    narrow widths dissolve the panels into rows that keep the playback buttons in the middle.
     """
     script = PANEL_SCRIPT.read_text(encoding="utf-8")
     markup = script[script.index('<div class="controls">') : script.index('<div class="timeline">')]
@@ -1492,7 +1492,7 @@ def test_controls_split_evenly_around_the_playback_buttons() -> None:
     for part in ("view-switch", "zoom-in", 'class="legend"', 'class="unread"'):
         assert part in bar
     assert '"source playback tools" "bar bar bar"' in script
-    narrow = script[script.index("@container (max-width: 700px)") :]
+    narrow = script[script.index("@container (max-width: 860px)") :]
     assert ".day-bar { display: contents; }" in narrow[: narrow.index("\n  }\n")]
 
 
@@ -1911,3 +1911,28 @@ async def test_most_sessions_at_once(hass: HomeAssistant, monkeypatch: pytest.Mo
     assert set(manager.sessions) == {s.session_id for s in [*started[:-1], newest]}
     assert not started[-1].folder.exists()
     await manager.stop_all()
+
+
+def test_hidden_selects_stay_hidden() -> None:
+    """The fields have a display of their own, which would show a hidden one: the source of a
+    camera with one source, the speed while live."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    assert "select[hidden] { display: none !important; }" in script
+
+
+def test_sliders_show_their_value() -> None:
+    """The filled part of a track is set by the script, on input and when the value is set."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    assert 'range.addEventListener("input", () => fillRange(range))' in script
+    assert "fillRange(slider);" in script
+    assert "fillRange(range);" in script
+
+
+def test_touch_targets_and_a_phone_held_sideways() -> None:
+    """Controls are 44 px high on touch screens, and a low window gives the picture a height of its
+    own instead of what the controls leave over."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    assert "@media (pointer: coarse) { .viewer { --hb-h: 44px; } }" in script
+    low = script[script.index("@media (max-height: 500px) {") :]
+    assert ".wall-stage { flex: none; height: max(200px" in low
+    assert ".cam .pic, .cam.all .pic { display: none; }" in low

@@ -123,15 +123,15 @@ const EVENT_COLORS = {
   target_human: "#22c55e",
   target_vehicle: "#06b6d4",
 };
-// Symbols of the event kinds (24x24, drawn with the even-odd rule).
+// All symbols of the panel are Material Design Icons (pictogrammers.com, Apache License 2.0), as on
+// the project's website. Those of the event kinds:
 const SYMBOL_PATHS = {
-  person: "M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0 10c4.4 0 8 1.8 8 4v3H4v-3c0-2.2 3.6-4 8-4z",
-  vehicle:
-    "M6.5 6h11l2.5 6v7h-2.5v-2h-11v2H4v-7L6.5 6m1.2 2-1.4 4h11.4l-1.4-4H7.7M7.5 13.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
-  motion: "M15 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10M2 8h7v2H2V8m-1 3h7v2H1v-2m1 3h7v2H2v-2z",
-  area: "M3 3h18v18H3V3m3 3v12h12V6H6m3 3h6v6H9V9z",
-  line: "M11 2h2v20h-2V2M3 11h5V8l4 4-4 4v-3H3v-2z",
-  alert: "M10.5 3h3v11h-3V3m0 14h3v3h-3v-3z",
+  person: "M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,14C16.42,14 20,15.79 20,18V20H4V18C4,15.79 7.58,14 12,14Z",
+  vehicle: "M5,11L6.5,6.5H17.5L19,11M17.5,16A1.5,1.5 0 0,1 16,14.5A1.5,1.5 0 0,1 17.5,13A1.5,1.5 0 0,1 19,14.5A1.5,1.5 0 0,1 17.5,16M6.5,16A1.5,1.5 0 0,1 5,14.5A1.5,1.5 0 0,1 6.5,13A1.5,1.5 0 0,1 8,14.5A1.5,1.5 0 0,1 6.5,16M18.92,6C18.72,5.42 18.16,5 17.5,5H6.5C5.84,5 5.28,5.42 5.08,6L3,12V20A1,1 0 0,0 4,21H5A1,1 0 0,0 6,20V19H18V20A1,1 0 0,0 19,21H20A1,1 0 0,0 21,20V12L18.92,6Z",
+  motion: "M10,0.2C9,0.2 8.2,1 8.2,2C8.2,3 9,3.8 10,3.8C11,3.8 11.8,3 11.8,2C11.8,1 11,0.2 10,0.2M15.67,1A7.33,7.33 0 0,0 23,8.33V7A6,6 0 0,1 17,1H15.67M18.33,1C18.33,3.58 20.42,5.67 23,5.67V4.33C21.16,4.33 19.67,2.84 19.67,1H18.33M21,1A2,2 0 0,0 23,3V1H21M7.92,4.03C7.75,4.03 7.58,4.06 7.42,4.11L2,5.8V11H3.8V7.33L5.91,6.67L2,22H3.8L6.67,13.89L9,17V22H10.8V15.59L8.31,11.05L9.04,8.18L10.12,10H15V8.2H11.38L9.38,4.87C9.08,4.37 8.54,4.03 7.92,4.03Z",
+  area: "M2,2H8V4H16V2H22V8H20V16H22V22H16V20H8V22H2V16H4V8H2V2M16,8V6H8V8H6V16H8V18H16V16H18V8H16M4,4V6H6V4H4M18,4V6H20V4H18M4,18V20H6V18H4M18,18V20H20V18H18Z",
+  line: "M4,2H2V22H4V13H18.17L12.67,18.5L14.08,19.92L22,12L14.08,4.08L12.67,5.5L18.17,11H4V2Z",
+  alert: "M10 3H14V14H10V3M10 21V17H14V21H10Z",
 };
 const EVENT_SYMBOLS = {
   target_human: "person",
@@ -438,29 +438,34 @@ function icon(path) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 }
 const ICONS = {
-  play: icon("M8 5.14v14l11-7-11-7z"),
-  pause: icon("M14 19h4V5h-4M6 19h4V5H6v14z"),
-  back: icon("M11.5 3a9 9 0 1 1-9 9h2a7 7 0 1 0 7-7v3l-4-4 4-4v3z"),
-  forward: icon("M12.5 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-7-7v3l4-4-4-4v3z"),
-  prev: icon("M6 6h2v12H6zm3.5 6 8.5 6V6z"),
-  next: icon("M16 18h2V6h-2zM6 18l8.5-6L6 6z"),
-  download: icon("M5 20h14v-2H5m14-9h-4V3H9v6H5l7 7 7-7z"),
-  fullscreen: icon("M5 5h5v2H7v3H5V5m9 0h5v5h-2V7h-3V5m3 9h2v5h-5v-2h3v-3m-7 3v2H5v-5h2v3h3z"),
-  soundOn: icon("M14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.84-5 6.7v2.07c4-.91 7-4.49 7-8.77S18 4.14 14 3.23M16.5 12c0-1.77-1-3.29-2.5-4.03V16c1.5-.71 2.5-2.24 2.5-4M3 9v6h4l5 5V4L7 9H3z"),
-  soundOff: icon("M12 4 9.91 6.09 12 8.18M4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.26c-.67.51-1.42.93-2.25 1.2v2.07c1.38-.32 2.63-.95 3.68-1.81L19.73 21 21 19.73l-9-9M19 12c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.9 8.9 0 0 0 21 12c0-4.28-3-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71m-2.5 0c0-1.77-1-3.29-2.5-4.03v2.21l2.45 2.45c.05-.2.05-.42.05-.63z"),
-  menu: icon("M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2z"),
-  left: icon("M15.41 16.58 10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.42z"),
-  right: icon("M8.59 16.58 13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.42z"),
-  plus: icon("M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"),
-  minus: icon("M19 13H5v-2h14v2z"),
-  live: icon("M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8m0-6a10 10 0 1 1 0 20 10 10 0 0 1 0-20m0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"),
-  camsLeft: icon("M3 3h18v18H3V3m2 2v14h5V5H5m7 0v14h7V5h-7z"),
-  calendar: icon("M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 16H5V9h14v11M7 11h5v5H7v-5z"),
-  caret: icon("M7 10l5 5 5-5H7z"),
-  expand: icon("M10 21v-2H6.41l4.5-4.5-1.41-1.41-4.5 4.5V14H3v7h7m4.5-10.09 4.5-4.5V10h2V3h-7v2h3.59l-4.5 4.5 1.41 1.41z"),
-  close: icon("M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"),
-  cams: icon("M4 5h12v10H4V5m14 3.5 4-2.5v8l-4-2.5v-3M2 17h14v2H2v-2z"),
-  camsTop: icon("M3 3h18v18H3V3m2 2v5h14V5H5m0 7v7h14v-7H5z"),
+  play: icon("M8,5.14V19.14L19,12.14L8,5.14Z"),
+  pause: icon("M14,19H18V5H14M6,19H10V5H6V19Z"),
+  back: icon("M12.5,3C17.15,3 21.08,6.03 22.47,10.22L20.1,11C19.05,7.81 16.04,5.5 12.5,5.5C10.54,5.5 8.77,6.22 7.38,7.38L10,10H3V3L5.6,5.6C7.45,4 9.85,3 12.5,3M10,12V22H8V14H6V12H10M18,14V20C18,21.11 17.11,22 16,22H14A2,2 0 0,1 12,20V14A2,2 0 0,1 14,12H16C17.11,12 18,12.9 18,14M14,14V20H16V14H14Z"),
+  forward: icon("M10,12V22H8V14H6V12H10M18,14V20C18,21.11 17.11,22 16,22H14A2,2 0 0,1 12,20V14A2,2 0 0,1 14,12H16C17.11,12 18,12.9 18,14M14,14V20H16V14H14M11.5,3C14.15,3 16.55,4 18.4,5.6L21,3V10H14L16.62,7.38C15.23,6.22 13.46,5.5 11.5,5.5C7.96,5.5 4.95,7.81 3.9,11L1.53,10.22C2.92,6.03 6.85,3 11.5,3Z"),
+  prev: icon("M6,18V6H8V18H6M9.5,12L18,6V18L9.5,12Z"),
+  next: icon("M16,18H18V6H16M6,18L14.5,12L6,6V18Z"),
+  download: icon("M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"),
+  soundOn: icon("M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z"),
+  soundOff: icon("M12,4L9.91,6.09L12,8.18M4.27,3L3,4.27L7.73,9H3V15H7L12,20V13.27L16.25,17.53C15.58,18.04 14.83,18.46 14,18.7V20.77C15.38,20.45 16.63,19.82 17.68,18.96L19.73,21L21,19.73L12,10.73M19,12C19,12.94 18.8,13.82 18.46,14.64L19.97,16.15C20.62,14.91 21,13.5 21,12C21,7.72 18,4.14 14,3.23V5.29C16.89,6.15 19,8.83 19,12M16.5,12C16.5,10.23 15.5,8.71 14,7.97V10.18L16.45,12.63C16.5,12.43 16.5,12.21 16.5,12Z"),
+  menu: icon("M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z"),
+  left: icon("M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"),
+  right: icon("M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"),
+  up: icon("M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z"),
+  down: icon("M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z"),
+  zoomIn: icon("M15.5,14L20.5,19L19,20.5L14,15.5V14.71L13.73,14.43C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.43,13.73L14.71,14H15.5M9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14M12,10H10V12H9V10H7V9H9V7H10V9H12V10Z"),
+  zoomOut: icon("M15.5,14H14.71L14.43,13.73C15.41,12.59 16,11.11 16,9.5A6.5,6.5 0 0,0 9.5,3A6.5,6.5 0 0,0 3,9.5A6.5,6.5 0 0,0 9.5,16C11.11,16 12.59,15.41 13.73,14.43L14,14.71V15.5L19,20.5L20.5,19L15.5,14M9.5,14C7,14 5,12 5,9.5C5,7 7,5 9.5,5C12,5 14,7 14,9.5C14,12 12,14 9.5,14M7,9H12V10H7V9Z"),
+  live: icon("M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9Z"),
+  calendar: icon("M7 11H9V13H7V11M21 5V19C21 20.11 20.11 21 19 21H5C3.89 21 3 20.1 3 19V5C3 3.9 3.9 3 5 3H6V1H8V3H16V1H18V3H19C20.11 3 21 3.9 21 5M5 7H19V5H5V7M19 19V9H5V19H19M15 13V11H17V13H15M11 13V11H13V13H11M7 15H9V17H7V15M15 17V15H17V17H15M11 17V15H13V17H11Z"),
+  expand: icon("M10,21V19H6.41L10.91,14.5L9.5,13.09L5,17.59V14H3V21H10M14.5,10.91L19,6.41V10H21V3H14V5H17.59L13.09,9.5L14.5,10.91Z"),
+  close: icon("M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"),
+  cams: icon("M6.03 12.03L8.03 15.5L5.5 18.68L2 12.62L6.03 12.03M17 18V15.29C17.88 14.9 18.5 14.03 18.5 13C18.5 12.43 18.3 11.9 17.97 11.5L19.94 10.35C20.95 9.76 21.3 8.47 20.71 7.46L19.33 5.06C18.74 4.05 17.45 3.7 16.44 4.28L8.31 9C7.36 9.53 7.03 10.75 7.58 11.71L9.08 14.31C9.63 15.26 10.86 15.59 11.81 15.04L13.69 13.96C13.94 14.55 14.41 15.03 15 15.29V18C15 19.1 15.9 20 17 20H22V18H17Z"),
+  grid: icon("M3,11H11V3H3M3,21H11V13H3M13,21H21V13H13M13,3V11H21V3"),
+  camsLeft: icon("M20 4H4A2 2 0 0 0 2 6V18A2 2 0 0 0 4 20H20A2 2 0 0 0 22 18V6A2 2 0 0 0 20 4M20 18H9V6H20Z"),
+  camsTop: icon("M4 20H20C21.11 20 22 19.11 22 18V6C22 4.89 21.11 4 20 4H4C2.9 4 2 4.89 2 6V18C2 19.11 2.9 20 4 20M4 11H20V18H4V11Z"),
+  // Both directions; the style shows the one that fits.
+  fullscreen:
+    icon("M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z") +
+    icon("M14,14H19V16H16V19H14V14M5,14H10V19H8V16H5V14M8,5H10V10H5V8H8V5M19,8V10H14V5H16V8H19Z"),
 };
 // Legend of the timeline: recording kinds, and detections as buttons that switch them off.
 function legendHtml(kinds, events, hidden, t) {
@@ -547,22 +552,20 @@ const PTZ_TEXT = {
   focus_minus: "PTZ focus -",
   autofocus: "PTZ autofocus",
 };
-// A magnifier and a focus frame, with a plus, a minus or a dot inside.
-const MAGNIFIER =
-  "M9.5 3a6.5 6.5 0 0 1 6.5 6.5c0 1.61-.59 3.09-1.57 4.23l.27.27h.8l5 5-1.5 1.5-5-5v-.8l-.27-.27A6.5 6.5 0 1 1 9.5 3m0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z";
+// The frame of the focus buttons, with a plus or a minus inside.
 const FRAME = "M3 3h6v2H5v4H3V3m12 0h6v6h-2V5h-4V3M3 15h2v4h4v2H3v-6m16 0h2v6h-6v-2h4v-4z";
 const PTZ_ICONS = {
   pan_left: ICONS.left,
   pan_right: ICONS.right,
-  tilt_up: icon("M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6 1.41 1.41z"),
-  tilt_down: icon("M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"),
-  zoom_in: icon(`${MAGNIFIER}M9 7h1v2h2v1h-2v2H9v-2H7V9h2V7z`),
-  zoom_out: icon(`${MAGNIFIER}M7 9h5v1H7V9z`),
+  tilt_up: ICONS.up,
+  tilt_down: ICONS.down,
+  zoom_in: ICONS.zoomIn,
+  zoom_out: ICONS.zoomOut,
   focus_plus: icon(`${FRAME}M11 8h2v3h3v2h-3v3h-2v-3H8v-2h3V8z`),
   focus_minus: icon(`${FRAME}M8 11h8v2H8v-2z`),
-  autofocus: icon(`${FRAME}M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z`),
+  autofocus: icon("M19 19H15V21H19C20.1 21 21 20.1 21 19V15H19M19 3H15V5H19V9H21V5C21 3.9 20.1 3 19 3M5 5H9V3H5C3.9 3 3 3.9 3 5V9H5M5 15H3V19C3 20.1 3.9 21 5 21H9V19H5V15M8 7C6.9 7 6 7.9 6 9V17H8V13H10V17H12V9C12 7.9 11.1 7 10 7H8M8 9H10V11H8V9M13 7V17H15V13H17V11H15V9H18V7H13Z"),
 };
-const symbolIcon = (kind) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${eventSymbol(kind)}"/></svg>`;
+const symbolIcon = (kind) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${eventSymbol(kind)}"/></svg>`;
 
 // A gap between two buffered ranges longer than this (seconds) is a break in the time stamps
 // of the video, not a missing piece of it (see Player._jumps).
@@ -586,9 +589,15 @@ const DECODE_STUCK_WAIT = 4000;
 const DECODE_STUCK_AHEAD = 3;
 
 const VIEW_ICONS = {
-  timeline: icon("M3 14h3v4H3v-4m5-8h3v12H8V6m5 5h3v7h-3v-7m5-3h3v10h-3V8z"),
-  clips: icon("M4 5h6v6H4V5m10 0h6v6h-6V5M4 13h6v6H4v-6m10 0h6v6h-6v-6z"),
+  timeline: icon("M4 2V8H2V2H4M2 22V16H4V22H2M5 12C5 13.11 4.11 14 3 14C1.9 14 1 13.11 1 12C1 10.9 1.9 10 3 10C4.11 10 5 10.9 5 12M16 4C20.42 4 24 7.58 24 12C24 16.42 20.42 20 16 20C12.4 20 9.36 17.62 8.35 14.35L6 12L8.35 9.65C9.36 6.38 12.4 4 16 4M16 6C12.69 6 10 8.69 10 12C10 15.31 12.69 18 16 18C19.31 18 22 15.31 22 12C22 8.69 19.31 6 16 6M15 13V8H16.5V12.2L19.5 14L18.68 15.26L15 13Z"),
+  clips: icon("M21,17H7V3H21M21,1H7A2,2 0 0,0 5,3V17A2,2 0 0,0 7,19H21A2,2 0 0,0 23,17V3A2,2 0 0,0 21,1M3,5H1V21A2,2 0 0,0 3,23H19V21H3M15.96,10.29L13.21,13.83L11.25,11.47L8.5,15H19.5L15.96,10.29Z"),
 };
+
+// A slider shows its value as the filled part of its track, which the style can't read by itself.
+function fillRange(range) {
+  const part = (Number(range.value) - Number(range.min)) / (Number(range.max) - Number(range.min) || 1);
+  range.style.setProperty("--fill", `${(part * 100).toFixed(2)}%`);
+}
 
 const STYLE = `
   :host {
@@ -599,24 +608,87 @@ const STYLE = `
     --hb-line: var(--divider-color, rgba(127,127,127,.25));
     --hb-accent: var(--primary-color, #03a9f4);
     --hb-error: var(--error-color, #db4437);
+    --hb-live: #c9102c; /* white text on it stays readable */
+    --hb-tint: color-mix(in srgb, var(--hb-text) 8%, transparent); /* under the pointer */
+    --hb-mine: color-mix(in srgb, var(--hb-accent) 18%, var(--hb-surface)); /* chosen */
     color: var(--hb-text);
     font-family: var(--paper-font-body1_-_font-family, var(--ha-font-family-body, Roboto, sans-serif));
   }
   button { font: inherit; color: inherit; }
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--hb-text) 30%, transparent) transparent; }
+  :focus-visible { outline: 3px solid var(--hb-accent); outline-offset: 2px; }
   .icon-button {
-    background: none; border: 0; border-radius: 50%; width: 40px; height: 40px; padding: 8px;
-    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: none;
+    background: none; border: 0; border-radius: 8px; width: 44px; height: 44px; padding: 0;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: none; transition: background .15s;
   }
-  .icon-button:hover { background: color-mix(in srgb, var(--hb-text) 10%, transparent); }
+  .icon-button:hover { background: var(--hb-tint); }
   .icon-button:disabled { opacity: .35; cursor: default; background: none; }
   .icon-button svg { width: 24px; height: 24px; fill: currentColor; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  .icon-button[data-action="fullscreen"] svg + svg, :fullscreen .icon-button[data-action="fullscreen"] svg { display: none; }
+  :fullscreen .icon-button[data-action="fullscreen"] svg + svg { display: block; }
+
+  /* Selects: a field with an arrow, and where the browser can (base-select) a list in the look of the
+     other popups. Elsewhere the list is the browser's own. */
   select {
-    font: inherit; color: var(--hb-text); background: var(--hb-surface);
-    border: 1px solid var(--hb-line); border-radius: 8px; padding: 6px 8px; min-height: 36px;
+    appearance: none; -webkit-appearance: none; font: inherit; color: var(--hb-text); cursor: pointer; box-sizing: border-box;
+    border: 1px solid var(--hb-line); border-radius: 8px; padding: 0 30px 0 12px; height: 40px; transition: background-color .15s;
+    background: linear-gradient(45deg, transparent 50%, currentColor 50%) calc(100% - 15px) 55% / 5px 5px no-repeat,
+      linear-gradient(135deg, currentColor 50%, transparent 50%) calc(100% - 10px) 55% / 5px 5px no-repeat var(--hb-surface);
   }
-  .segmented { display: inline-flex; border: 1px solid var(--hb-line); border-radius: 18px; overflow: hidden; }
-  .segmented button { background: none; border: 0; padding: 6px 14px; cursor: pointer; min-height: 34px; }
-  .segmented button.active { background: var(--hb-accent); color: var(--text-primary-color, #fff); }
+  select[hidden] { display: none !important; }
+  select:hover { background-color: color-mix(in srgb, var(--hb-text) 8%, var(--hb-surface)); }
+  option { background: var(--hb-surface); color: var(--hb-text); }
+  @supports (appearance: base-select) {
+    select, select::picker(select) { appearance: base-select; }
+    select { display: inline-flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 8px 0 12px; background-image: none; white-space: nowrap; }
+    select::picker-icon {
+      content: ""; flex: none; width: 18px; height: 18px; background: currentColor; transition: rotate .2s cubic-bezier(.16,1,.3,1);
+      mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z"/></svg>') center / contain no-repeat;
+    }
+    select:open::picker-icon { rotate: 180deg; }
+    select::picker(select) { margin: 6px 0; min-width: anchor-size(width); }
+    option { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 12px 0 8px; border-radius: 8px; background: none; cursor: pointer; }
+    option:hover, option:focus-visible { background: var(--hb-tint); }
+    option:focus-visible { outline-offset: -3px; }
+    option:checked { background: var(--hb-mine); font-weight: 600; }
+    option:disabled { opacity: .45; cursor: default; }
+    option::checkmark {
+      content: ""; flex: none; width: 18px; height: 18px; background: currentColor;
+      mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z"/></svg>') center / contain no-repeat;
+    }
+  }
+  @media (pointer: coarse) { option { min-height: 44px; } select { height: 44px; } }
+
+  /* Popups: calendar, camera menu and the lists of the selects. */
+  .calendar, .cam-menu, select::picker(select) {
+    box-sizing: border-box; padding: 8px; border: 1px solid var(--hb-line); border-radius: 12px;
+    background: var(--hb-surface); color: var(--hb-text); box-shadow: 0 18px 44px -14px rgba(6,11,26,.5), 0 2px 8px rgba(6,11,26,.12);
+  }
+  .calendar:popover-open, .cam-menu:popover-open { animation: drop .2s cubic-bezier(.16,1,.3,1); }
+  @keyframes drop { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+
+  /* Sliders: a thin track, filled up to the value (--fill, see fillRange). */
+  input[type="range"] {
+    --track: color-mix(in srgb, var(--hb-text) 24%, transparent);
+    appearance: none; -webkit-appearance: none; height: 24px; margin: 0; background: none; cursor: pointer; border-radius: 8px;
+  }
+  input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--hb-accent) var(--fill, 0%), var(--track) 0); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border: 0; border-radius: 50%; background: var(--hb-accent); }
+  input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+  input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--hb-accent); }
+  input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--hb-accent); }
+  input[type="range"]:disabled { opacity: .35; cursor: default; }
+  @media (pointer: coarse) { input[type="range"] { height: 36px; } .segmented { padding: 0; } }
+
+  .segmented { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--hb-line); border-radius: 8px; box-sizing: border-box; }
+  .segmented button { background: none; border: 0; border-radius: 6px; cursor: pointer; transition: background .15s; }
+  .segmented button:hover { background: var(--hb-tint); }
+  .segmented button.active { background: var(--hb-mine); font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+    .calendar:popover-open, .cam-menu:popover-open { animation: none; }
+  }
   .stage { position: relative; background: #000; display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden; }
   .stage video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
   .stage .freeze { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; pointer-events: none; }
@@ -625,22 +697,24 @@ const STYLE = `
   .stage.armed.zoomed { cursor: grab; }
   .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
   .message { background: rgba(0,0,0,.7); color: #fff; padding: 10px 16px; border-radius: 8px; max-width: 80%; text-align: center; }
-  .message.error { border-left: 4px solid var(--hb-error); }
+  .message.error { box-shadow: inset 0 0 0 1px var(--hb-error); }
   .spinner { width: 42px; height: 42px; border-radius: 50%; border: 4px solid rgba(255,255,255,.25); border-top-color: #fff; animation: spin .9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .badges { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; pointer-events: none; }
-  .badge { background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 10px; letter-spacing: .02em; }
-  .badge.live { background: #e5484d; }
+  .badge { background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 6px; }
+  .badge.live { background: var(--hb-live); }
   /* PTZ buttons on the live picture, bottom right; also there in full screen (#101). */
   .ptz { position: absolute; right: 10px; bottom: 10px; max-width: calc(100% - 20px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; touch-action: manipulation; }
   .ptz[hidden] { display: none; }
-  .ptz .group { display: flex; background: rgba(0,0,0,.55); border-radius: 18px; padding: 2px; }
-  .ptz button { width: 32px; height: 32px; padding: 4px; color: #fff; }
+  .ptz .group { display: flex; background: rgba(0,0,0,.6); border-radius: 10px; padding: 2px; }
+  .ptz button { width: 36px; height: 36px; color: #fff; }
+  @media (pointer: coarse) { .ptz button { width: 44px; height: 44px; } }
   .ptz button:hover { background: rgba(255,255,255,.18); }
   .ptz button svg { width: 22px; height: 22px; }
   .ptz button.busy { opacity: .5; }
   .ptz button.failed { color: var(--hb-error); }
-  .viewer { container-type: inline-size; --hb-h: 28px; }
+  .viewer { container-type: inline-size; --hb-h: 36px; }
+  @media (pointer: coarse) { .viewer { --hb-h: 44px; } }
   /* Live badges on the picture: shown for a moment when the stream changes, then faded out. */
   .badges { opacity: 0; transition: opacity .5s; }
   .badges.show { opacity: 1; transition-duration: .15s; }
@@ -655,7 +729,7 @@ const STYLE = `
   .viewer .controls {
     display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
     grid-template-areas: "source playback tools" "bar bar bar";
-    align-items: center; gap: 0 8px; padding: 2px 8px 0; border-top: 1px solid var(--hb-line);
+    align-items: center; gap: 0 12px; padding: 6px 12px 0; border-top: 1px solid var(--hb-line);
   }
   .viewer .controls.clips-view { padding-bottom: 6px; border-bottom: 1px solid var(--hb-line); }
   .viewer .controls .brk, .viewer .controls .grow { display: none; }
@@ -663,180 +737,176 @@ const STYLE = `
   .viewer .controls .playback { grid-area: playback; justify-self: center; gap: 2px; }
   .viewer .controls .source-bar { grid-area: source; justify-self: start; }
   .viewer .controls .tools { grid-area: tools; justify-self: end; gap: 4px; }
-  .viewer .controls .day-bar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 0; margin-top: 6px; }
-  .viewer .controls .icon-button { width: var(--hb-h); height: var(--hb-h); padding: 4px; }
-  .viewer .controls .icon-button svg { width: 20px; height: 20px; }
-  .viewer .controls .playback [data-action="toggle"] { width: calc(var(--hb-h) + 6px); height: calc(var(--hb-h) + 6px); }
+  .viewer .controls .day-bar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0; margin-top: 4px; }
+  .viewer .controls .icon-button { width: var(--hb-h); height: var(--hb-h); }
+  .viewer .controls .icon-button svg { width: 22px; height: 22px; }
+  /* Play stands out: it is the button used most. */
+  .viewer .controls .playback [data-action="toggle"] { margin: 0 4px; background: var(--hb-tint); }
+  .viewer .controls .playback [data-action="toggle"]:hover:enabled { background: color-mix(in srgb, var(--hb-text) 16%, transparent); }
   .viewer .controls .playback [data-action="toggle"] svg { width: 26px; height: 26px; }
-  .viewer .controls .live-button, .viewer .controls .date-button, .viewer .controls .today,
-  .viewer .controls .mark-read, .viewer .controls select { height: var(--hb-h); min-height: 0; box-sizing: border-box; }
-
-  .controls .live-button { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--hb-line); background: none; border-radius: 18px; cursor: pointer; }
-  .controls .live-button svg { fill: #e5484d; }
-  .controls .live-button.active { background: #e5484d; color: #fff; border-color: #e5484d; }
-  .controls .live-button.active svg { fill: #fff; }
-  .viewer .controls .live-button { padding: 0 12px 0 8px; flex: none; border-radius: calc(var(--hb-h) / 2); }
-  .viewer .controls .live-button svg { width: 16px; height: 16px; }
+  .viewer .controls .live-button, .viewer .controls .date-button, .viewer .controls .today, .viewer .controls .pick-cams,
+  .viewer .controls .mark-read, .viewer .controls .unread:enabled, .viewer .controls select {
+    height: var(--hb-h); min-height: 0; box-sizing: border-box; border: 1px solid var(--hb-line); border-radius: 8px; font-size: 14px; cursor: pointer;
+  }
+  .viewer .controls .live-button, .viewer .controls .date-button, .viewer .controls .pick-cams {
+    display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 0 12px 0 9px; background: none; white-space: nowrap; transition: background .15s;
+  }
+  .viewer .controls :is(.live-button, .date-button, .pick-cams, .mark-read, .unread:enabled):hover { background: var(--hb-tint); }
+  .viewer .controls :is(.live-button, .date-button, .pick-cams) svg { width: 20px; height: 20px; fill: currentColor; flex: none; }
+  .viewer .controls .live-button { font-weight: 600; }
+  .viewer .controls .live-button svg { fill: #e5484d; }
+  .viewer .controls .live-button.active, .viewer .controls .live-button.active:hover { background: var(--hb-live); color: #fff; border-color: var(--hb-live); }
+  .viewer .controls .live-button.active svg { fill: #fff; }
 
   /* The date and its day arrows never wrap and follow the Live button. */
   .viewer .controls .date-group { display: flex; align-items: center; gap: 2px; flex: none; white-space: nowrap; }
   .viewer .controls .date-picker { flex: none; }
-  .date-button {
-    display: inline-flex; align-items: center; border: 1px solid var(--hb-line); background: none; cursor: pointer;
-    white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 0;
-  }
-  .date-button:hover { background: color-mix(in srgb, var(--hb-text) 8%, transparent); }
+  .date-button { font-variant-numeric: tabular-nums; min-width: 0; }
   .date-button .short { display: none; }
   @container (max-width: 480px) {
     .date-button .long { display: none; }
     .date-button .short { display: inline; }
   }
-  .viewer .controls .date-button { padding: 0 12px; border-radius: calc(var(--hb-h) / 2); }
   .viewer .controls .date-group .icon-button:disabled { opacity: .3; }
   .viewer .controls .today { display: none; } /* "Today" is in the calendar */
 
-  /* Selects: pills without the native arrow, as narrow as the value they show. */
-  .viewer .controls select {
-    appearance: none; -webkit-appearance: none; field-sizing: content;
-    width: auto; min-width: 0; max-width: 100%; padding: 0 20px 0 10px; font-size: 14px; border-radius: calc(var(--hb-h) / 2);
-    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
-    background-position: calc(100% - 11px) 55%, calc(100% - 7px) 55%; background-size: 4px 4px; background-repeat: no-repeat;
-  }
-  .viewer .controls .quality { min-width: 58px; }
-  .controls .volume { accent-color: var(--hb-accent); cursor: pointer; }
-  .controls .volume:disabled { opacity: .35; cursor: default; }
-  .viewer .controls .volume { width: 72px; min-width: 0; margin: 0 4px 0 0; }
+  /* Selects are as narrow as the value they show. */
+  .viewer .controls select { field-sizing: content; width: auto; min-width: 0; max-width: 100%; flex: none; }
+  .viewer .controls .volume { width: 80px; min-width: 0; margin: 0 6px 0 0; }
   /* Touch devices set the volume with their own buttons (iOS ignores it in the page). */
   @media (hover: none) { .controls .volume { display: none; } }
 
   /* Panel 4: view switch (icons on narrow screens), timeline zoom, legend, unread. */
-  .viewer .controls .segmented { border-radius: calc(var(--hb-h) / 2); flex: none; height: calc(var(--hb-h) - 2px); box-sizing: border-box; }
-  .viewer .controls .segmented button { height: calc(var(--hb-h) - 4px); min-height: 0; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; }
-  .viewer .controls .segmented svg { display: none; width: 18px; height: 18px; fill: currentColor; }
+  .viewer .controls .segmented { flex: none; height: var(--hb-h); }
+  .viewer .controls .segmented button { padding: 0 12px 0 9px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; }
+  .viewer .controls .segmented button:focus-visible { outline-offset: -2px; }
+  .viewer .controls .segmented svg { width: 20px; height: 20px; fill: currentColor; }
   .viewer .controls .day-bar .zoom + .zoom { margin-left: -6px; }
   /* Which cameras share the clip list (#138). */
   .viewer .controls .cam-picker { position: relative; flex: none; }
   .viewer .controls .cam-picker[hidden] { display: none; }
-  .viewer .controls .pick-cams { display: inline-flex; align-items: center; gap: 5px; height: var(--hb-h); box-sizing: border-box; padding: 0 10px 0 7px; font-size: 13px; background: none; border: 1px solid var(--hb-line); border-radius: calc(var(--hb-h) / 2); cursor: pointer; }
-  .viewer .controls .pick-cams:hover { background: color-mix(in srgb, var(--hb-text) 8%, transparent); }
-  .viewer .controls .pick-cams.shared { border-color: var(--hb-accent); }
-  .viewer .controls .pick-cams svg { width: 18px; height: 18px; fill: currentColor; }
-  .cam-menu {
-    position: fixed; inset: auto; margin: 0; width: min(280px, calc(100vw - 16px)); max-height: min(360px, calc(100vh - 16px)); box-sizing: border-box;
-    padding: 6px; border: 1px solid var(--hb-line); border-radius: 12px; overflow-y: auto;
-    background: var(--card-background-color, var(--hb-surface)); color: var(--hb-text);
-    box-shadow: 0 16px 40px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.2); font: inherit; font-size: 14px;
-  }
+  .viewer .controls .pick-cams.shared { background: var(--hb-mine); }
+  .viewer .controls .pick-cams .count { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cam-menu { position: fixed; inset: auto; margin: 0; width: min(300px, calc(100vw - 16px)); max-height: min(380px, calc(100vh - 16px)); overflow-y: auto; font: inherit; font-size: 14px; }
   .cam-menu.fallback { display: none; position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 10; }
   .cam-menu.fallback.open { display: block; }
-  .cam-menu label { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
-  .cam-menu label:hover { background: color-mix(in srgb, var(--hb-text) 8%, transparent); }
-  .cam-menu input { margin: 0; accent-color: var(--hb-accent); flex: none; }
+  .cam-menu label { display: flex; align-items: center; gap: 10px; min-height: 40px; box-sizing: border-box; padding: 4px 10px; border-radius: 8px; cursor: pointer; }
+  @media (pointer: coarse) { .cam-menu label { min-height: 44px; } }
+  .cam-menu label:hover { background: var(--hb-tint); }
+  .cam-menu input { width: 18px; height: 18px; margin: 0; accent-color: var(--hb-accent); flex: none; }
   .cam-menu label:has(:disabled) { cursor: default; opacity: .6; }
   .cam-menu .of { color: var(--hb-muted); font-size: 12px; }
-  .viewer .controls .day-bar .legend { flex: 1 1 140px; min-width: 0; padding: 0; gap: 2px 10px; background: none; font-size: 13px; align-content: center; align-items: center; min-height: var(--hb-h); }
+  .viewer .controls .day-bar .legend { flex: 1 1 140px; min-width: 0; padding: 0; gap: 2px 6px; background: none; font-size: 13px; align-content: center; align-items: center; min-height: var(--hb-h); }
   .viewer .controls .day-bar .legend:empty { display: none; }
   .viewer .controls .day-bar .legend span, .viewer .controls .day-bar .legend button.event { font-size: 13px; line-height: 1; }
   .viewer .controls .day-bar .legend svg { width: 20px; height: 20px; }
-  .viewer .controls .day-bar .legend span::before { width: 20px; height: 20px; border-radius: 5px; }
+  .viewer .controls .day-bar .legend span { padding: 0 6px; }
+  .viewer .controls .day-bar .legend span::before { width: 12px; height: 12px; border-radius: 3px; }
   .viewer .controls .day-bar .unread-box { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; white-space: nowrap; min-height: var(--hb-h); }
-  .viewer .controls .day-bar .unread { font: inherit; font-size: 13px; line-height: 1; margin: 0; padding: 0; background: none; border: 0; }
-  .viewer .controls .day-bar .unread:enabled { height: var(--hb-h); padding: 0 12px; border: 1px solid var(--hb-line); border-radius: 16px; cursor: pointer; }
-  .viewer .controls .day-bar .unread[aria-pressed="true"] { color: #fff; background: var(--hb-accent); border-color: var(--hb-accent); }
-  .viewer .controls .day-bar .mark-read { font-size: 13px; padding: 0 12px; }
+  .viewer .controls .day-bar .unread-box:not(:has(> :not([hidden]))) { display: none; }
+  .viewer .controls .day-bar .unread { font: inherit; font-size: 14px; line-height: 1; margin: 0; padding: 0; color: var(--hb-muted); background: none; border: 0; }
+  .viewer .controls .day-bar .unread:enabled { padding: 0 12px; border: 1px solid var(--hb-line); color: var(--hb-text); }
+  .viewer .controls .day-bar .unread[aria-pressed="true"] { background: var(--hb-mine); font-weight: 600; }
+  .viewer .controls .day-bar .mark-read { padding: 0 12px; }
 
   /* Getting tight: the volume slider goes first (the sound button stays), then the day
      arrows (the calendar still picks a day). */
   @container (max-width: 880px) {
     .viewer .controls .volume { display: none; }
   }
-  @container (max-width: 780px) {
-    .viewer .controls .date-group [data-action="day-prev"], .viewer .controls .date-group [data-action="day-next"] { display: none; }
+  @media (pointer: coarse) {
+    @container (max-width: 1060px) {
+      .viewer .controls .date-group [data-action="day-prev"], .viewer .controls .date-group [data-action="day-next"] { display: none; }
+    }
+    @container (min-width: 860px) and (max-width: 980px) { .viewer .controls .seek { display: none; } }
   }
 
-  /* Narrow: three rows. The panels dissolve into one wrapping line and each control is placed
-     with "order"; the two empty .brk elements end rows 1 and 2.
-     row 1: live, date, [prev play next], quality, speed, sound
-     row 2: view switch, zoom ........ source, download, full screen
-     row 3: legend (wraps) ........ [new, read all] */
-  @container (max-width: 700px) {
-    .viewer { --hb-h: 30px; }
-    .viewer .controls { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; row-gap: 0; padding: 2px 4px; }
+  /* Narrow: the panels dissolve into one wrapping line and each control is placed with "order"; the
+     two empty .brk elements end rows 1 and 2.
+     row 1: live, [prev back play forward next], sound
+     row 2: date with its arrows ........ quality, speed
+     row 3: view switch, zoom, cameras ........ source, download, full screen
+     row 4: legend (scrolls sideways) ........ [new, read all] */
+  @container (max-width: 860px) {
+    .viewer .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; }
     .viewer .controls.clips-view { padding-bottom: 6px; }
     .viewer .controls .source-bar, .viewer .controls .tools, .viewer .controls .day-bar { display: contents; }
-    .viewer .controls .brk { display: block; flex: 0 0 100%; height: 0; }
-    .viewer .controls .grow { display: block; flex: 1 1 0; }
-    .viewer .controls .seek, .viewer .controls .live-button span { display: none; }
-    .viewer .controls .live-button { padding: 0 8px; order: 10; }
-    .viewer .controls .date-group { order: 20; }
+    .viewer .controls .brk { display: block; flex: 0 0 100%; height: 0; margin-top: -4px; }
+    .viewer .controls .grow { display: block; flex: 1 1 0; order: 100; }
+    .viewer .controls .live-button { order: 10; }
     .viewer .controls .playback { display: flex; order: 30; flex: none; gap: 0; margin: 0 auto; }
-    .viewer .controls .quality { order: 40; min-width: 0; }
-    .viewer .controls .speed { order: 50; }
+    .viewer .controls .playback [data-action="toggle"] { margin: 0; }
     .viewer .controls [data-action="sound"] { order: 60; }
     .viewer .controls .brk1 { order: 70; }
-    .viewer .controls .day-bar .view-switch { order: 80; }
+    .viewer .controls .date-group { order: 72; margin-right: auto; }
+    .viewer .controls .date-group [data-action="day-prev"], .viewer .controls .date-group [data-action="day-next"] { display: inline-flex; }
+    .viewer .controls .quality { order: 74; }
+    .viewer .controls .speed { order: 76; }
+    .viewer .controls .brk2 { order: 80; }
+    .viewer .controls .day-bar .view-switch { order: 82; }
     .viewer .controls .day-bar .zoom { order: 90; }
-    .viewer .controls .cam-picker { order: 95; margin-top: 4px; }
-    .viewer .controls .pick-cams { padding: 0 8px 0 5px; }
+    .viewer .controls .cam-picker { order: 95; }
+    .viewer .controls .pick-cams { padding: 0 9px; }
     .viewer .controls .pick-cams .lbl { display: none; }
-    .viewer .controls .grow { order: 100; }
     .viewer .controls .source { order: 110; }
     .viewer .controls [data-action="download"] { order: 120; }
     .viewer .controls [data-action="fullscreen"] { order: 130; }
-    .viewer .controls .brk2 { order: 140; }
-    .viewer .controls .day-bar .view-switch, .viewer .controls .day-bar .zoom, .viewer .controls .source,
-    .viewer .controls [data-action="download"], .viewer .controls [data-action="fullscreen"] { margin-top: 4px; }
-    .viewer .controls .day-bar .legend { order: 150; flex: 1 1 0; margin-top: 4px; align-self: flex-start; }
-    .viewer .controls .day-bar .unread-box { order: 160; margin-top: 4px; align-self: flex-start; }
-    .viewer .controls .segmented button { padding: 0 10px; }
-    .viewer .controls .segmented svg { display: block; }
-    .viewer .controls .segmented .lbl { display: none; }
+    /* One row that scrolls: its end fades out, as a sign that it goes on. */
+    .viewer .controls .day-bar .legend { order: 150; flex: 1 1 200px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 24px; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+    .viewer .controls .day-bar .legend > * { flex: none; }
+    .viewer .controls .day-bar .unread-box { order: 160; }
   }
-  .calendar {
-    position: fixed; inset: auto; margin: 0; width: min(296px, calc(100vw - 16px)); box-sizing: border-box;
-    padding: 10px 10px 8px; border: 1px solid var(--hb-line); border-radius: 16px;
-    background: var(--card-background-color, var(--hb-surface)); color: var(--hb-text);
-    box-shadow: 0 16px 40px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.2); font: inherit; overflow: visible;
+  @container (max-width: 480px) {
+    .viewer .controls .live-button span, .viewer .controls .segmented .lbl { display: none; }
+    .viewer .controls .live-button { width: var(--hb-h); padding: 0; justify-content: center; }
+    .viewer .controls .segmented button { width: calc(var(--hb-h) - 2px); padding: 0; }
   }
+  @container (max-width: 370px) {
+    .viewer .controls .seek, .viewer .controls .date-group [data-action="day-prev"], .viewer .controls .date-group [data-action="day-next"] { display: none; }
+    .viewer .controls { column-gap: 2px; }
+    .viewer .controls .day-bar .zoom { width: 36px; }
+  }
+  .calendar { position: fixed; inset: auto; margin: 0; width: min(308px, calc(100vw - 16px)); font: inherit; overflow: visible; }
+  @media (pointer: coarse) { .calendar { width: min(338px, calc(100vw - 16px)); } }
   .calendar.fallback { display: none; position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 10; }
   .calendar.fallback.open { display: block; }
   .date-picker { position: relative; min-width: 0; }
   .cal-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 4px; }
-  .cal-head .icon-button { width: 34px; height: 34px; padding: 5px; }
-  .cal-title { font-weight: 500; font-size: 15px; display: inline-flex; align-items: center; gap: 8px; }
+  .viewer .controls .cal-head .icon-button { width: 40px; height: 40px; }
+  .cal-title { font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; gap: 8px; }
   .cal-title::after {
     content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--hb-line);
     border-top-color: var(--hb-accent); animation: spin .8s linear infinite; visibility: hidden;
   }
   .calendar.loading .cal-title::after { visibility: visible; }
   .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
-  .cal-wd { text-align: center; font-size: 11px; color: var(--hb-muted); padding: 4px 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+  .cal-wd { text-align: center; font-size: 12px; color: var(--hb-muted); padding: 4px 0 6px; }
   .cal-day {
-    position: relative; aspect-ratio: 1; min-width: 0; border: 0; border-radius: 50%; background: none; padding: 0;
-    cursor: pointer; font-size: 14px; font-variant-numeric: tabular-nums;
+    position: relative; aspect-ratio: 1; min-width: 0; border: 0; border-radius: 8px; background: none; padding: 0;
+    cursor: pointer; font-size: 15px; font-variant-numeric: tabular-nums;
     display: flex; align-items: center; justify-content: center; transition: background .12s;
   }
   .cal-day:hover:not(:disabled) { background: color-mix(in srgb, var(--hb-text) 10%, transparent); }
   .cal-day:disabled { opacity: .28; cursor: default; }
   .cal-day.norec:not(.selected):not(:disabled) { color: var(--hb-muted); }
-  .cal-day.rec { font-weight: 500; }
+  .cal-day.rec { font-weight: 600; }
   .cal-day.rec::after {
     content: ""; position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px;
     border-radius: 50%; background: var(--hb-accent);
   }
   .cal-day.cal-today { box-shadow: inset 0 0 0 1.5px var(--hb-accent); }
-  .cal-day.selected { background: var(--hb-accent); color: var(--text-primary-color, #fff); font-weight: 600; }
-  .cal-day.selected:hover { background: var(--hb-accent); }
+  .cal-day.selected, .cal-day.selected:hover:not(:disabled) { background: var(--hb-text); color: var(--hb-surface); font-weight: 600; }
   .cal-day.selected.rec::after { background: currentColor; }
   .cal-foot {
     display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 8px;
-    border-top: 1px solid var(--hb-line); font-size: 12px; color: var(--hb-muted);
+    border-top: 1px solid var(--hb-line); font-size: 13px; color: var(--hb-muted);
   }
   .cal-foot .key { display: inline-flex; align-items: center; gap: 6px; }
   .cal-foot .key::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--hb-accent); }
   .cal-foot .key[hidden] { visibility: hidden; display: inline-flex; }
-  .cal-foot button { background: none; border: 0; color: var(--hb-accent); font-weight: 500; cursor: pointer; padding: 4px 8px; border-radius: 12px; }
-  .cal-foot button:hover { background: color-mix(in srgb, var(--hb-accent) 12%, transparent); }
+  .cal-foot button { background: none; border: 1px solid var(--hb-line); color: var(--hb-text); font-weight: 600; font-size: 14px; cursor: pointer; min-height: 36px; padding: 0 14px; border-radius: 8px; }
+  @media (pointer: coarse) { .cal-foot button { min-height: 44px; } }
+  .cal-foot button:hover { background: var(--hb-tint); }
   .timeline { position: relative; user-select: none; touch-action: none; }
   .timeline canvas { width: 100%; height: 100%; display: block; cursor: pointer; }
   .tooltip { position: absolute; top: 2px; transform: translateX(-50%); background: var(--hb-text); color: var(--hb-surface); font-size: 12px; padding: 2px 6px; border-radius: 4px; pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -850,14 +920,15 @@ const STYLE = `
   .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--c); }
   .legend span.event::before { display: none; }
   .legend span.event svg, .legend button.event svg { width: 16px; height: 16px; padding: 2px; border-radius: 50%; background: var(--c); fill: #fff; box-sizing: border-box; }
-  .legend button.event { display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; background: none; border: 0; padding: 2px 4px; margin: -2px -4px; border-radius: 10px; cursor: pointer; }
-  .legend button.event:hover { background: color-mix(in srgb, var(--hb-text) 8%, transparent); }
-  .legend button.event.off { opacity: .45; text-decoration: line-through; }
+  .legend button.event { display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; background: none; border: 0; padding: 0 6px; min-height: 28px; border-radius: 8px; cursor: pointer; }
+  @media (pointer: coarse) { .legend button.event { min-height: 44px; } }
+  .legend button.event:hover { background: var(--hb-tint); }
+  .legend button.event.off { opacity: .6; text-decoration: line-through; }
   .legend button.event.off svg { background: var(--hb-muted); }
   .clip { display: flex; align-items: center; gap: 8px; padding: 4px 12px 0; font-size: 12px; color: var(--hb-muted); font-variant-numeric: tabular-nums; }
   .clip[hidden] { display: none; }
   .clip .clip-at, .clip .clip-length { white-space: nowrap; }
-  .clip input { flex: 1; min-width: 0; margin: 0; accent-color: var(--hb-accent); }
+  .clip input { flex: 1; min-width: 0; }
   .hint { font-size: 12px; color: var(--hb-muted); padding: 0 12px 4px; }
   .view-switch { flex: none; }
   .view-switch button { font-size: 13px; }
@@ -868,11 +939,11 @@ const STYLE = `
   .clip-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; color: inherit; }
   .clip-item { position: relative; display: flex; min-width: 0; }
   .clip-item .clip-card { flex: 1; }
-  .clip-item .expand { position: absolute; top: 4px; left: 4px; width: 28px; height: 28px; padding: 4px; color: #fff; background: rgba(0,0,0,.55); opacity: 0; transition: opacity .15s; }
+  .clip-item .expand { position: absolute; top: 4px; left: 4px; width: 32px; height: 32px; color: #fff; background: rgba(0,0,0,.6); opacity: 0; transition: opacity .15s; }
   .clip-item .expand:hover { background: rgba(0,0,0,.8); }
   .clip-item .expand svg { width: 20px; height: 20px; }
   .clip-item:hover .expand, .clip-item .expand:focus-visible { opacity: 1; }
-  @media (hover: none) { .clip-item .expand { opacity: 1; } }
+  @media (hover: none) { .clip-item .expand { opacity: 1; width: 40px; height: 40px; } }
   .clip-item:has(.failed) .expand { display: none; }
   /* The large picture of a clip (#135): over the whole window, from the clip list. */
   .preview { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; box-sizing: border-box; background: #000; color: #fff; }
@@ -888,9 +959,9 @@ const STYLE = `
   .preview .preview-bar { --below: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 4px; padding: 6px calc(8px + var(--safe-area-inset-right, env(safe-area-inset-right, 0px))) calc(6px + var(--below)) calc(8px + var(--safe-area-inset-left, env(safe-area-inset-left, 0px))); background: #1c1c1c; }
   .preview .preview-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-variant-numeric: tabular-nums; }
   .preview .preview-text span { color: #aaa; }
-  .preview .preview-read { background: none; border: 1px solid rgba(255,255,255,.3); border-radius: 16px; padding: 4px 12px; min-height: 32px; cursor: pointer; font-size: 13px; white-space: nowrap; }
+  .preview .preview-read { background: none; border: 1px solid rgba(255,255,255,.3); border-radius: 8px; padding: 0 14px; min-height: 44px; cursor: pointer; font-size: 14px; white-space: nowrap; }
   .preview .preview-read[hidden] { display: none; }
-  .preview .preview-read[aria-pressed="true"] { background: var(--hb-accent); border-color: var(--hb-accent); }
+  .preview .preview-read[aria-pressed="true"] { background: #fff; border-color: #fff; color: #101a30; }
   .preview .icon-button:hover, .preview .preview-read:hover { background: rgba(255,255,255,.18); }
   .preview .icon-button:disabled { background: none; }
   @media (max-width: 600px) {
@@ -905,7 +976,7 @@ const STYLE = `
     .preview [data-preview="next"] { grid-column: 4; }
     .preview [data-preview="close"] { grid-column: 5; justify-self: end; }
   }
-  .clip-card .thumb { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-radius: 6px; box-sizing: border-box; }
+  .clip-card .thumb { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-radius: 8px; box-sizing: border-box; }
   .clip-card:hover .thumb { outline: 2px solid color-mix(in srgb, var(--hb-accent) 50%, transparent); }
   .clip-card.active .thumb { outline: 2px solid var(--hb-accent); }
   .clip-card img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .2s; }
@@ -928,7 +999,7 @@ const STYLE = `
   .clip-item.has-state .mark { display: flex; }
   .clip-item:hover .mark, .clip-item .mark:focus-visible, .clip-item.has-unread .mark { opacity: 1; }
   .clip-item.has-unread .mark::before { background: var(--hb-accent); border: 0; box-shadow: 0 0 0 1.5px #fff; }
-  @media (hover: none) { .clip-item .mark { opacity: 1; } }
+  @media (hover: none) { .clip-item .mark { opacity: 1; width: 40px; height: 40px; } }
   .clip-card .clip-kind::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--c, var(--hb-line)); }
 `;
 
@@ -1269,7 +1340,7 @@ class Timeline {
       ctx.fillStyle = "#fff";
       ctx.shadowColor = "rgba(0,0,0,.45)";
       ctx.shadowBlur = 2;
-      ctx.fill(new Path2D(eventSymbol(ev.kind)), "evenodd");
+      ctx.fill(new Path2D(eventSymbol(ev.kind)));
       ctx.restore();
     }
 
@@ -1322,7 +1393,7 @@ class Timeline {
           ctx.font = "11px sans-serif";
           const w = Math.ceil(ctx.measureText(label).width) + 10;
           const lx = Math.max(w / 2, Math.min(width - w / 2, px));
-          ctx.fillStyle = "#e5484d";
+          ctx.fillStyle = "#c9102c";
           ctx.beginPath();
           if (ctx.roundRect) ctx.roundRect(lx - w / 2, height - 15, w, 14, 4);
           else ctx.rect(lx - w / 2, height - 15, w, 14);
@@ -2379,7 +2450,7 @@ class Viewer {
             <div class="date-group">
               <button class="icon-button" data-action="day-prev">${ICONS.left}</button>
               <div class="date-picker">
-                <button class="date-button" data-action="calendar"><span class="long"></span><span class="short"></span></button>
+                <button class="date-button" data-action="calendar">${ICONS.calendar}<span class="long"></span><span class="short"></span></button>
                 <div class="calendar" role="dialog"></div>
               </div>
               <button class="icon-button" data-action="day-next">${ICONS.right}</button>
@@ -2390,11 +2461,11 @@ class Viewer {
           </div>
           <!-- 3. sound / download / full screen (+ speed) -->
           <div class="panel tools">
+            <select class="speed" hidden></select>
             <button class="icon-button" data-action="sound">${ICONS.soundOff}</button>
             <input class="volume" type="range" min="0" max="1" step="0.05" value="0">
             <button class="icon-button" data-action="download">${ICONS.download}</button>
             <button class="icon-button" data-action="fullscreen">${ICONS.fullscreen}</button>
-            <select class="speed" hidden></select>
           </div>
           <i class="brk brk1"></i><i class="grow"></i><i class="brk brk2"></i>
           <!-- 4. view switch / timeline zoom / legend / unread -->
@@ -2403,8 +2474,8 @@ class Viewer {
               <button data-action="view-timeline">${VIEW_ICONS.timeline}<span class="lbl"></span></button>
               <button data-action="view-clips">${VIEW_ICONS.clips}<span class="lbl"></span></button>
             </div>
-            <button class="icon-button zoom" data-action="zoom-in">${ICONS.plus}</button>
-            <button class="icon-button zoom" data-action="zoom-out">${ICONS.minus}</button>
+            <button class="icon-button zoom" data-action="zoom-in">${ICONS.zoomIn}</button>
+            <button class="icon-button zoom" data-action="zoom-out">${ICONS.zoomOut}</button>
             <div class="cam-picker" hidden>
               <button class="pick-cams">${ICONS.cams}<span class="lbl"></span><span class="count"></span></button>
               <div class="cam-menu" role="dialog"></div>
@@ -2473,6 +2544,7 @@ class Viewer {
       if (clip) this.seek(new Date(clip.start + Number(clipRange.value) * 1000));
     });
     root.querySelector(".volume").addEventListener("input", (e) => this.setVolume(Number(e.target.value)));
+    for (const range of root.querySelectorAll('input[type="range"]')) range.addEventListener("input", () => fillRange(range));
     root.querySelector(".clips").addEventListener("click", (e) => this._click(e));
     // Scrolling the clip list by hand (not the list scrolling itself) holds back its following.
     for (const type of ["wheel", "touchstart", "touchmove", "pointerdown"]) {
@@ -2619,6 +2691,7 @@ class Viewer {
     // The volume slider shows 0 while muted, like Home Assistant's own player.
     const slider = this.root.querySelector(".volume");
     slider.value = String(muted || silent ? 0 : this.video.volume);
+    fillRange(slider);
     slider.disabled = silent;
     slider.title = this.t.ui("volume");
     slider.setAttribute("aria-label", this.t.ui("volume"));
@@ -4112,6 +4185,7 @@ class Viewer {
     const length = (clip.end - clip.start) / 1000;
     if (range.max !== String(length)) range.max = String(length);
     range.value = String(Math.min(length, Math.max(0, (position - clip.start) / 1000)));
+    fillRange(range);
     // The place in the recording; in the clip list also the time of day of this moment (the timeline shows it at its playhead).
     bar.querySelector(".clip-at").textContent = duration(position - clip.start) + (this.view === "clips" ? ` · ${clock(new Date(position))}` : "");
     bar.querySelector(".clip-length").textContent = duration(clip.end - clip.start);
@@ -4522,7 +4596,7 @@ class Wall {
             <div class="date-group">
               <button class="icon-button" data-action="day-prev">${ICONS.left}</button>
               <div class="date-picker">
-                <button class="date-button" data-action="calendar"><span class="long"></span><span class="short"></span></button>
+                <button class="date-button" data-action="calendar">${ICONS.calendar}<span class="long"></span><span class="short"></span></button>
                 <div class="calendar" role="dialog"></div>
               </div>
               <button class="icon-button" data-action="day-next">${ICONS.right}</button>
@@ -4535,8 +4609,8 @@ class Wall {
           </div>
           <i class="brk brk1"></i><i class="grow"></i><i class="brk brk2"></i>
           <div class="day-bar">
-            <button class="icon-button zoom" data-action="zoom-in">${ICONS.plus}</button>
-            <button class="icon-button zoom" data-action="zoom-out">${ICONS.minus}</button>
+            <button class="icon-button zoom" data-action="zoom-in">${ICONS.zoomIn}</button>
+            <button class="icon-button zoom" data-action="zoom-out">${ICONS.zoomOut}</button>
             <div class="legend"></div>
             <div class="pager">
               <button class="icon-button" data-action="page-prev">${ICONS.left}</button>
@@ -5036,23 +5110,27 @@ class HikvisionBridgePanel extends HTMLElement {
         :host { display: block; height: 100%; background: var(--hb-bg); }
         .layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: 56px minmax(0, 1fr); height: 100vh; height: 100dvh; }
         header { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--app-header-background-color, var(--hb-surface)); color: var(--app-header-text-color, var(--hb-text)); border-bottom: 1px solid var(--hb-line); }
-        header h1 { font-size: 20px; font-weight: 400; margin: 0 0 0 4px; }
+        header h1 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 0 4px; }
         header .menu { display: none; }
         :host([narrow]) header .menu { display: inline-flex; }
         aside { overflow-y: auto; border-right: 1px solid var(--hb-line); background: var(--hb-surface); }
-        aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--hb-muted); margin: 14px 16px 8px; font-weight: 500; }
-        .cam { display: flex; gap: 10px; align-items: center; width: 100%; padding: 8px 12px; background: none; border: 0; border-left: 3px solid transparent; cursor: pointer; text-align: left; }
-        .cam:hover { background: color-mix(in srgb, var(--hb-text) 6%, transparent); }
-        .cam.active { border-left-color: var(--hb-accent); background: color-mix(in srgb, var(--hb-accent) 12%, transparent); }
+        aside h2 { font-size: 14px; margin: 14px 16px 8px; font-weight: 600; }
+        .list { padding-bottom: 8px; }
+        .cam { display: flex; gap: 10px; align-items: center; width: calc(100% - 16px); margin: 0 8px 2px; padding: 6px; background: none; border: 0; border-radius: 10px; cursor: pointer; text-align: left; transition: background .15s; }
+        .cam:hover { background: var(--hb-tint); }
+        .cam.active { background: var(--hb-mine); }
+        .cam.active .name { font-weight: 600; }
         .cam .pic { position: relative; display: block; flex: none; line-height: 0; }
         .cam img, .cam .noimg { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; background: #000; flex: none; }
         /* Detections going on now (#140), on the preview. */
         .cam .now { position: absolute; right: 3px; bottom: 3px; }
+        .cam > span:last-child { min-width: 0; }
         .cam .name { font-size: 14px; }
         .cam .sub { font-size: 12px; color: var(--hb-muted); }
         .cam.offline { opacity: .5; }
         .cam[hidden], .device-filter[hidden] { display: none; }
-        .device-filter { display: block; box-sizing: border-box; width: calc(100% - 24px); margin: 0 12px 8px; text-overflow: ellipsis; }
+        .device-filter { display: block; box-sizing: border-box; width: calc(100% - 28px); margin: 0 14px 8px; text-overflow: ellipsis; }
+        select.device-filter { display: flex; }
         .cam.all .pic { display: flex; align-items: center; justify-content: center; width: 96px; height: 54px; border-radius: 6px; background: color-mix(in srgb, var(--hb-text) 8%, transparent); }
         .cam.all svg { width: 28px; height: 28px; fill: currentColor; }
         main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -5068,7 +5146,7 @@ class HikvisionBridgePanel extends HTMLElement {
         .tile .spinner { width: 28px; height: 28px; border-width: 3px; }
         /* Hikvision cameras write the date at the top left and their name at the bottom right. */
         .tile-bar { position: absolute; bottom: 6px; left: 6px; right: 6px; display: flex; align-items: center; gap: 6px; pointer-events: none; }
-        .tile-name { background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tile-name { background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .tile .now { flex: none; }
         .tile-open { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; background: none; border: 0; cursor: zoom-in; }
         .tile-open:hover { box-shadow: inset 0 0 0 2px rgba(255,255,255,.45); }
@@ -5079,10 +5157,10 @@ class HikvisionBridgePanel extends HTMLElement {
         .lane-names { flex: none; max-width: 120px; padding-top: 8px; font-size: 12px; line-height: 18px; color: var(--hb-muted); }
         .lane-names span { display: block; height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .wall .timeline { flex: 1; min-width: 0; height: auto; padding: 0; }
-        @container (max-width: 700px) {
-          .viewer.wall .controls .wall-size { order: 110; margin-top: 4px; }
-          .viewer.wall .controls .pager { order: 105; margin: 4px 0 0; }
-          .wall-lanes { padding: 0 6px 4px; }
+        @container (max-width: 860px) {
+          .viewer.wall .controls .wall-size { order: 78; }
+          .viewer.wall .controls .pager { order: 105; margin: 0; }
+          .wall-lanes { padding: 0 8px 4px; }
           .lane-names { max-width: 76px; }
         }
         .viewer { display: flex; flex-direction: column; height: 100%; min-height: 0; }
@@ -5090,9 +5168,8 @@ class HikvisionBridgePanel extends HTMLElement {
         .controls, .day-bar { background: var(--hb-surface); }
         .controls { border-top: 1px solid var(--hb-line); }
         .day-bar { display: flex; align-items: center; gap: 4px; padding: 0 8px; }
-        .today { background: none; border: 1px solid var(--hb-line); border-radius: 16px; padding: 4px 12px; cursor: pointer; margin-left: 4px; min-height: 32px; }
         .unread { font-size: 13px; color: var(--hb-muted); white-space: nowrap; font-variant-numeric: tabular-nums; margin-right: 4px; }
-        .mark-read { background: none; border: 1px solid var(--hb-line); border-radius: 16px; padding: 4px 12px; cursor: pointer; min-height: 32px; color: inherit; font: inherit; font-size: 13px; }
+        .mark-read { background: none; }
         .timeline { height: 84px; background: var(--hb-surface); padding: 0 12px; }
         .clips { height: var(--hb-clips-height, 200px); max-height: max(120px, calc(100% - 260px)); flex: none; box-sizing: border-box; }
         .splitter:not([hidden]) { display: flex; align-items: center; justify-content: center; flex: none; height: 10px; background: var(--hb-surface); cursor: ns-resize; touch-action: none; }
@@ -5121,9 +5198,10 @@ class HikvisionBridgePanel extends HTMLElement {
         :host([cams-top]) aside h2 { display: none; }
         /* The row of cameras scrolls on its own, so the device filter above it stays in place. */
         :host([cams-top]) .list { display: flex; overflow-x: auto; }
-        :host([cams-top]) .device-filter { width: auto; max-width: calc(100% - 16px); margin: 8px 8px 0; }
-        :host([cams-top]) .cam { flex-direction: column; width: auto; min-width: 120px; border-left: 0; border-bottom: 3px solid transparent; padding: 8px; text-align: center; }
-        :host([cams-top]) .cam.active { border-bottom-color: var(--hb-accent); }
+        :host([cams-top]) .device-filter { width: fit-content; max-width: calc(100% - 16px); margin: 8px 8px 0; }
+        :host([cams-top]) .cam { flex: none; flex-direction: column; width: 112px; margin: 8px 0 8px 8px; gap: 6px; text-align: center; }
+        :host([cams-top]) .cam > span:last-child { max-width: 100%; }
+        :host([cams-top]) .cam .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         :host([cams-top]) .cam .sub { display: none; }
         @media (max-width: 860px) {
           .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: 48px auto minmax(0, 1fr); }
@@ -5137,11 +5215,12 @@ class HikvisionBridgePanel extends HTMLElement {
           aside { border-right: 0; border-bottom: 1px solid var(--hb-line); overflow-x: auto; overflow-y: hidden; }
           aside h2 { display: none; }
           .list { display: flex; overflow-x: auto; }
-          .device-filter { width: auto; max-width: calc(100% - 12px); margin: 6px 6px 0; }
-          .cam { flex-direction: column; width: auto; min-width: 96px; border-left: 0; border-bottom: 3px solid transparent; padding: 6px; gap: 4px; text-align: center; }
+          .device-filter { width: fit-content; max-width: calc(100% - 12px); margin: 6px 6px 0; }
+          .cam, :host([cams-top]) .cam { flex: none; flex-direction: column; width: 96px; margin: 4px 0 4px 4px; gap: 4px; text-align: center; }
+          .cam > span:last-child { max-width: 100%; }
           .cam img, .cam .noimg, .cam.all .pic { width: 80px; height: 45px; }
-          .cam .name { font-size: 12px; }
-          .cam.active { border-bottom-color: var(--hb-accent); }
+          .cam .name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+          .list { padding-bottom: 0; scrollbar-width: none; }
           .cam .sub { display: none; }
           .stage { min-height: 200px; }
           .timeline { height: 72px; padding: 0 6px; }
@@ -5155,6 +5234,24 @@ class HikvisionBridgePanel extends HTMLElement {
              and its controls stay in place. Only a very short screen scrolls the page. */
           .clips { flex: 1 1 0; height: auto; max-height: none; min-height: 180px; }
           .splitter:not([hidden]) { display: none; }
+        }
+        /* A phone held sideways: the picture gets the height, with the playback buttons below it; the
+           timeline follows on scrolling. The cameras are names without previews. */
+        @media (max-height: 500px) {
+          main { overflow-y: auto; }
+          .viewer { height: auto; min-height: 100%; }
+          .wall-stage { flex: none; height: max(200px, calc(100dvh - 156px)); }
+          .stage { flex: none; height: max(200px, calc(100dvh - 190px)); }
+          .splitter:not([hidden]) { display: none; }
+        }
+        @media (max-height: 500px) and (max-width: 860px) {
+          aside, :host([no-header]) aside { display: flex; align-items: center; overflow: hidden; }
+          .aside-head { display: none; }
+          .list { flex: 1; min-width: 0; }
+          .device-filter { flex: none; max-width: 180px; margin: 2px 0 2px 8px; }
+          .cam .pic, .cam.all .pic { display: none; }
+          .cam, :host([cams-top]) .cam { width: auto; min-height: 44px; margin: 2px 0 2px 4px; padding: 0 12px; justify-content: center; }
+          .cam .name { font-size: 14px; }
         }
       </style>
       <div class="layout">
@@ -5224,7 +5321,7 @@ class HikvisionBridgePanel extends HTMLElement {
     // Devices by entry id, in the order of the list.
     const devices = new Map(cameras.map((c) => [c.entry_id, c.device]));
     // First of the list: all cameras side by side.
-    const all = `<button class="cam all"${cameras.length < 2 ? " hidden" : ""}><span class="pic">${VIEW_ICONS.clips}</span><span class="name"></span></button>`;
+    const all = `<button class="cam all"${cameras.length < 2 ? " hidden" : ""}><span class="pic">${ICONS.grid}</span><span class="name"></span></button>`;
     list.innerHTML = all + cameras
       .map(
         (c, i) => `
@@ -5434,9 +5531,8 @@ class HikvisionBridgeCard extends HTMLElement {
         .stage { aspect-ratio: 16 / 9; flex: 1; }
         .stage.armed::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--hb-accent); pointer-events: none; }
         .day-bar { display: flex; align-items: center; gap: 2px; padding: 0 4px; }
-        .today { background: none; border: 1px solid var(--hb-line); border-radius: 16px; padding: 2px 10px; cursor: pointer; }
         .unread { font-size: 12px; color: var(--hb-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-        .mark-read { background: none; border: 1px solid var(--hb-line); border-radius: 16px; padding: 2px 10px; cursor: pointer; color: inherit; font: inherit; font-size: 12px; }
+        .mark-read { background: none; }
         .timeline { height: 64px; padding: 0 8px; }
       </style>
       <ha-card><div class="card"></div></ha-card>`;
