@@ -27,14 +27,15 @@
 
 ## Features
 
-| Feature | What you get |
-| --- | --- |
-| <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/detections.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; **[Detections](https://yannik2480.github.io/hikvision_bridge/entities/#detections)** | Motion, line crossing, intrusion and more, as sensors, events and device triggers |
-| <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/recordings.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; **[Recordings](https://yannik2480.github.io/hikvision_bridge/recordings/)** | Played from the recorder or memory card, on a timeline, in the media browser and as a dashboard card |
-| <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/doors.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; **[Door&nbsp;stations](https://yannik2480.github.io/hikvision_bridge/door-station/)** | Bell, call status, door release and access log |
-| <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/plates.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; **[License&nbsp;plates](https://yannik2480.github.io/hikvision_bridge/license-plates/)** | The last plate as a sensor, with the allow list of the camera |
-| <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/settings.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; **[Camera&nbsp;settings](https://yannik2480.github.io/hikvision_bridge/entities/#image-settings)** | Day and night mode, light, WDR, picture, PTZ, detections on or off |
-| <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/siren.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; **[Light&nbsp;and&nbsp;siren](https://yannik2480.github.io/hikvision_bridge/entities/#deterrence-and-audio)** | White light, strobe light and alarm sound, where the camera has them |
+<table>
+<tr><th align="left">Feature</th><th align="left">What you get</th></tr>
+<tr><td nowrap><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/detections.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; <b><a href="https://yannik2480.github.io/hikvision_bridge/entities/#detections">Detections</a></b></td><td>Motion, line crossing, intrusion and more, as sensors, events and device triggers</td></tr>
+<tr><td nowrap><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/recordings.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; <b><a href="https://yannik2480.github.io/hikvision_bridge/recordings/">Recordings</a></b></td><td>Played from the recorder or memory card, on a timeline, in the media browser and as a dashboard card</td></tr>
+<tr><td nowrap><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/doors.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; <b><a href="https://yannik2480.github.io/hikvision_bridge/door-station/">Door stations</a></b></td><td>Bell, call status, door release and access log</td></tr>
+<tr><td nowrap><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/plates.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; <b><a href="https://yannik2480.github.io/hikvision_bridge/license-plates/">License plates</a></b></td><td>The last plate as a sensor, with the allow list of the camera</td></tr>
+<tr><td nowrap><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/settings.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; <b><a href="https://yannik2480.github.io/hikvision_bridge/entities/#image-settings">Camera settings</a></b></td><td>Day and night mode, light, WDR, picture, PTZ, detections on or off</td></tr>
+<tr><td nowrap><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/siren.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; <b><a href="https://yannik2480.github.io/hikvision_bridge/entities/#deterrence-and-audio">Light and siren</a></b></td><td>White light, strobe light and alarm sound, where the camera has them</td></tr>
+</table>
 
 Events are pushed by the device, video stays on your recorder. The integration only changes something on a
 device when you switch an entity, call an action or confirm a repair.
@@ -56,16 +57,17 @@ Without HACS, copy `custom_components/hikvision_bridge` into your `config/custom
 
 ## Documentation
 
-| Page | What it covers |
-| --- | --- |
-| <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/setup.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; **[Setup](https://yannik2480.github.io/hikvision_bridge/setup/)** | Every field and option, direct camera connections, user rights, Hik-Connect |
-| <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/nvr.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; **[NVR&nbsp;and&nbsp;DVR](https://yannik2480.github.io/hikvision_bridge/nvr/)** | Add a recorder with all channels |
-| <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/devices.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; **[Tested&nbsp;devices](https://yannik2480.github.io/hikvision_bridge/devices/)** | Models and firmware versions that were tested |
-| <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/viewer.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; **[Viewer&nbsp;and&nbsp;formats](https://yannik2480.github.io/hikvision_bridge/panel/)** | Controls, quality, encrypted recordings, Advanced Camera Card |
-| <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/list.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; **[All&nbsp;functions](https://yannik2480.github.io/hikvision_bridge/entities/)** | Every entity and action |
-| <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/automations.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; **[Automations](https://yannik2480.github.io/hikvision_bridge/automations/)** | Ready to copy, for example the doorbell with picture and door button |
-| <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/help.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; **[Help](https://yannik2480.github.io/hikvision_bridge/help/)** | No events, no picture, login locked, known limits |
-| <img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/compare.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; **[Comparison](https://yannik2480.github.io/hikvision_bridge/comparison/)** | Next to the built-in integration, ONVIF and Hikvision Next |
+<table>
+<tr><th align="left">Page</th><th align="left">What it covers</th></tr>
+<tr><td nowrap><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/setup.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; <b><a href="https://yannik2480.github.io/hikvision_bridge/setup/">Setup</a></b></td><td>Every field and option, direct camera connections, user rights, Hik-Connect</td></tr>
+<tr><td nowrap><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/nvr.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; <b><a href="https://yannik2480.github.io/hikvision_bridge/nvr/">NVR and DVR</a></b></td><td>Add a recorder with all channels</td></tr>
+<tr><td nowrap><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/devices.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; <b><a href="https://yannik2480.github.io/hikvision_bridge/devices/">Tested devices</a></b></td><td>Models and firmware versions that were tested</td></tr>
+<tr><td nowrap><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/viewer.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; <b><a href="https://yannik2480.github.io/hikvision_bridge/panel/">Viewer and formats</a></b></td><td>Controls, quality, encrypted recordings, Advanced Camera Card</td></tr>
+<tr><td nowrap><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/list.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; <b><a href="https://yannik2480.github.io/hikvision_bridge/entities/">All functions</a></b></td><td>Every entity and action</td></tr>
+<tr><td nowrap><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/automations.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; <b><a href="https://yannik2480.github.io/hikvision_bridge/automations/">Automations</a></b></td><td>Ready to copy, for example the doorbell with picture and door button</td></tr>
+<tr><td nowrap><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/help.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; <b><a href="https://yannik2480.github.io/hikvision_bridge/help/">Help</a></b></td><td>No events, no picture, login locked, known limits</td></tr>
+<tr><td nowrap><img src="https://raw.githubusercontent.com/yannik2480/hikvision_bridge/main/images/icons/compare.svg" width="23" height="23" align="absmiddle" alt="">&nbsp; <b><a href="https://yannik2480.github.io/hikvision_bridge/comparison/">Comparison</a></b></td><td>Next to the built-in integration, ONVIF and Hikvision Next</td></tr>
+</table>
 
 ## Troubleshooting
 
