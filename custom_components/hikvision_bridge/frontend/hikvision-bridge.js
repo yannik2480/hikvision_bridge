@@ -278,6 +278,9 @@ function rememberNumber(key, value) {
 }
 // A recorder without pictures of its detections is not asked for more after this many misses.
 const PICTURE_MISSES = 3;
+// Signed picture addresses are valid for an hour; the same one is used again for a while (ms), so
+// that the browser finds a picture it has loaded already (#138).
+const SIGNED_FOR = 45 * 60e3;
 
 // Volume of the player (0 to 1) as last set in this browser; full volume the first time.
 function savedVolume() {
@@ -772,17 +775,26 @@ const STYLE = `
   .preview img.loaded { opacity: 1; }
   .preview .none { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #aaa; }
   .preview.failed .none { display: flex; }
-  .preview .preview-bar { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: #1c1c1c; }
+  /* The companion app draws under the system's navigation buttons; Home Assistant says how high they are (#138). */
+  .preview .preview-bar { --below: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 4px; padding: 6px calc(8px + var(--safe-area-inset-right, env(safe-area-inset-right, 0px))) calc(6px + var(--below)) calc(8px + var(--safe-area-inset-left, env(safe-area-inset-left, 0px))); background: #1c1c1c; }
   .preview .preview-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-variant-numeric: tabular-nums; }
   .preview .preview-text span { color: #aaa; }
   .preview .preview-read { background: none; border: 1px solid rgba(255,255,255,.3); border-radius: 16px; padding: 4px 12px; min-height: 32px; cursor: pointer; font-size: 13px; white-space: nowrap; }
   .preview .preview-read[hidden] { display: none; }
+  .preview .preview-read[aria-pressed="true"] { background: var(--hb-accent); border-color: var(--hb-accent); }
   .preview .icon-button:hover, .preview .preview-read:hover { background: rgba(255,255,255,.18); }
   .preview .icon-button:disabled { background: none; }
   @media (max-width: 600px) {
-    .preview .preview-bar { flex-wrap: wrap; }
-    .preview .preview-text { order: -1; flex: 0 0 100%; text-align: center; }
-    .preview .preview-read { margin-left: auto; }
+    /* Read state on the left, previous/play/next in the middle, close on the right. */
+    .preview .preview-bar { display: grid; grid-template-columns: 1fr auto auto auto 1fr; }
+    .preview .preview-text { grid-area: 1 / 1 / 2 / -1; text-align: center; }
+    .preview .preview-bar > * { grid-row: 2; }
+    .preview .preview-bar > .preview-text { grid-row: 1; }
+    .preview .preview-read { grid-column: 1; justify-self: start; }
+    .preview [data-preview="prev"] { grid-column: 2; }
+    .preview [data-preview="play"] { grid-column: 3; }
+    .preview [data-preview="next"] { grid-column: 4; }
+    .preview [data-preview="close"] { grid-column: 5; justify-self: end; }
   }
   .clip-card .thumb { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-radius: 6px; box-sizing: border-box; }
   .clip-card:hover .thumb { outline: 2px solid color-mix(in srgb, var(--hb-accent) 50%, transparent); }
@@ -2338,6 +2350,11 @@ class Viewer {
     this._cameraMenu(root.querySelector(".pick-cams"), root.querySelector(".cam-menu"));
     this._previewDialog();
     this._clipSize = savedNumber(CLIP_SIZE_KEY, (v) => v in CLIP_SIZES, CLIP_SIZE_DEFAULT);
+    this._signed = new Map(); // path of a picture -> its signed address and when that was made
+    // A restart of Home Assistant makes them invalid, and it counts each use as a failed login.
+    this._forgetSigned = () => this._signed.clear();
+    this._connection = this.hass.connection;
+    this._connection?.addEventListener?.("disconnected", this._forgetSigned);
     this._pictureMisses = new Map(); // camera and source -> misses in a row, -1 once it had one
     this._splitter(root.querySelector(".splitter"));
     this.view = savedView();
@@ -2444,6 +2461,7 @@ class Viewer {
     clearInterval(this._refresh);
     this._stageSize.disconnect();
     this._previewSize.disconnect();
+    this._connection?.removeEventListener?.("disconnected", this._forgetSigned);
     this.timeline.destroy();
     this._clipObserver?.disconnect();
     if (this._closeMenu) document.removeEventListener("click", this._closeMenu);
@@ -3283,15 +3301,29 @@ class Viewer {
     });
   }
 
+  // The signed address of a picture: requests of pictures carry no login header.
+  _signPicture(path) {
+    const now = Date.now();
+    const known = this._signed.get(path);
+    if (known && now - known.at < SIGNED_FOR) return known.address;
+    const address = this.hass.callWS({ type: "auth/sign_path", path, expires: 3600 }).then((signed) => signed.path);
+    const entry = { at: now, address };
+    for (const [old, { at }] of this._signed) if (now - at >= SIGNED_FOR) this._signed.delete(old);
+    this._signed.set(path, entry);
+    address.catch(() => {
+      if (this._signed.get(path) === entry) this._signed.delete(path);
+    });
+    return address;
+  }
+
   // Loads the picture of a clip into an image, then calls `shown`, or `failed` without one. The
   // preview uses one image for every clip: what comes late for an earlier clip is dropped.
   async _loadPicture(img, clip, shown, failed) {
     img.clip = clip;
     const load = async (path) => {
       try {
-        // Picture requests carry no login header: the path is signed for this user.
-        const signed = await this.hass.callWS({ type: "auth/sign_path", path, expires: 3600 });
-        if (img.clip === clip) img.src = signed.path;
+        const address = await this._signPicture(path);
+        if (img.clip === clip) img.src = address;
       } catch (_err) {
         if (img.clip === clip) failed();
       }
@@ -3345,6 +3377,7 @@ class Viewer {
     });
     dialog.addEventListener("close", () => {
       this._previewed = null;
+      this._ahead = null;
       img.clip = null;
       img.removeAttribute("src");
     });
@@ -3363,7 +3396,7 @@ class Viewer {
       this._previewBar();
     } else {
       const other = this._previewStep(action);
-      if (other) this._preview(other);
+      if (other) this._preview(other, action);
     }
   }
 
@@ -3383,7 +3416,7 @@ class Viewer {
   }
 
   // Shows a clip's picture large. Its events are read then: they have been looked at.
-  _preview(clip) {
+  _preview(clip, direction = "next") {
     const dialog = this.root.querySelector(".preview");
     const img = dialog.querySelector("img");
     this._previewed = clip;
@@ -3391,7 +3424,15 @@ class Viewer {
     img.classList.remove("loaded");
     this._previewZoom.zoomTo(VIDEO_ZOOM_MIN);
     if (!dialog.open) dialog.showModal();
-    this._loadPicture(img, clip, () => this._fitPreview(), () => dialog.classList.add("failed"));
+    const shown = () => {
+      this._fitPreview();
+      // The one a press further is loaded ahead, for going through many quickly (#138).
+      const following = this._previewed === clip && this._previewStep(direction);
+      if (!following) return;
+      this._ahead = new Image();
+      this._loadPicture(this._ahead, following, () => {}, () => {});
+    };
+    this._loadPicture(img, clip, shown, () => dialog.classList.add("failed"));
     const unread = this._eventsOf(clip).filter((ev) => !ev.read);
     if (unread.length) this._markRead(unread, true, clip.camera);
     this._previewBar();
@@ -3421,7 +3462,11 @@ class Viewer {
     const events = this._eventsOf(clip);
     const read = dialog.querySelector(".preview-read");
     read.hidden = !events.length;
-    read.textContent = t(events.some((ev) => !ev.read) ? "mark_read" : "mark_unread");
+    // A switch named "Unread", to fit on a phone; its hint says what a press does.
+    const unread = events.some((ev) => !ev.read);
+    read.textContent = t("unread");
+    read.title = t(unread ? "mark_read" : "mark_unread");
+    read.setAttribute("aria-pressed", String(unread));
   }
 
   // The picture as large as fits, in the camera's shape (see _shapePicture).

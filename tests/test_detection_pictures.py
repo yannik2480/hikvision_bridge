@@ -245,7 +245,7 @@ def test_clip_picture_opens_large() -> None:
     """The large picture of a clip goes to its neighbours, plays it and keeps its read state (#135)."""
     script = PANEL_SCRIPT.read_text(encoding="utf-8")
     assert 'data-action="preview"' in _method(script, "  _renderClips(force = false) {")
-    preview = _method(script, "  _preview(clip) {")
+    preview = _method(script, '  _preview(clip, direction = "next") {')
     assert "dialog.showModal();" in preview
     # The events belong to the camera of the clip, not always the one playing (#138).
     assert "if (unread.length) this._markRead(unread, true, clip.camera);" in preview
@@ -257,7 +257,21 @@ def test_clip_picture_opens_large() -> None:
     assert "!ev.recorder &&" in _method(script, "  _eventsOf(clip) {")
     # A picture that comes late for an earlier clip is not shown for the current one.
     load = _method(script, "  async _loadPicture(img, clip, shown, failed) {")
-    assert "if (img.clip === clip) img.src = signed.path;" in load
+    assert "if (img.clip === clip) img.src = address;" in load
+
+
+def test_loaded_pictures_are_not_loaded_again() -> None:
+    """A picture keeps its signed address, so the large one comes from the browser's cache (#138)."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    load = _method(script, "  async _loadPicture(img, clip, shown, failed) {")
+    assert "await this._signPicture(path)" in load
+    sign = _method(script, "  _signPicture(path) {")
+    assert "if (known && now - known.at < SIGNED_FOR) return known.address;" in sign
+    # Signatures end with a restart of Home Assistant; an old one counts as a failed login there.
+    assert 'addEventListener?.("disconnected", this._forgetSigned)' in script
+    assert 'removeEventListener?.("disconnected", this._forgetSigned)' in _method(
+        script, "  destroy() {\n    clearInterval(this._tick);"
+    )
 
 
 def test_squeezed_stills_get_the_cameras_shape() -> None:
