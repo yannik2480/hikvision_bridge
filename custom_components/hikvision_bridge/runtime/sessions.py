@@ -107,7 +107,8 @@ RTSP_TIMEOUT = 10_000_000
 # Pause before asking a device again that is still releasing the previous playback.
 BUSY_PAUSE = 2.0
 IDLE_SECONDS = 45
-MAX_SESSIONS = 4
+# The camera wall of the panel plays four at once; the rest is for other viewers.
+MAX_SESSIONS = 8
 # Longest a session may live, however busy; its URL is a bearer token.
 MAX_LIFETIME = 4 * 3600.0
 # Video prepared beyond the last segment the player fetched (players buffer ahead too).

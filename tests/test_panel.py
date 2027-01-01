@@ -1610,7 +1610,8 @@ def test_timestamp_breaks_left_out_of_the_recorded_time() -> None:
     position = _method(script, "  get position() {")
     assert "for (const jump of this._jumps())" in position
     assert "media -= jump.gap" in position
-    seek = _method(script, "  async seek(time) {")
+    assert "if (!this.jump(time))" in _method(script, "  async seek(time) {")
+    seek = _method(script, "  jump(time) {")
     assert "if (offset >= jump.from) offset += jump.gap;" in seek
     jumps = _method(script, "  _jumps() {")
     assert "if (gap <= TIMESTAMP_JUMP) continue;" in jumps
@@ -1769,9 +1770,10 @@ def test_camera_list_shows_detections_going_on() -> None:
     """The previews in the camera list carry the symbols of the detections that are on (#140)."""
     script = PANEL_SCRIPT.read_text(encoding="utf-8")
     panel = script[script.index("class HikvisionBridgePanel") :]
-    active = panel[panel.index("  _activeEvents(force = false) {") :]
-    active = active[: active.index("\n  }\n")]
-    assert 'this._hass.states[entity]?.state === "on"' in active
+    assert "showActive(" in _method(panel, "  _activeEvents(force = false) {")
+    active = script[script.index("function showActive(") :]
+    active = active[: active.index("\n}\n")]
+    assert 'hass.states[entity]?.state === "on"' in active
     # It runs on every state change of Home Assistant: nothing is drawn again without need.
     assert "if (!force && box.dataset.kinds === signature) return;" in active
     hass = panel[panel.index("  set hass(hass) {") :]
@@ -1849,3 +1851,63 @@ def test_clip_list_can_be_filtered() -> None:
     assert "&& listed(r));" in ended[: ended.index("\n  }\n")]
     # Buttons cannot sit inside the card, itself a button.
     assert '</button><button class="icon-button mark" data-action="clip-read"' in script
+
+
+def test_panel_opens_with_all_cameras() -> None:
+    """The panel starts on the camera wall; a single camera needs none."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    panel = script[script.index("class HikvisionBridgePanel") :]
+    load = _method(panel, "  async _load() {")
+    assert "if (cameras.length > 1) this._showWall();" in load
+    # A camera opened from the wall, and the wall after it, go on at the same recorded moment.
+    assert "viewer.setCamera(this.cameras[index], moment);" in _method(panel, "  _select(index")
+    assert "player.position ?? timeline.playhead" in _method(panel, "  _showWall() {")
+    # Only one of the two views exists at a time: each holds streams and playback sessions.
+    assert "(this.viewer || this.wall)?.destroy();" in _method(panel, "  _place() {")
+
+
+def test_camera_wall_spares_the_server() -> None:
+    """Several cameras at once leave room for other viewers and never convert video or sound."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    limit = re.search(r"const WALL_PLAYBACK_MAX = (\d+);", script)
+    assert limit is not None
+    assert 2 * int(limit[1]) <= sessions.MAX_SESSIONS
+    tile = script[script.index("class Tile {") : script.index("class Wall {")]
+    assert '{ ...this.camera, audio: {}, audio_codec: {} }, "low"' in _method(tile, "  live() {")
+    start = _method(tile, "  async _start(time) {")
+    assert 'this._failed("hevc_wall");' in start
+    assert 'player.play(this.camera, this.source, time, "original", time)' in start
+    # A live picture is not asked for while Home Assistant starts (see _thumbs).
+    assert "this.hass.connected !== false" in _method(tile, "  keepLive(now) {")
+
+
+def test_camera_wall_plays_in_step() -> None:
+    """One clock leads the recordings: it waits for a camera that loads, but not for ever."""
+    script = PANEL_SCRIPT.read_text(encoding="utf-8")
+    wall = script[script.index("class Wall {") : script.index("class HikvisionBridgePanel")]
+    tick = _method(wall, "  _tick() {")
+    assert "now - this._held > WALL_HOLD" in tick
+    assert "if (run) this.clock += passed * this.speed;" in tick
+    assert 'if (states.every((state) => state === "none"))' in tick
+
+
+async def test_most_sessions_at_once(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two camera walls fit; one session more ends the one not used for the longest time."""
+
+    async def nothing(*_args: object) -> None:
+        return None
+
+    manager = sessions.SessionManager(hass)
+    monkeypatch.setattr(manager, "_spawn", nothing)
+    monkeypatch.setattr(manager, "_first_segment", nothing)
+    started = [
+        await manager.start_live_sound("rtsp://camera", ("entry", str(number), "live"), None, None)
+        for number in range(sessions.MAX_SESSIONS)
+    ]
+    assert list(manager.sessions.values()) == started
+    for age, session in enumerate(started):
+        session.last_access -= age  # the last one is the oldest
+    newest = await manager.start_live_sound("rtsp://camera", ("entry", "new", "live"), None, None)
+    assert set(manager.sessions) == {s.session_id for s in [*started[:-1], newest]}
+    assert not started[-1].folder.exists()
+    await manager.stop_all()

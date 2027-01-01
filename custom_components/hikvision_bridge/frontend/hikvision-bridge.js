@@ -94,6 +94,12 @@ const TEXT = {
   mark_read: "Mark as read",
   mark_unread: "Mark as unread",
   close: "Close",
+  all_cameras: "All cameras",
+  wall_size: "Cameras at once",
+  previous_cameras: "Previous cameras",
+  next_cameras: "Next cameras",
+  no_recording_now: "No recording at this time.",
+  hevc_wall: "This browser cannot play this H.265 recording. Open the camera to watch it converted.",
 };
 
 const KIND_COLORS = {
@@ -167,6 +173,22 @@ const DEVICE_KEY = "hikvision-bridge.device";
 // Detections going on now, shown on the preview of a camera in the panel's list (#140): this many
 // at most, the most telling ones.
 const ACTIVE_EVENTS_MAX = 4;
+// The camera wall. Cameras at once while live, kept in this browser; recordings play from the main
+// stream, so only WALL_PLAYBACK_MAX of them at once (the server's MAX_SESSIONS leaves room for it).
+const WALL_SIZE_KEY = `${DOMAIN}.wall-size`;
+const WALL_SIZES = [4, 9];
+const WALL_PLAYBACK_MAX = 4;
+const WALL_SPEEDS = [0.5, 1, 2, 4];
+// The cameras wait this long for one that loads, then go on without it.
+const WALL_HOLD = 8e3;
+// After this much recorded time the playback sessions start anew (see Tile.follow).
+const WALL_RENEW = 10 * 60e3;
+// A recording that fails is tried again this often, for these errors; a live picture after this long.
+const WALL_TRIES = 3;
+const WALL_RETRY = new Set(["playback_failed", "playback_busy", "playback_unreadable", "decode_failed", "no_recording"]);
+const WALL_LIVE_RETRY = 30e3;
+const LANE_TOP = 8;
+const LANE_HEIGHT = 18;
 // A click on an event badge starts the event's recording file from its beginning when the event comes at
 // most this long after it (the pre-record time of event recordings); else at the event.
 const EVENT_LEAD_MAX = 60e3;
@@ -307,6 +329,22 @@ function rememberView(view) {
   }
 }
 
+function savedHiddenEvents() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(HIDDEN_EVENTS_KEY) || "[]"));
+  } catch (_err) {
+    return new Set(); // storage unavailable: all kinds shown
+  }
+}
+
+function rememberHiddenEvents(hidden) {
+  try {
+    localStorage.setItem(HIDDEN_EVENTS_KEY, JSON.stringify([...hidden]));
+  } catch (_err) {
+    /* storage unavailable: applies until the page is reloaded */
+  }
+}
+
 // Whether hls.js has appended a sound track: Home Assistant's live HLS drops camera audio
 // it cannot pass on (G.711, G.726), so many live streams have none.
 function hasAudioTrack(data) {
@@ -424,6 +462,73 @@ const ICONS = {
   cams: icon("M4 5h12v10H4V5m14 3.5 4-2.5v8l-4-2.5v-3M2 17h14v2H2v-2z"),
   camsTop: icon("M3 3h18v18H3V3m2 2v5h14V5H5m0 7v7h14v-7H5z"),
 };
+// Legend of the timeline: recording kinds, and detections as buttons that switch them off.
+function legendHtml(kinds, events, hidden, t) {
+  return [
+    ...[...kinds].map((k) => `<span style="--c:${KIND_COLORS[k] || KIND_COLORS.other}">${t.recording(k)}</span>`),
+    ...[...events].map((k) => {
+      const off = hidden.has(k);
+      return `<button type="button" class="event${off ? " off" : ""}" data-kind="${k}" aria-pressed="${!off}" style="--c:${EVENT_COLORS[k] || "var(--hb-accent)"}">${symbolIcon(k)}${t.event(k)}</button>`;
+    }),
+  ].join("");
+}
+
+// Symbols of the detections of a camera going on now (#140). Runs on every state change of Home
+// Assistant: the box is only touched when its detections changed.
+function showActive(box, hass, camera, t, force = false) {
+  const on = Object.entries(camera.events || {}).filter(([entity]) => hass.states[entity]?.state === "on");
+  const kinds = [...new Set(on.map(([, kind]) => kind))].sort((a, b) => eventRank(b) - eventRank(a) || a.localeCompare(b));
+  const signature = kinds.join(",");
+  if (!force && box.dataset.kinds === signature) return;
+  box.dataset.kinds = signature;
+  box.innerHTML = kinds
+    .slice(0, ACTIVE_EVENTS_MAX)
+    .map((kind) => `<span style="--c:${EVENT_COLORS[kind] || "var(--hb-accent)"}">${symbolIcon(kind)}</span>`)
+    .join("");
+  box.title = kinds.map((kind) => t.event(kind)).join(", ");
+}
+
+function showDate(button, day, language) {
+  const month = day.toLocaleDateString(language, { month: "short" }).replace(/\.$/, "");
+  button.querySelector(".long").textContent = `${day.getFullYear()}-${month}-${pad(day.getDate())}`;
+  button.querySelector(".short").textContent = day.toLocaleDateString(language, { day: "numeric", month: "short" });
+}
+
+// Recordings and events of one day of a camera, from the device.
+async function readDay(hass, camera, source, day) {
+  const result = await hass.callWS({
+    type: `${DOMAIN}/timeline`,
+    entry_id: camera.entry_id,
+    channel_id: camera.channel_id,
+    source: source || "auto",
+    start: day.toISOString(),
+    end: new Date(day.getTime() + DAY).toISOString(),
+  });
+  // iso keeps the server's own start: the read state of an event is keyed by it.
+  const parse = (list) => list.map((i) => ({ ...i, iso: i.start, start: new Date(i.start).getTime(), end: new Date(i.end).getTime() }));
+  return { error: result.error, recordings: parse(result.recordings), events: parse(result.events) };
+}
+
+/*
+ * Sub streams are often 640x480 on wide cameras, the picture squeezed into 4:3. Such a
+ * stream is shown in the main stream's shape, as the Hikvision apps do.
+ */
+function fitShape(video, camera) {
+  const shape = cameraShape(camera);
+  const own = video.videoHeight ? video.videoWidth / video.videoHeight : 0;
+  if (!shape || !own || Math.abs(shape / own - 1) < 0.05) {
+    video.style.removeProperty("width");
+    video.style.removeProperty("height");
+    video.style.removeProperty("object-fit");
+    return;
+  }
+  const stage = video.parentElement;
+  const width = Math.min(stage.clientWidth, stage.clientHeight * shape);
+  video.style.width = `${width}px`;
+  video.style.height = `${width / shape}px`;
+  video.style.objectFit = "fill";
+}
+
 // PTZ buttons on the live picture (#101): one group per kind of move, in this order. Only the
 // moves whose button entity is on are shown.
 const PTZ_GROUPS = [
@@ -735,6 +840,10 @@ const STYLE = `
   .timeline { position: relative; user-select: none; touch-action: none; }
   .timeline canvas { width: 100%; height: 100%; display: block; cursor: pointer; }
   .tooltip { position: absolute; top: 2px; transform: translateX(-50%); background: var(--hb-text); color: var(--hb-surface); font-size: 12px; padding: 2px 6px; border-radius: 4px; pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* Detections going on now (#140), on the preview of a camera and on its tile of the wall. */
+  .now { display: flex; gap: 2px; }
+  .now span { display: block; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(0,0,0,.45); }
+  .now svg { display: block; width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--c); fill: #fff; box-sizing: border-box; }
   .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--hb-muted); padding: 2px 12px 6px; }
   .legend:empty { display: none; }
   .legend span { display: inline-flex; align-items: center; gap: 4px; }
@@ -960,12 +1069,12 @@ class Timeline {
       // Over a round badge the tip names its event, the same one a click on it plays.
       const seen =
         this._badgeAt(x, pointY(e))?.ev ||
-        this.events
+        this._eventsAt(pointY(e))
           .filter((ev) => ev.start - slack <= time && ev.end + slack >= time)
           .sort((a, b) => eventRank(b.kind) - eventRank(a.kind))[0];
       this.tip.hidden = false;
       this.tip.style.left = `${Math.max(60, Math.min(this.canvas.clientWidth - 60, x))}px`;
-      this.tip.textContent = clock(new Date(time), this.span <= 2 * HOUR) + (seen ? ` · ${this.eventName(seen.kind)}` : "");
+      this.tip.textContent = this._nameAt(pointY(e)) + clock(new Date(time), this.span <= 2 * HOUR) + (seen ? ` · ${this.eventName(seen.kind)}` : "");
     });
     this.canvas.addEventListener("pointerup", (e) => {
       fingers.delete(e.pointerId);
@@ -1009,11 +1118,21 @@ class Timeline {
     );
   }
 
-  draw() {
+  // Events under the pointer, and whose they are: lanes of several cameras tell them apart.
+  _eventsAt(_y) {
+    return this.events;
+  }
+
+  _nameAt(_y) {
+    return "";
+  }
+
+  // The cleared canvas with its measures and colours; null while it has no size.
+  _begin() {
     const canvas = this.canvas;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    if (!width || !height) return;
+    if (!width || !height) return null;
     const ratio = window.devicePixelRatio || 1;
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
       canvas.width = Math.round(width * ratio);
@@ -1028,12 +1147,11 @@ class Timeline {
     const line = style.getPropertyValue("--hb-line").trim() || "rgba(127,127,127,.3)";
     const accent = style.getPropertyValue("--hb-accent").trim() || "#03a9f4";
     const x = (t) => ((t - this.viewStart) / this.span) * width;
-    const labelH = 16; // time labels sit below the band
-    const recY = 8;
-    const recH = Math.max(18, height - recY - labelH);
-    const axisEnd = recY + recH + 3;
+    return { ctx, width, height, x, text, muted, line, accent };
+  }
 
-    // Hour ticks and labels.
+  // Hour ticks and labels.
+  _ticks({ ctx, width, height, x, line, muted }, recY, axisEnd) {
     const steps = [5e3, 10e3, 15e3, 30e3, 60e3, 2 * 60e3, 5 * 60e3, 15 * 60e3, 30 * 60e3, HOUR, 2 * HOUR, 3 * HOUR, 6 * HOUR];
     const step = steps.find((s) => (s / this.span) * width >= 70) || 6 * HOUR;
     const tzOffset = new Date(this.viewStart).getTimezoneOffset() * 60e3;
@@ -1051,6 +1169,17 @@ class Timeline {
       ctx.textAlign = px < 16 ? "left" : px > width - 16 ? "right" : "center";
       ctx.fillText(clock(new Date(tick), step < 60e3), px, height - 3);
     }
+  }
+
+  draw() {
+    const view = this._begin();
+    if (!view) return;
+    const { ctx, width, height, x, muted, line, accent } = view;
+    const labelH = 16; // time labels sit below the band
+    const recY = 8;
+    const recH = Math.max(18, height - recY - labelH);
+    const axisEnd = recY + recH + 3;
+    this._ticks(view, recY, axisEnd);
 
     // Recordings, on whole pixels so that joined parts show no seams.
     ctx.fillStyle = line;
@@ -1157,8 +1286,11 @@ class Timeline {
       ctx.stroke();
       ctx.lineWidth = 1;
     }
+    this._cursor(view, axisEnd);
+  }
 
-    // Now and playhead.
+  // Now and playhead.
+  _cursor({ ctx, width, height, x, text, muted }, axisEnd) {
     const now = Date.now();
     if (now > this.viewStart && now < this.viewStart + this.span) {
       ctx.strokeStyle = muted;
@@ -1860,23 +1992,27 @@ class Player {
     return now - this._stall.since >= STALL_WAIT;
   }
 
+  // Jumps inside the running session. False if that part is not prepared.
+  jump(time) {
+    // While a start is running the server has already ended the session still shown.
+    if (this.mode !== "playback" || !this.session || this.base == null || this.starting != null) return false;
+    const video = this.video;
+    // Wanted time to media time: the breaks are applied in order, each one in the time already moved by the ones before.
+    let offset = (time - this.session.start) / 1000 + this.base;
+    for (const jump of this._jumps()) if (offset >= jump.from) offset += jump.gap;
+    for (let i = 0; i < video.seekable.length; i += 1) {
+      if (offset >= video.seekable.start(i) && offset <= video.seekable.end(i) - 0.5) {
+        video.currentTime = offset;
+        return true;
+      }
+    }
+    return false;
+  }
+
   // Seek inside the running session if that part is prepared, else start a new one. The
   // session keeps everything from its start and prepares a minute or more ahead.
   async seek(time) {
-    // While a start is running the server has already ended the session still shown.
-    if (this.mode === "playback" && this.session && this.base != null && this.starting == null) {
-      const video = this.video;
-      // Wanted time to media time: the breaks are applied in order, each one in the time already moved by the ones before.
-      let offset = (time - this.session.start) / 1000 + this.base;
-      for (const jump of this._jumps()) if (offset >= jump.from) offset += jump.gap;
-      for (let i = 0; i < video.seekable.length; i += 1) {
-        if (offset >= video.seekable.start(i) && offset <= video.seekable.end(i) - 0.5) {
-          video.currentTime = offset;
-          return;
-        }
-      }
-    }
-    await this._play(time, this.level || "original");
+    if (!this.jump(time)) await this._play(time, this.level || "original");
   }
 
   // ---- automatic quality
@@ -2316,12 +2452,7 @@ class Viewer {
     }
     ptz.addEventListener("click", (e) => this._ptzPress(e.target.closest("[data-ptz]")));
     // Event kinds switched off in the legend leave the timeline and the previous/next buttons.
-    this.hiddenEvents = new Set();
-    try {
-      for (const kind of JSON.parse(localStorage.getItem(HIDDEN_EVENTS_KEY) || "[]")) this.hiddenEvents.add(kind);
-    } catch (_err) {
-      /* storage unavailable: all kinds shown */
-    }
+    this.hiddenEvents = savedHiddenEvents();
     root.querySelector(".legend").addEventListener("click", (e) => {
       const kind = e.target.closest("[data-kind]")?.dataset.kind;
       if (kind) this.toggleEvent(kind);
@@ -2469,25 +2600,8 @@ class Viewer {
     this.player.stop();
   }
 
-  /*
-   * Sub streams are often 640x480 on wide cameras, the picture squeezed into 4:3. Such a
-   * stream is shown in the main stream's shape, as the Hikvision apps do.
-   */
   _fit() {
-    const video = this.video;
-    const shape = cameraShape(this.camera);
-    const own = video.videoHeight ? video.videoWidth / video.videoHeight : 0;
-    if (!shape || !own || Math.abs(shape / own - 1) < 0.05) {
-      video.style.removeProperty("width");
-      video.style.removeProperty("height");
-      video.style.removeProperty("object-fit");
-      return;
-    }
-    const stage = video.parentElement;
-    const width = Math.min(stage.clientWidth, stage.clientHeight * shape);
-    video.style.width = `${width}px`;
-    video.style.height = `${width / shape}px`;
-    video.style.objectFit = "fill";
+    fitShape(this.video, this.camera);
   }
 
   // The button shows whether sound plays and offers the opposite; without a sound track in
@@ -2644,15 +2758,9 @@ class Viewer {
 
   _legend() {
     const listed = this._listedCameras();
-    const kinds = [...new Set(listed.flatMap((l) => l.data.recordings.map((r) => r.kind)))];
-    const events = [...new Set(listed.flatMap((l) => l.data.events.map((e) => e.kind)))];
-    this.root.querySelector(".legend").innerHTML = [
-      ...kinds.map((k) => `<span style="--c:${KIND_COLORS[k] || KIND_COLORS.other}">${this.t.recording(k)}</span>`),
-      ...events.map((k) => {
-        const off = this.hiddenEvents.has(k);
-        return `<button type="button" class="event${off ? " off" : ""}" data-kind="${k}" aria-pressed="${!off}" style="--c:${EVENT_COLORS[k] || "var(--hb-accent)"}">${symbolIcon(k)}${this.t.event(k)}</button>`;
-      }),
-    ].join("");
+    const kinds = new Set(listed.flatMap((l) => l.data.recordings.map((r) => r.kind)));
+    const events = new Set(listed.flatMap((l) => l.data.events.map((e) => e.kind)));
+    this.root.querySelector(".legend").innerHTML = legendHtml(kinds, events, this.hiddenEvents, this.t);
   }
 
   // Events of the kinds shown: the timeline and previous/next use only these.
@@ -2663,11 +2771,7 @@ class Viewer {
   toggleEvent(kind) {
     if (this.hiddenEvents.has(kind)) this.hiddenEvents.delete(kind);
     else this.hiddenEvents.add(kind);
-    try {
-      localStorage.setItem(HIDDEN_EVENTS_KEY, JSON.stringify([...this.hiddenEvents]));
-    } catch (_err) {
-      /* storage unavailable: applies until the page is reloaded */
-    }
+    rememberHiddenEvents(this.hiddenEvents);
     this.timeline.events = this._shownEvents();
     this.timeline.draw();
     this._legend();
@@ -2901,11 +3005,7 @@ class Viewer {
   }
 
   _dateLabel() {
-    const language = this.hass?.language || "en";
-    const button = this.root.querySelector(".date-button");
-    const month = this.day.toLocaleDateString(language, { month: "short" }).replace(/\.$/, "");
-    button.querySelector(".long").textContent = `${this.day.getFullYear()}-${month}-${pad(this.day.getDate())}`;
-    button.querySelector(".short").textContent = this.day.toLocaleDateString(language, { day: "numeric", month: "short" });
+    showDate(this.root.querySelector(".date-button"), this.day, this.hass?.language || "en");
     this.calendar.selected = this.day;
     this._dayButtons();
   }
@@ -2949,19 +3049,8 @@ class Viewer {
     return `${cameraKey(this.camera)}/${this.source}/${this.day.getTime()}`;
   }
 
-  // Recordings and events of one day of a camera, from the device.
-  async _readDay(camera, source, day) {
-    const result = await this.hass.callWS({
-      type: `${DOMAIN}/timeline`,
-      entry_id: camera.entry_id,
-      channel_id: camera.channel_id,
-      source: source || "auto",
-      start: day.toISOString(),
-      end: new Date(day.getTime() + DAY).toISOString(),
-    });
-    // iso keeps the server's own start: the read state of an event is keyed by it.
-    const parse = (list) => list.map((i) => ({ ...i, iso: i.start, start: new Date(i.start).getTime(), end: new Date(i.end).getTime() }));
-    return { error: result.error, recordings: parse(result.recordings), events: parse(result.events) };
+  _readDay(camera, source, day) {
+    return readDay(this.hass, camera, source, day);
   }
 
   // Puts the day of the camera on the timeline and into the clip list.
@@ -4076,6 +4165,819 @@ class Viewer {
   }
 }
 
+/* -------------------------------------------------------------- camera wall */
+
+// Timeline with one lane per camera, for the wall.
+class LaneTimeline extends Timeline {
+  _laneAt(y) {
+    const lanes = this.lanes || [];
+    return lanes[Math.floor((y - LANE_TOP) / LANE_HEIGHT)] || null;
+  }
+
+  _eventsAt(y) {
+    return this._laneAt(y)?.events || [];
+  }
+
+  _nameAt(y) {
+    const lane = this._laneAt(y);
+    return lane ? `${lane.name} · ` : "";
+  }
+
+  draw() {
+    const view = this._begin();
+    if (!view) return;
+    const { ctx, width, x, line, muted, accent } = view;
+    const lanes = this.lanes || [];
+    const axisEnd = LANE_TOP + lanes.length * LANE_HEIGHT;
+    this._ticks(view, LANE_TOP, axisEnd);
+    lanes.forEach((lane, index) => {
+      const y = LANE_TOP + index * LANE_HEIGHT + 1;
+      const h = LANE_HEIGHT - 4;
+      const bar = (item, color, least) => {
+        const a = Math.max(0, Math.floor(x(item.start)));
+        const b = Math.min(width, Math.ceil(x(item.end)));
+        if (x(item.end) < 0 || a > width) return;
+        ctx.fillStyle = color;
+        ctx.fillRect(a, y, Math.max(least, b - a), h);
+      };
+      ctx.fillStyle = line;
+      ctx.fillRect(0, y, width, h);
+      for (const rec of joinRecordings(lane.recordings)) bar(rec, KIND_COLORS[rec.kind] || KIND_COLORS.other, 2);
+      // People and vehicles on top of the other detections.
+      for (const ev of [...lane.events].sort((a, b) => eventRank(a.kind) - eventRank(b.kind))) bar(ev, EVENT_COLORS[ev.kind] || accent, 3);
+      if (lane.loading) {
+        ctx.fillStyle = muted;
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(this.loadingText, width / 2, y + h - 3);
+      }
+    });
+    this._cursor(view, axisEnd);
+  }
+}
+
+/*
+ * One camera of the wall. It has a player of its own; in playback it follows the clock of the
+ * wall. Always without sound: the sound of several cameras at once helps nobody, and converting
+ * it would cost a process per camera.
+ */
+class Tile {
+  constructor(wall, camera) {
+    this.wall = wall;
+    this.camera = camera;
+    this.source = camera.sources[0] || null;
+    this.sound = false;
+    this.hasAudio = null;
+    this.slow = false; // did not keep up: the others no longer wait for it
+    this._turn = 0;
+    this.sought();
+    this.box = document.createElement("div");
+    this.box.className = "tile";
+    this.box.innerHTML = `
+      <video playsinline muted></video>
+      <div class="overlay"></div>
+      <div class="tile-bar"><span class="tile-name"></span><span class="now"></span></div>
+      <button class="tile-open"></button>`;
+    this.box.querySelector(".tile-name").textContent = camera.name;
+    const open = this.box.querySelector(".tile-open");
+    open.title = camera.name;
+    open.setAttribute("aria-label", camera.name);
+    open.addEventListener("click", () => wall.onOpen?.(camera, wall.moment));
+    this.video = this.box.querySelector("video");
+    this.video.muted = true;
+    for (const type of ["loadedmetadata", "resize"]) this.video.addEventListener(type, () => this.fit());
+    this.player = new Player(this);
+  }
+
+  // ---- what the player asks of its host
+
+  get hass() {
+    return this.wall.hass;
+  }
+
+  setAudio(value) {
+    this.hasAudio = value;
+  }
+
+  update() {}
+
+  onEnded() {} // seen in follow()
+
+  onDecodeError() {} // seen in follow()
+
+  busy(on) {
+    this._busy = on;
+    this._overlay();
+  }
+
+  clearError() {
+    this._say(null);
+  }
+
+  showError(code) {
+    if (this.wall.mode === "live") {
+      this._retryAt = performance.now() + WALL_LIVE_RETRY;
+      this._say(code);
+    } else this._failed(code);
+  }
+
+  // ---- shown on the picture
+
+  _say(code) {
+    if (code) this._busy = false;
+    this._code = code;
+    this._overlay();
+  }
+
+  _overlay() {
+    const wanted = this._code ? this.wall.t.ui(this._code) : this._busy ? " " : "";
+    if (wanted === this._shown) return;
+    this._shown = wanted;
+    const box = document.createElement("div");
+    box.className = this._code ? "message" : "spinner";
+    box.textContent = this._code ? wanted : "";
+    this.box.querySelector(".overlay").replaceChildren(...(wanted ? [box] : []));
+  }
+
+  fit() {
+    fitShape(this.video, this.camera);
+  }
+
+  active(force = false) {
+    showActive(this.box.querySelector(".now"), this.hass, this.camera, this.wall.t, force);
+  }
+
+  destroy() {
+    this._turn += 1;
+    this.player.stop();
+    this.box.remove();
+  }
+
+  // ---- live
+
+  live() {
+    this._turn += 1;
+    this._starting = false;
+    this._retryAt = Infinity;
+    this._say(null);
+    // The sub stream, or the main one where there is no other. Without the sound fields the
+    // player never asks for the picture with converted sound.
+    this.player.live({ ...this.camera, audio: {}, audio_codec: {} }, "low");
+  }
+
+  // A live picture that failed is tried again now and then. Not without a connection to Home
+  // Assistant: see HikvisionBridgePanel._thumbs.
+  keepLive(now) {
+    if (now >= this._retryAt && this.hass.connected !== false) this.live();
+  }
+
+  // ---- playback
+
+  // The user chose another moment: earlier failures no longer count.
+  sought() {
+    this.slow = false;
+    this._sought = true;
+    this._tries = 0;
+    this._gaveUp = false;
+    this._retryAt = 0;
+    this._skipTo = 0;
+    this._clip = null;
+  }
+
+  _failed(code, skipTo = 0) {
+    this._tries += 1;
+    this._gaveUp = this._tries > WALL_TRIES || !WALL_RETRY.has(code);
+    this._retryAt = performance.now() + 3000 * this._tries;
+    this._startedAt = 0; // counted here already
+    this._skipTo = skipTo;
+    this.player.stop();
+    this._say(code);
+  }
+
+  async _start(time) {
+    const now = performance.now();
+    // A device that ends the video right after its start is not asked again and again.
+    if (!this._sought && now - (this._startedAt || 0) < 10e3) {
+      this._tries += 1;
+      if (this._tries > WALL_TRIES) {
+        this._failed("playback_failed");
+        return;
+      }
+    }
+    this._startedAt = now;
+    this._asked = time;
+    this._sought = false;
+    this._starting = true;
+    this._say(null);
+    this.busy(true);
+    const turn = (this._turn += 1);
+    const player = this.player;
+    if (player.mode === "live") await player.stop();
+    if (this.camera.codec?.includes("265") && player.canHevc) await player._askSize(this.camera);
+    if (turn !== this._turn) return;
+    this._starting = false;
+    // Converting a recording keeps a small machine busy already; the wall never does it for several.
+    if (!player.playsOriginal(this.camera)) {
+      player.mode = "playback";
+      this._failed("hevc_wall");
+      return;
+    }
+    player.speed = this.wall.speed;
+    await player.play(this.camera, this.source, time, "original", time);
+  }
+
+  /*
+   * Brings the tile to the time of the wall. Returns where it stands:
+   * "none" no recording at this time, "wait" starting or loading, "ready" shows this time,
+   * "failed" cannot be played now.
+   */
+  follow(time, now) {
+    const { player, video } = this;
+    if (this._starting || player.starting != null) return "wait";
+    if (this._gaveUp && this._clip && time >= this._clip.start && time < this._clip.end) return "failed";
+    const session = player.mode === "playback" ? player.session : null;
+    const inside = session && time >= session.start - 1500 && time < session.end - 300;
+    if (!inside) {
+      if (!this.source) return this._idle();
+      const clips = this.wall.clipsAt(this, time);
+      if (!clips) {
+        this.busy(true);
+        return "wait";
+      }
+      const clip = clips.find((c) => c.start <= time && time < c.end);
+      if (!clip) return this._idle();
+      if (clip.end - time < 1000) return "ready"; // too little left for a start of its own
+      if (this._clip?.start !== clip.start) {
+        this._tries = 0;
+        this._gaveUp = false;
+      }
+      this._clip = clip;
+    }
+    if (this._gaveUp || now < this._retryAt || time < this._skipTo) return "failed";
+    // The device may have nothing before a later moment than its list says: wait for that one.
+    if (session && time >= this._asked && time < session.start - 1500) return "none";
+    // The server keeps all video of a session: a new one from time to time frees the disk.
+    const part = (at) => Math.floor(at / WALL_RENEW); // the same moments for all tiles: they wait only once
+    if (!inside || (part(time) !== part(this._asked) && time - this._asked > WALL_RENEW / 2)) {
+      this._start(time);
+      return "wait";
+    }
+    if (player._refusal) {
+      this._failed("hevc_wall");
+      this._gaveUp = true;
+      return "failed";
+    }
+    if (player.decodeProblem()) {
+      this._failed("decode_failed", time + DECODE_SKIPS[0]);
+      return "failed";
+    }
+    player.hopGap();
+    const position = player.position;
+    const nearEnd = session.end - time < 3000;
+    if (video.ended) {
+      if (nearEnd) return "ready";
+      this._failed("playback_failed");
+      return "failed";
+    }
+    if (position == null || player.base == null) return nearEnd ? "ready" : "wait";
+    const drift = position - time;
+    if (!video.seeking && Math.abs(drift) > 1000 * Math.max(1, this.wall.speed)) {
+      if (!player.jump(time) && this._sought) this._start(time);
+      else this.busy(!nearEnd);
+      return nearEnd ? "ready" : "wait";
+    }
+    if (video.seeking || video.readyState < 3) return nearEnd ? "ready" : "wait";
+    this._sought = false;
+    if (this._busy) this.busy(false);
+    if (this._code) this._say(null);
+    // Small differences are made up by playing a little faster or slower.
+    const trim = Math.abs(drift) < 80 ? 1 : 1 - Math.max(-0.1, Math.min(0.1, drift / 5000));
+    const rate = this.wall.speed * trim;
+    if (Math.abs(video.playbackRate - rate) > 0.01) video.playbackRate = rate;
+    return "ready";
+  }
+
+  _idle() {
+    if (this.player.session || this.player.mode === "live") {
+      this.player.stop();
+      this.player.mode = "playback";
+    }
+    this._clip = null;
+    this._say("no_recording_now");
+    return "none";
+  }
+
+  // The next moment after `time` with something to play, if any.
+  nextStart(time) {
+    const starts = (this.wall.clipsAt(this, time) || []).map((c) => c.start);
+    if (this.player.session) starts.push(this.player.session.start);
+    return Math.min(...starts.filter((start) => start > time));
+  }
+
+  // Plays or pauses as the wall does. A tile still loading may play on: it has to catch up.
+  apply(run, state) {
+    const { player, video } = this;
+    if (player.mode !== "playback" || !player.session || this._starting || player.starting != null || video.ended) return;
+    if (run && (state === "ready" || state === "wait")) {
+      if (video.paused) player.resume();
+    } else if (!video.paused && (state === "ready" || state === "none")) video.pause();
+  }
+}
+
+/*
+ * Several cameras side by side, as on the screens of a guard: live, or their recordings of the
+ * same moment. One clock leads the playback. It waits for a camera that loads, at most
+ * WALL_HOLD, and passes over times without a recording of any camera shown.
+ */
+class Wall {
+  constructor(root, hass) {
+    this.root = root;
+    this.hass = hass;
+    this.t = makeTranslator({});
+    this.cameras = [];
+    this.tiles = [];
+    this.first = 0;
+    this.grid = savedNumber(WALL_SIZE_KEY, (v) => WALL_SIZES.includes(v), WALL_SIZES[0]);
+    this.mode = "live";
+    this.playing = true;
+    this.speed = 1;
+    this.clock = null;
+    this.day = startOfDay(new Date());
+    this.hiddenEvents = savedHiddenEvents();
+    this._days = new Map(); // camera key -> Map of day -> { recordings, events, clips, at, error }
+    this._loading = new Map(); // day -> the tiles it is being read for
+    root.innerHTML = `
+      <div class="viewer wall">
+        <div class="wall-stage"><div class="wall-grid"></div></div>
+        <div class="controls">
+          <div class="panel playback">
+            <button class="icon-button" data-action="prev">${ICONS.prev}</button>
+            <button class="icon-button seek" data-action="back">${ICONS.back}</button>
+            <button class="icon-button" data-action="toggle">${ICONS.pause}</button>
+            <button class="icon-button seek" data-action="forward">${ICONS.forward}</button>
+            <button class="icon-button" data-action="next">${ICONS.next}</button>
+          </div>
+          <div class="panel source-bar">
+            <button class="live-button" data-action="live">${ICONS.live}<span></span></button>
+            <div class="date-group">
+              <button class="icon-button" data-action="day-prev">${ICONS.left}</button>
+              <div class="date-picker">
+                <button class="date-button" data-action="calendar"><span class="long"></span><span class="short"></span></button>
+                <div class="calendar" role="dialog"></div>
+              </div>
+              <button class="icon-button" data-action="day-next">${ICONS.right}</button>
+            </div>
+          </div>
+          <div class="panel tools">
+            <select class="speed" hidden></select>
+            <select class="wall-size"></select>
+            <button class="icon-button" data-action="fullscreen">${ICONS.fullscreen}</button>
+          </div>
+          <i class="brk brk1"></i><i class="grow"></i><i class="brk brk2"></i>
+          <div class="day-bar">
+            <button class="icon-button zoom" data-action="zoom-in">${ICONS.plus}</button>
+            <button class="icon-button zoom" data-action="zoom-out">${ICONS.minus}</button>
+            <div class="legend"></div>
+            <div class="pager">
+              <button class="icon-button" data-action="page-prev">${ICONS.left}</button>
+              <span class="page"></span>
+              <button class="icon-button" data-action="page-next">${ICONS.right}</button>
+            </div>
+          </div>
+        </div>
+        <div class="wall-lanes"><div class="lane-names"></div><div class="timeline"></div></div>
+      </div>`;
+    this.box = root.querySelector(".wall");
+    this.timeline = new LaneTimeline(root.querySelector(".timeline"), (date) => this.seek(date.getTime()));
+    this.timeline.setDay(this.day);
+    this.calendar = new Calendar(root.querySelector(".date-button"), root.querySelector(".calendar"), (day) => this.setDay(day));
+    this.calendar.days = (year, month) => this._recordedDays(year, month);
+    root.querySelector(".controls").addEventListener("click", (e) => this._click(e));
+    root.querySelector(".speed").addEventListener("change", (e) => this._setSpeed(Number(e.target.value)));
+    root.querySelector(".wall-size").addEventListener("change", (e) => {
+      this.grid = Number(e.target.value);
+      rememberNumber(WALL_SIZE_KEY, this.grid);
+      this._page();
+    });
+    root.querySelector('[data-action="fullscreen"]').hidden = !this.box.requestFullscreen;
+    this._size = new ResizeObserver(() => this.tiles.forEach((tile) => tile.fit()));
+    this._size.observe(root.querySelector(".wall-grid"));
+    this._last = performance.now();
+    this._timer = setInterval(() => this._tick(), 250);
+    this._refresh = setInterval(() => this._load(startOfDay(new Date()).getTime(), true), 60e3);
+    this._label();
+    loadTexts(hass).then((resources) => {
+      this.t = makeTranslator(resources);
+      this._label();
+      this.tiles.forEach((tile) => {
+        tile._overlay();
+        tile.active(true);
+      });
+    });
+  }
+
+  destroy() {
+    this._gone = true;
+    clearInterval(this._timer);
+    clearInterval(this._refresh);
+    this._size.disconnect();
+    this.timeline.destroy();
+    this.calendar.close();
+    for (const tile of this.tiles) tile.destroy();
+    this.tiles = [];
+  }
+
+  setHass(hass) {
+    this.hass = hass;
+    this.tiles.forEach((tile) => tile.active());
+  }
+
+  // The recorded time shown (ms), or null while live: a camera opened from here goes on there.
+  get moment() {
+    return this.mode === "playback" ? this.clock : null;
+  }
+
+  // The recorder plays only so many recordings at once, and so does the browser.
+  get size() {
+    return this.mode === "playback" ? Math.min(this.grid, WALL_PLAYBACK_MAX) : this.grid;
+  }
+
+  // The cameras to show. `camera` is on the page shown first, `time` starts the playback there.
+  show(cameras, camera = null, time = null) {
+    this.cameras = cameras;
+    if (camera) this.first = Math.max(0, cameras.indexOf(camera));
+    if (time != null) this.seek(time);
+    else this._page();
+  }
+
+  // ---- cameras on screen
+
+  _page(step = 0) {
+    const { size, cameras } = this;
+    const last = Math.max(0, cameras.length - 1);
+    const at = Math.max(0, Math.min(last, this.first + step * size));
+    this.first = Math.floor(at / size) * size;
+    const shown = cameras.slice(this.first, this.first + size);
+    const kept = new Map(this.tiles.map((tile) => [cameraKey(tile.camera), tile]));
+    const tiles = shown.map((camera) => {
+      const tile = kept.get(cameraKey(camera));
+      kept.delete(cameraKey(camera));
+      return tile || new Tile(this, camera);
+    });
+    for (const tile of kept.values()) tile.destroy();
+    const grid = this.root.querySelector(".wall-grid");
+    // Tiles that stay are not moved: a video taken out of the page stops.
+    tiles.forEach((tile, i) => {
+      if (grid.children[i] !== tile.box) grid.insertBefore(tile.box, grid.children[i] || null);
+    });
+    const added = tiles.filter((tile) => !this.tiles.includes(tile));
+    this.tiles = tiles;
+    const columns = Math.ceil(Math.sqrt(tiles.length)) || 1;
+    grid.parentElement.style.setProperty("--cols", columns);
+    grid.parentElement.style.setProperty("--rows", Math.ceil(tiles.length / columns) || 1);
+    for (const tile of added) {
+      tile.active(true);
+      if (this.mode === "live") tile.live();
+    }
+    this._load(this.day.getTime());
+    this._lanes();
+    this._update();
+  }
+
+  // ---- recordings of the day
+
+  _entry(tile, day) {
+    return this._days.get(cameraKey(tile.camera))?.get(day);
+  }
+
+  // Reads a day of the cameras shown, one after the other: they are often on the same recorder.
+  async _load(day, again = false) {
+    const tiles = this.tiles;
+    if (this._loading.get(day) === tiles) return;
+    this._loading.set(day, tiles);
+    for (const tile of tiles) {
+      const known = this._entry(tile, day);
+      if (!tile.source || (known && !known.error && !again)) continue;
+      const data = await readDay(this.hass, tile.camera, tile.source, new Date(day)).catch(() => null);
+      if (this._gone || this.tiles !== tiles) return;
+      // A camera that does not answer keeps what it has.
+      if ((!data || data.error) && known) continue;
+      const key = cameraKey(tile.camera);
+      if (!this._days.has(key)) this._days.set(key, new Map());
+      const recordings = data?.recordings || [];
+      this._days.get(key).set(day, { recordings, events: data?.events || [], clips: clipsOf(recordings), at: Date.now(), error: !data || Boolean(data.error) });
+      this._lanes();
+    }
+    if (this._loading.get(day) === tiles) this._loading.delete(day);
+  }
+
+  // The recordings of a tile on the day of `time`; null while they are read.
+  clipsAt(tile, time) {
+    const day = startOfDay(new Date(time)).getTime();
+    const entry = this._entry(tile, day);
+    if (!entry) {
+      this._load(day);
+      return null;
+    }
+    // A recording still going on is longer than when the day was read.
+    return entry.clips.map((c) => (c.end >= entry.at - 15e3 ? { ...c, end: Math.max(c.end, Date.now()) } : c));
+  }
+
+  _lanes() {
+    const day = this.day.getTime();
+    this.timeline.loadingText = this.t.ui("loading");
+    this.timeline.lanes = this.tiles.map((tile) => {
+      const entry = this._entry(tile, day);
+      return {
+        name: tile.camera.name,
+        recordings: entry?.recordings || [],
+        events: (entry?.events || []).filter((ev) => !this.hiddenEvents.has(ev.kind)),
+        loading: !entry && Boolean(tile.source),
+      };
+    });
+    this.root.querySelector(".wall-lanes").style.setProperty("--lanes", this.tiles.length);
+    this.root.querySelector(".lane-names").replaceChildren(
+      ...this.tiles.map((tile) => {
+        const name = document.createElement("span");
+        name.textContent = name.title = tile.camera.name;
+        return name;
+      }),
+    );
+    const entries = this.tiles.map((tile) => this._entry(tile, day)).filter(Boolean);
+    this.root.querySelector(".legend").innerHTML = legendHtml(
+      new Set(entries.flatMap((e) => e.recordings.map((r) => r.kind))),
+      new Set(entries.flatMap((e) => e.events.map((ev) => ev.kind))),
+      this.hiddenEvents,
+      this.t,
+    );
+    this.timeline.draw();
+  }
+
+  // Days on which any of the cameras shown recorded.
+  async _recordedDays(year, month) {
+    const found = new Set();
+    let known = false;
+    for (const tile of this.tiles.filter((one) => one.source)) {
+      const { entry_id, channel_id } = tile.camera;
+      const result = await this.hass.callWS({ type: `${DOMAIN}/days`, entry_id, channel_id, source: tile.source, year, month }).catch(() => null);
+      // One camera that cannot tell: no day may be ruled out.
+      if (!result?.days) return null;
+      known = true;
+      result.days.forEach((day) => found.add(day));
+    }
+    return known ? found : null;
+  }
+
+  setDay(day) {
+    this.day = startOfDay(day);
+    this.timeline.setDay(this.day);
+    this._load(this.day.getTime());
+    this._lanes();
+    this._update();
+  }
+
+  // ---- clock
+
+  goLive() {
+    this.mode = "live";
+    this.clock = null;
+    this.timeline.playhead = null;
+    this.playing = true;
+    this._page();
+    this.tiles.forEach((tile) => tile.live());
+    this.setDay(new Date());
+  }
+
+  seek(time) {
+    if (time >= Date.now()) {
+      this.goLive();
+      return;
+    }
+    if (this.mode === "live" || this._ended) this.playing = true;
+    this._ended = false;
+    this.mode = "playback";
+    this.clock = time;
+    this._held = null;
+    this.timeline.followPlayhead = true;
+    this._page(); // fewer cameras at once than live
+    this.tiles.forEach((tile) => tile.sought());
+    const day = startOfDay(new Date(time));
+    if (day.getTime() !== this.day.getTime()) this.setDay(day);
+    else this._load(day.getTime());
+    this._update();
+    this._tick();
+  }
+
+  _tick() {
+    const now = performance.now();
+    const passed = Math.min(now - this._last, 1000);
+    this._last = now;
+    if (this.mode === "live") {
+      this.tiles.forEach((tile) => tile.keepLive(now));
+      this.timeline.draw();
+      return;
+    }
+    const states = this.tiles.map((tile) => tile.follow(this.clock, now));
+    const waiting = this.tiles.filter((tile, i) => states[i] === "wait" && !tile.slow);
+    this._held = waiting.length ? (this._held ?? now) : null;
+    if (this._held != null && now - this._held > WALL_HOLD && states.includes("ready")) {
+      waiting.forEach((tile) => (tile.slow = true));
+      this._held = null;
+    }
+    let run = this.playing && !document.hidden && this._held == null;
+    const idle = states.every((state) => state === "none" || state === "failed");
+    if (states.every((state) => state === "none")) {
+      run = false;
+      if (!this._pass()) return;
+    } else if (idle && Date.now() - this.clock < 120e3) {
+      // The device has not finished the newest minutes yet.
+      this.goLive();
+      return;
+    }
+    if (run) this.clock += passed * this.speed;
+    if (this.clock >= Date.now() - 2000) {
+      this.goLive();
+      return;
+    }
+    this.tiles.forEach((tile, i) => tile.apply(run, states[i]));
+    this._showTime();
+  }
+
+  // Nobody recorded at this time: on to the next recording. False when the wall went live.
+  _pass() {
+    const next = Math.min(...this.tiles.map((tile) => tile.nextStart(this.clock)));
+    const day = startOfDay(new Date(this.clock)).getTime();
+    const tomorrow = startOfDay(new Date(day + 1.5 * DAY)).getTime();
+    if (Number.isFinite(next)) this.clock = next;
+    else if (tomorrow > Date.now()) {
+      this.goLive();
+      return false;
+    } else if (this.clock > tomorrow - 60e3) this.clock = tomorrow; // continuous recording over midnight
+    else if (this.playing) {
+      this.playing = false;
+      this._ended = true; // stopped by itself: the next moment chosen plays again
+      this._update();
+    }
+    return true;
+  }
+
+  _showTime() {
+    const { timeline, clock: time } = this;
+    // Playback that runs into the next day takes the timeline along.
+    if (timeline.playhead != null && timeline.playhead < this.day.getTime() + DAY && startOfDay(new Date(timeline.playhead)).getTime() === this.day.getTime()) {
+      const day = startOfDay(new Date(time));
+      if (day > this.day) this.setDay(day);
+    }
+    timeline.playhead = time;
+    timeline.showTime = true;
+    if (!timeline.followPlayhead && performance.now() - timeline.touched > FOLLOW_RESUME) timeline.followPlayhead = true;
+    const inDay = time >= timeline.dayStart && time < timeline.dayStart + DAY;
+    if (inDay && timeline.span < DAY && timeline.followPlayhead && (time < timeline.viewStart || time > timeline.viewStart + timeline.span * 0.9)) timeline.center(time);
+    timeline.draw();
+  }
+
+  // Starts of the recordings and detections of all cameras shown, as in Viewer._stepTarget.
+  _step(direction) {
+    const from = this.clock ?? Date.now();
+    const day = startOfDay(new Date(from)).getTime();
+    const stops = [];
+    for (const tile of this.tiles) {
+      const entry = this._entry(tile, day);
+      if (!entry) continue;
+      stops.push(...entry.clips.map((c) => c.start));
+      for (const ev of entry.events) {
+        if (!this.hiddenEvents.has(ev.kind) && entry.clips.some((c) => c.start <= ev.start && ev.start < c.end)) stops.push(ev.start);
+      }
+    }
+    stops.sort((a, b) => a - b);
+    const target = direction === "next" ? stops.find((s) => s > from + 1000) : stops.reverse().find((s) => s <= from - 2000);
+    if (target != null) this.seek(target);
+  }
+
+  _setSpeed(speed) {
+    this.speed = speed;
+    this.tiles.forEach((tile) => tile.player.setSpeed(speed));
+  }
+
+  // ---- controls
+
+  _click(e) {
+    const kind = e.target.closest("[data-kind]")?.dataset.kind;
+    if (kind) {
+      if (!this.hiddenEvents.delete(kind)) this.hiddenEvents.add(kind);
+      rememberHiddenEvents(this.hiddenEvents);
+      this._lanes();
+      return;
+    }
+    const from = this.clock ?? Date.now();
+    switch (e.target.closest("[data-action]")?.dataset.action) {
+      case "toggle":
+        if (this.mode === "live") this.seek(Date.now() - 10e3);
+        else this.playing = !this.playing;
+        this._update();
+        break;
+      case "prev":
+        this._step("prev");
+        break;
+      case "next":
+        this._step("next");
+        break;
+      case "back":
+        this.seek(from - 10e3);
+        break;
+      case "forward":
+        this.seek(from + 10e3);
+        break;
+      case "live":
+        this.goLive();
+        break;
+      case "day-prev":
+        this.setDay(new Date(this.day.getTime() - DAY / 2));
+        break;
+      case "day-next":
+        if (this.day.getTime() + DAY <= Date.now()) this.setDay(new Date(this.day.getTime() + DAY * 1.5));
+        break;
+      case "calendar":
+        this.calendar.toggle();
+        break;
+      case "zoom-in":
+        this.timeline.zoom(1);
+        break;
+      case "zoom-out":
+        this.timeline.zoom(-1);
+        break;
+      case "page-prev":
+        this._page(-1);
+        break;
+      case "page-next":
+        this._page(1);
+        break;
+      case "fullscreen":
+        if (document.fullscreenElement) document.exitFullscreen();
+        else this.box.requestFullscreen();
+        break;
+      default:
+    }
+  }
+
+  _label() {
+    const t = this.t.ui;
+    const titles = {
+      prev: "previous_event", back: "back", forward: "forward", next: "next_event", fullscreen: "fullscreen", "day-prev": "previous_day",
+      "day-next": "next_day", "zoom-in": "zoom_in", "zoom-out": "zoom_out", "page-prev": "previous_cameras", "page-next": "next_cameras", live: "live", calendar: "pick_day",
+    };
+    for (const [action, key] of Object.entries(titles)) {
+      const button = this.root.querySelector(`[data-action="${action}"]`);
+      button.title = t(key);
+      button.setAttribute("aria-label", t(key));
+    }
+    this.root.querySelector(".live-button span").textContent = t("live");
+    const speed = this.root.querySelector(".speed");
+    speed.innerHTML = WALL_SPEEDS.map((s) => `<option value="${s}">${s}x</option>`).join("");
+    for (const [select, key] of [[speed, "speed"], [this.root.querySelector(".wall-size"), "wall_size"]]) {
+      select.title = t(key);
+      select.setAttribute("aria-label", t(key));
+    }
+    this.calendar.t = t;
+    this.calendar.language = this.hass?.language || "en";
+    this.calendar.firstDay = firstWeekday(this.hass);
+    this.timeline.eventName = (kind) => this.t.event(kind);
+    this._lanes();
+    this._update();
+  }
+
+  _update() {
+    const live = this.mode === "live";
+    const find = (selector) => this.root.querySelector(selector);
+    const button = (action) => find(`[data-action="${action}"]`);
+    button("live").classList.toggle("active", live);
+    const toggle = button("toggle");
+    const playing = live || this.playing;
+    toggle.innerHTML = playing ? ICONS.pause : ICONS.play;
+    toggle.title = this.t.ui(playing ? "pause" : "play");
+    toggle.setAttribute("aria-label", toggle.title);
+    const recorded = this.tiles.some((tile) => tile.source);
+    for (const action of ["prev", "back", "next", "toggle"]) button(action).disabled = !recorded;
+    button("forward").disabled = !recorded || live;
+    button("day-next").disabled = isoDay(this.day) >= isoDay(new Date());
+    const speed = find(".speed");
+    speed.hidden = live;
+    speed.value = String(this.speed);
+    showDate(find(".date-button"), this.day, this.hass?.language || "en");
+    this.calendar.selected = this.day;
+    const sizes = find(".wall-size");
+    sizes.innerHTML = WALL_SIZES.map((n) => `<option value="${n}"${!live && n > WALL_PLAYBACK_MAX ? " disabled" : ""}>${Math.sqrt(n)} × ${Math.sqrt(n)}</option>`).join("");
+    sizes.value = String(this.size);
+    sizes.hidden = this.cameras.length <= WALL_SIZES[0];
+    const pages = Math.ceil(this.cameras.length / this.size);
+    const page = Math.floor(this.first / this.size);
+    find(".pager").hidden = pages < 2;
+    find(".page").textContent = `${page + 1} / ${pages}`;
+    button("page-prev").disabled = page <= 0;
+    button("page-next").disabled = page >= pages - 1;
+  }
+}
+
 /* -------------------------------------------------------------------- panel */
 
 class HikvisionBridgePanel extends HTMLElement {
@@ -4090,7 +4992,7 @@ class HikvisionBridgePanel extends HTMLElement {
     const first = !this._hass;
     this._hass = hass;
     if (first) this._build();
-    else if (this.viewer) this.viewer.setHass(hass);
+    else (this.viewer || this.wall)?.setHass(hass);
     this._thumbs();
     this._activeEvents();
   }
@@ -4118,12 +5020,12 @@ class HikvisionBridgePanel extends HTMLElement {
   }
 
   connectedCallback() {
-    if (this._hass && !this.viewer) this._build();
+    if (this._hass && !this.viewer && !this.wall) this._build();
   }
 
   disconnectedCallback() {
-    if (this.viewer) this.viewer.destroy();
-    this.viewer = null;
+    (this.viewer || this.wall)?.destroy();
+    this.viewer = this.wall = null;
     clearInterval(this._thumbTimer);
   }
 
@@ -4145,15 +5047,44 @@ class HikvisionBridgePanel extends HTMLElement {
         .cam .pic { position: relative; display: block; flex: none; line-height: 0; }
         .cam img, .cam .noimg { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; background: #000; flex: none; }
         /* Detections going on now (#140), on the preview. */
-        .cam .now { position: absolute; right: 3px; bottom: 3px; display: flex; gap: 2px; }
-        .cam .now span { display: block; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(0,0,0,.45); }
-        .cam .now svg { display: block; width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--c); fill: #fff; box-sizing: border-box; }
+        .cam .now { position: absolute; right: 3px; bottom: 3px; }
         .cam .name { font-size: 14px; }
         .cam .sub { font-size: 12px; color: var(--hb-muted); }
         .cam.offline { opacity: .5; }
         .cam[hidden], .device-filter[hidden] { display: none; }
         .device-filter { display: block; box-sizing: border-box; width: calc(100% - 24px); margin: 0 12px 8px; text-overflow: ellipsis; }
+        .cam.all .pic { display: flex; align-items: center; justify-content: center; width: 96px; height: 54px; border-radius: 6px; background: color-mix(in srgb, var(--hb-text) 8%, transparent); }
+        .cam.all svg { width: 28px; height: 28px; fill: currentColor; }
         main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+        .view { display: contents; }
+        /* The camera wall: equal tiles, controls and one timeline lane per camera below. */
+        .wall { background: var(--hb-surface); }
+        .wall-stage { position: relative; flex: 1; min-height: 0; background: #000; }
+        .wall-grid { height: 100%; display: grid; gap: 2px; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 2), minmax(0, 1fr)); }
+        .tile { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; overflow: hidden; background: #101010; }
+        .tile video, .tile .freeze { width: 100%; height: 100%; object-fit: contain; display: block; }
+        .tile .freeze { position: absolute; inset: 0; pointer-events: none; }
+        .tile .message { font-size: 13px; padding: 6px 12px; }
+        .tile .spinner { width: 28px; height: 28px; border-width: 3px; }
+        /* Hikvision cameras write the date at the top left and their name at the bottom right. */
+        .tile-bar { position: absolute; bottom: 6px; left: 6px; right: 6px; display: flex; align-items: center; gap: 6px; pointer-events: none; }
+        .tile-name { background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tile .now { flex: none; }
+        .tile-open { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; background: none; border: 0; cursor: zoom-in; }
+        .tile-open:hover { box-shadow: inset 0 0 0 2px rgba(255,255,255,.45); }
+        .tile-open:focus-visible { outline: 3px solid var(--hb-accent); outline-offset: -3px; }
+        .wall [hidden] { display: none !important; }
+        .wall .pager { display: flex; align-items: center; gap: 2px; flex: none; margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .wall-lanes { display: flex; flex: none; gap: 8px; padding: 0 12px 4px; height: calc(24px + var(--lanes, 1) * 18px); background: var(--hb-surface); }
+        .lane-names { flex: none; max-width: 120px; padding-top: 8px; font-size: 12px; line-height: 18px; color: var(--hb-muted); }
+        .lane-names span { display: block; height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .wall .timeline { flex: 1; min-width: 0; height: auto; padding: 0; }
+        @container (max-width: 700px) {
+          .viewer.wall .controls .wall-size { order: 110; margin-top: 4px; }
+          .viewer.wall .controls .pager { order: 105; margin: 4px 0 0; }
+          .wall-lanes { padding: 0 6px 4px; }
+          .lane-names { max-width: 76px; }
+        }
         .viewer { display: flex; flex-direction: column; height: 100%; min-height: 0; }
         .stage { flex: 1; }
         .controls, .day-bar { background: var(--hb-surface); }
@@ -4208,7 +5139,7 @@ class HikvisionBridgePanel extends HTMLElement {
           .list { display: flex; overflow-x: auto; }
           .device-filter { width: auto; max-width: calc(100% - 12px); margin: 6px 6px 0; }
           .cam { flex-direction: column; width: auto; min-width: 96px; border-left: 0; border-bottom: 3px solid transparent; padding: 6px; gap: 4px; text-align: center; }
-          .cam img, .cam .noimg { width: 80px; height: 45px; }
+          .cam img, .cam .noimg, .cam.all .pic { width: 80px; height: 45px; }
           .cam .name { font-size: 12px; }
           .cam.active { border-bottom-color: var(--hb-accent); }
           .cam .sub { display: none; }
@@ -4219,6 +5150,7 @@ class HikvisionBridgePanel extends HTMLElement {
         }
         @media (max-width: 860px) and (orientation: portrait) {
           .stage { flex: none; aspect-ratio: 16 / 9; }
+          .wall-stage { flex: none; aspect-ratio: calc(var(--cols, 2) * 16) / calc(var(--rows, 2) * 9); }
           /* The clip list takes the room below the player and scrolls on its own: the player
              and its controls stay in place. Only a very short screen scrolls the page. */
           .clips { flex: 1 1 0; height: auto; max-height: none; min-height: 180px; }
@@ -4238,9 +5170,7 @@ class HikvisionBridgePanel extends HTMLElement {
     this.shadowRoot.querySelector(".menu").addEventListener("click", () => {
       this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }));
     });
-    this.viewer = new Viewer(this.shadowRoot.querySelector("main"), this._hass);
-    // A clip of another camera plays from the clip list: the camera list follows.
-    this.viewer.onCamera = (camera) => this._highlight(this.cameras.indexOf(camera));
+    this._single();
     this.texts = makeTranslator({});
     this._camsTop(this._stored("hikvision-bridge-cams") === "top");
     this._applyConfig();
@@ -4259,6 +5189,7 @@ class HikvisionBridgePanel extends HTMLElement {
       this.texts = makeTranslator(r);
       this.shadowRoot.querySelector("aside h2").textContent = this.texts.ui("cameras");
       this._labelFilter();
+      this._labelAll();
       this._activeEvents(true); // now with the names of the detections
       this._camsTop(this.hasAttribute("cams-top"));
     });
@@ -4292,7 +5223,9 @@ class HikvisionBridgePanel extends HTMLElement {
     }
     // Devices by entry id, in the order of the list.
     const devices = new Map(cameras.map((c) => [c.entry_id, c.device]));
-    list.innerHTML = cameras
+    // First of the list: all cameras side by side.
+    const all = `<button class="cam all"${cameras.length < 2 ? " hidden" : ""}><span class="pic">${VIEW_ICONS.clips}</span><span class="name"></span></button>`;
+    list.innerHTML = all + cameras
       .map(
         (c, i) => `
         <button class="cam${c.online ? "" : " offline"}" data-index="${i}">
@@ -4301,17 +5234,18 @@ class HikvisionBridgePanel extends HTMLElement {
         </button>`,
       )
       .join("");
-    list.querySelectorAll(".cam").forEach((button, i) => {
+    list.querySelectorAll(".cam[data-index]").forEach((button, i) => {
       const camera = cameras[i];
       button.querySelector(".name").textContent = camera.name;
       button.querySelector(".sub").textContent = [devices.size > 1 ? camera.device : null, camera.resolution].filter(Boolean).join(" · ");
       button.addEventListener("click", () => this._select(i));
     });
+    list.querySelector(".all").addEventListener("click", () => this._showWall());
+    this._labelAll();
     this._fillFilter(devices);
-    this.viewer.setCameras(cameras);
-    const saved = this._stored("hikvision-bridge-camera");
-    const index = Math.max(0, cameras.findIndex((c) => `${c.entry_id}/${c.channel_id}` === saved));
-    this._select(index);
+    // The panel opens with all cameras; a single one needs no wall.
+    if (cameras.length > 1) this._showWall();
+    else this._select(0);
     this._thumbs(true);
     this._activeEvents();
   }
@@ -4340,9 +5274,53 @@ class HikvisionBridgePanel extends HTMLElement {
   // Shows the cameras of one device ("" for all). The camera that plays goes on, also when it
   // belongs to another device.
   _filter(device) {
-    this.shadowRoot.querySelectorAll(".cam").forEach((button, i) => {
+    this.shadowRoot.querySelectorAll(".cam[data-index]").forEach((button, i) => {
       button.hidden = Boolean(device) && this.cameras[i].entry_id !== device;
     });
+    this.wall?.show(this._visible());
+  }
+
+  // The cameras the list shows, which are those of the wall.
+  _visible() {
+    const buttons = [...this.shadowRoot.querySelectorAll(".cam[data-index]")];
+    return this.cameras.filter((_camera, i) => !buttons[i].hidden);
+  }
+
+  _labelAll() {
+    const name = this.shadowRoot.querySelector(".cam.all .name");
+    if (name) name.textContent = this.texts.ui("all_cameras");
+  }
+
+  // A fresh place for a view. Each has its own, so a late answer never ends up in the other one.
+  _place() {
+    (this.viewer || this.wall)?.destroy();
+    this.viewer = this.wall = null;
+    const place = document.createElement("div");
+    place.className = "view";
+    this.shadowRoot.querySelector("main").replaceChildren(place);
+    return place;
+  }
+
+  // The view of one camera.
+  _single() {
+    if (this.viewer) return this.viewer;
+    this.viewer = new Viewer(this._place(), this._hass);
+    // A clip of another camera plays from the clip list: the camera list follows.
+    this.viewer.onCamera = (camera) => this._highlight(this.cameras.indexOf(camera));
+    if (this.cameras.length) this.viewer.setCameras(this.cameras);
+    return this.viewer;
+  }
+
+  // All cameras side by side. Playback goes on at the moment the single camera was at.
+  _showWall() {
+    if (this.wall) return;
+    const { camera = null, mode, player, timeline } = this.viewer || {};
+    const time = camera && mode === "playback" ? (player.position ?? timeline.playhead) : null;
+    this.wall = new Wall(this._place(), this._hass);
+    this.wall.onOpen = (one, moment) => this._select(this.cameras.indexOf(one), moment);
+    const visible = this._visible();
+    this.wall.show(visible, visible.includes(camera) ? camera : null, time);
+    this.shadowRoot.querySelectorAll(".cam").forEach((b) => b.classList.toggle("active", b.classList.contains("all")));
   }
 
   _stored(key) {
@@ -4364,39 +5342,25 @@ class HikvisionBridgePanel extends HTMLElement {
     });
   }
 
-  _select(index) {
+  // Shows one camera. From the wall it goes on at the moment the wall was at.
+  _select(index, moment = this.wall?.moment ?? null) {
     this._highlight(index);
-    this.viewer.setCamera(this.cameras[index]);
+    const viewer = this._single();
+    if (moment != null) viewer.setDay(new Date(moment));
+    viewer.setCamera(this.cameras[index], moment);
   }
 
-  // Marks the camera playing in the list, and remembers it.
+  // Marks the camera playing in the list.
   _highlight(index) {
-    const camera = this.cameras[index];
-    if (!camera) return;
-    this.shadowRoot.querySelectorAll(".cam").forEach((b, i) => b.classList.toggle("active", i === index));
-    try {
-      localStorage.setItem("hikvision-bridge-camera", `${camera.entry_id}/${camera.channel_id}`);
-    } catch (_err) {
-      /* private mode */
-    }
+    if (!this.cameras[index]) return;
+    this.shadowRoot.querySelectorAll(".cam").forEach((b) => b.classList.toggle("active", b.dataset.index === String(index)));
   }
 
-  // Symbols of the detections going on now, on the preview of each camera (#140). Runs on every
-  // state change of Home Assistant: a preview is only touched when its detections changed.
+  // Symbols of the detections going on now, on the preview of each camera (#140).
   _activeEvents(force = false) {
     if (!this.shadowRoot || !this.cameras.length) return;
-    this.shadowRoot.querySelectorAll(".cam").forEach((button, i) => {
-      const box = button.querySelector(".now");
-      const on = Object.entries(this.cameras[i].events || {}).filter(([entity]) => this._hass.states[entity]?.state === "on");
-      const kinds = [...new Set(on.map(([, kind]) => kind))].sort((a, b) => eventRank(b) - eventRank(a) || a.localeCompare(b));
-      const signature = kinds.join(",");
-      if (!force && box.dataset.kinds === signature) return;
-      box.dataset.kinds = signature;
-      box.innerHTML = kinds
-        .slice(0, ACTIVE_EVENTS_MAX)
-        .map((kind) => `<span style="--c:${EVENT_COLORS[kind] || "var(--hb-accent)"}">${symbolIcon(kind)}</span>`)
-        .join("");
-      box.title = kinds.map((kind) => this.texts.event(kind)).join(", ");
+    this.shadowRoot.querySelectorAll(".cam[data-index]").forEach((button, i) => {
+      showActive(button.querySelector(".now"), this._hass, this.cameras[i], this.texts, force);
     });
   }
 
@@ -4404,7 +5368,7 @@ class HikvisionBridgePanel extends HTMLElement {
   // its camera is set up for a failed login, and a few of those ban the address of the browser.
   _thumbs(refresh = false) {
     if (!this.shadowRoot || !this.cameras.length || this._hass.connected === false) return;
-    this.shadowRoot.querySelectorAll(".cam").forEach((button, i) => {
+    this.shadowRoot.querySelectorAll(".cam[data-index]").forEach((button, i) => {
       if (button.hidden) return;
       const camera = this.cameras[i];
       const entity = camera.live.low || camera.live.high;

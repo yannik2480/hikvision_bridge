@@ -283,7 +283,8 @@ def test_squeezed_stills_get_the_cameras_shape() -> None:
     assert "const shape = cameraShape(img.clip?.camera);" in shape
     assert 'classList.toggle("squeezed", Boolean(squeezed))' in shape
     assert ".clip-card img.squeezed {" in script
-    assert "const shape = cameraShape(this.camera);" in _method(script, "  _fit() {")
+    assert "fitShape(this.video, this.camera);" in _method(script, "  _fit() {")
+    assert "const shape = cameraShape(camera);" in script
 
 
 def test_video_search_items_are_no_pictures() -> None:

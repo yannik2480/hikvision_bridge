@@ -921,6 +921,24 @@ async def test_hold_door_open(hass: HomeAssistant, serve) -> None:
     assert bridge.followed_doors == set()
 
 
+async def test_hold_door_open_without_an_answer(hass: HomeAssistant, serve) -> None:
+    """The door took the command, but its status cannot be read: no error, and nothing made up."""
+    device, entry = await _door_station(hass, serve, HOLD_CAPS, _door_status(4, 4))
+    (hold,) = _hold_switches(hass, entry)
+    await _enable(hass, entry, hold)
+    await entry.runtime_data.async_poll_intercom()
+    await hass.async_block_till_done()
+    device.overrides[door_contacts.PATH] = (503, "")
+    device.writes.clear()
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": hold.entity_id}, blocking=True
+    )
+    assert len(device.writes) == 1
+    assert hass.states.get(hold.entity_id).state == STATE_OFF
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
 async def test_hold_door_open_numbered(hass: HomeAssistant, serve) -> None:
     device, entry = await _door_station(hass, serve, HOLD_CAPS_MULTI, _door_status(4, 2))
     _one, two = _hold_switches(hass, entry)
