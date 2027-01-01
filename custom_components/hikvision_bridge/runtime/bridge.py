@@ -101,6 +101,27 @@ DOOR_STATION_CAMERA = "1"
 DEVICE_ZONE_SECONDS = 3600.0
 
 
+class RecorderAlarmFeed(AlarmFeed):
+    """Handle recorder events whose timestamps disagree with heartbeats."""
+
+    def _deliver(self, frame: FeedFrame, connected_at: datetime) -> None:
+        """Avoid a misleading heartbeat offset for near-local event timestamps."""
+        if (
+            frame.device_time is not None
+            and self._offset_source == "heartbeat"
+            and abs((frame.device_time - frame.received).total_seconds()) <= 3600
+        ):
+            original_offset = self._clock_offset
+            try:
+                self._clock_offset = timedelta(0)
+                super()._deliver(frame, connected_at)
+            finally:
+                self._clock_offset = original_offset
+            return
+
+        super()._deliver(frame, connected_at)
+
+
 class AuditFinding(StrEnum):
     CENTER_LINK_MISSING = "center_link_missing"
     AREA_MISSING = "area_missing"
@@ -460,7 +481,7 @@ class DeviceBridge:
         camera_channels = frozenset(
             cid for cid, route in self.routes.items() if route.events_from_camera and route.healthy
         )
-        main = AlarmFeed(
+        main = RecorderAlarmFeed(
             self.link,
             self.router.make_handler(Origin(MAIN_FEED, exclusive_channels=camera_channels)),
             lambda up, fault: self.router.feed_state(MAIN_FEED, up, fault),
@@ -469,7 +490,7 @@ class DeviceBridge:
         for channel_id in camera_channels:
             route = self.routes[channel_id]
             name = f"channel_{channel_id}"
-            self.feeds[name] = AlarmFeed(
+            self.feeds[name] = RecorderAlarmFeed(
                 route.link,
                 self.router.make_handler(
                     Origin(name, channel_map={route.remote_channel: channel_id})
