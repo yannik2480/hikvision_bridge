@@ -85,6 +85,7 @@ class ImageCapability:
     labels: tuple[str, ...]
     setting: BridgeSettingSpec
     library: SettingCapability
+    step: int = 1
 
     @classmethod
     def from_library(cls, capability: SettingCapability, spec: SettingSpec) -> ImageCapability:
@@ -96,6 +97,7 @@ class ImageCapability:
             capability.labels,
             BridgeSettingSpec(spec),
             capability,
+            getattr(capability, "step", 1),
         )
 
 

@@ -160,6 +160,29 @@ async def test_motion_sensitivity_keeps_a_drawn_polygon(hass: HomeAssistant, ser
     await _unload(hass, entry)
 
 
+@pytest.mark.parametrize(
+    ("maximum", "asked", "written"), [(100, 61, 60), (100, 75, 80), (100, 100, 100), (95, 95, 80)]
+)
+async def test_motion_sensitivity_follows_the_step_of_the_camera(
+    hass: HomeAssistant, serve, maximum: int, asked: int, written: int
+) -> None:
+    """Cameras that take every 20th value answer 200 to another one and keep the old one."""
+    device = _device("camera_g3")
+    device.documents[f"{MOTION}/capabilities"] = MOTION_CAPS.replace(
+        'max="100"', f'max="{maximum}" step="20"'
+    )
+    entry, found = await _setup(hass, serve, device)
+    number = found["image_motion_sensitivity"]
+    assert hass.states.get(number).attributes["step"] == 20
+    device.writes.clear()
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": number, "value": asked}, blocking=True
+    )
+    ((_method, _path, body),) = device.writes
+    assert f"<sensitivityLevel>{written}<" in body
+    await _unload(hass, entry)
+
+
 async def test_motion_sensitivity_keeps_a_grid(hass: HomeAssistant, serve) -> None:
     device = _device("camera_g2")
     device.documents[f"{MOTION}/capabilities"] = MOTION_CAPS.replace("grid,region", "grid")

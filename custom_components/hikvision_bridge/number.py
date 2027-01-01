@@ -71,13 +71,13 @@ class DeviceNumber(DeviceSettingEntity, NumberEntity):
 
 
 class ImageNumber(ImageSettingEntity, NumberEntity):
-    _attr_native_step = 1
     _attr_mode = NumberMode.SLIDER
 
     def __init__(self, bridge: DeviceBridge, channel_id: str, capability: ImageCapability) -> None:
         super().__init__(bridge, channel_id, capability)
         self._attr_native_min_value = capability.minimum or 0
         self._attr_native_max_value = capability.maximum or 100
+        self._attr_native_step = capability.step
         if capability.setting.seconds:
             self._attr_native_unit_of_measurement = UnitOfTime.SECONDS
             self._attr_mode = NumberMode.BOX
@@ -95,4 +95,9 @@ class ImageNumber(ImageSettingEntity, NumberEntity):
             return None
 
     async def async_set_native_value(self, value: float) -> None:
-        await self.async_write_value(str(round(value)))
+        # Home Assistant checks the range of an action's value, not its step.
+        low, step = self._attr_native_min_value, self._attr_native_step
+        level = low + round((value - low) / step) * step
+        if level > self._attr_native_max_value:
+            level -= step
+        await self.async_write_value(str(round(level)))

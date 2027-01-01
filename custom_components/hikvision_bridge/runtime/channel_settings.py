@@ -6,13 +6,14 @@ picture. The camera itself has them, so they are left out where only its recorde
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from aiohikvision.isapi.wire.xmlview import RawDocument, parse
+from aiohikvision.models.settings import SettingCapability
 from aiohikvision.services.detections import _draws_polygon
 from aiohikvision.services.settings import DOOR_STATION_SOURCES, SOURCES, Source
-from aiohikvision.services.settings.motion import MOTION_PATH
+from aiohikvision.services.settings.motion import MOTION_PATH, parse_capabilities
 from aiohikvision.services.write import VerifyMismatch
 
 from .faults import Unsupported
@@ -21,6 +22,39 @@ if TYPE_CHECKING:
     from aiohikvision.isapi.wire.link import IsapiLink
 
 _GRID = "MotionDetectionLayout/layout/gridMap"
+_SENSITIVITY = "MotionDetectionLayout/sensitivityLevel"
+
+
+@dataclass(frozen=True, slots=True)
+class SteppedCapability(SettingCapability):
+    """A range of which the device only takes every ``step``-th value, from the minimum on."""
+
+    step: int = 1
+
+
+async def _read_motion_capabilities(
+    link: IsapiLink, channel_id: str
+) -> dict[str, SettingCapability]:
+    """Like the library's, with the step of the sensitivity, which the library leaves out.
+
+    Cameras with a step of 20 answer 200 to a value in between and keep the old one.
+    """
+    path = f"{MOTION_PATH.format(channel=channel_id)}/capabilities"
+    document = await link.read_xml(path, optional=True)
+    found = parse_capabilities(document)
+    level = document.first(_SENSITIVITY) if document is not None else None
+    sensitivity = found.get("motion_sensitivity")
+    if level is None or sensitivity is None:
+        return found
+    step = level.attrs.get("step", "")
+    if step.isdecimal() and int(step) > 1:
+        found["motion_sensitivity"] = SteppedCapability(
+            sensitivity.key,
+            minimum=sensitivity.minimum,
+            maximum=sensitivity.maximum,
+            step=int(step),
+        )
+    return found
 
 
 async def _write_sensitivity(
@@ -55,6 +89,7 @@ ADDED: dict[str, Source] = {
             for spec in _MOTION.settings
             if spec.key == "motion_sensitivity"
         ),
+        read_capabilities=_read_motion_capabilities,
         write=_write_sensitivity,
     ),
     "overlays": DOOR_STATION_SOURCES["overlays"],
