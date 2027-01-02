@@ -961,10 +961,54 @@ async def test_read_budget_is_short_where_rtsp_starts_quickly(hass: HomeAssistan
     assert manager._read_budget(link) == 5
     # RTSP playback of an encrypted recording may not work: its file is decrypted.
     manager._rtsp_seconds[link] = 1.1
-    assert manager._read_budget(link, "ABCDEF") == sessions.READ_SECONDS
+    assert manager._read_budget(link, encrypted=True) == sessions.READ_SECONDS
     # The quick start broke off later on.
     manager._no_quick.add(link)
     assert manager._read_budget(link) == sessions.READ_SECONDS
+
+
+@pytest.mark.parametrize(
+    ("scrambled", "within"),
+    [(False, sessions.QUICK_READ_SECONDS), (True, sessions.READ_SECONDS)],
+)
+async def test_only_an_encrypted_file_is_read_longer_with_a_code(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    scrambled: bool,
+    within: float,
+) -> None:
+    """A verification code is often entered where the recordings are not encrypted (#133)."""
+
+    class _Link:
+        pass
+
+    link = _Link()
+    source = playback.PlaybackSource("recorder", link, "101", {}, 554, code=CODE)
+    manager = sessions.SessionManager(hass)
+    manager._quick.add(link)
+    budgets: list[float] = []
+
+    async def skipped(_stream, _chunks, _skip, _give_up, budget) -> tuple[bytes, float]:
+        budgets.append(budget)
+        raise sessions._TooSlow(100)
+
+    async def no_code(_link, *, fresh: bool = False) -> None:
+        return None
+
+    monkeypatch.setattr(sessions, "skipped", skipped)
+    monkeypatch.setattr(playback, "device_code", no_code)
+    data = recording(encrypted=scrambled)
+    monkeypatch.setattr(recordings, "open_download", lambda _link, _uri: _held(data))
+    end = START + timedelta(minutes=5)
+    session = sessions.Session("id", ("entry", "1", "recorder"), START, end, "original", tmp_path)
+    ready: asyncio.Future[None] = hass.loop.create_future()
+
+    await manager._pump(session, source, "rtsp://nvr/file", ready, skip=196, give_up=True)
+
+    assert isinstance(ready.exception(), sessions._TooSlow)
+    assert session.scrambled is scrambled
+    assert budgets == [within]
 
 
 @pytest.mark.parametrize(

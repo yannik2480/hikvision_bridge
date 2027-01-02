@@ -496,13 +496,13 @@ class SessionManager:
             pending.cancel()
         return ticket
 
-    def _read_budget(self, link: IsapiLink, code: str | None = None) -> float:
+    def _read_budget(self, link: IsapiLink, encrypted: bool = False) -> float:
         """Seconds a read up to the time may take: READ_SECONDS, or as long as RTSP takes.
 
-        QUICK_READ_SECONDS where RTSP is known to start quickly, but not with a verification
-        ``code``: files are decrypted, RTSP playback only for H.264.
+        QUICK_READ_SECONDS where RTSP is known to start quickly, but not for an ``encrypted``
+        recording: files are decrypted, RTSP playback only for H.264.
         """
-        quick = link in self._quick and link not in self._no_quick and not code
+        quick = link in self._quick and link not in self._no_quick and not encrypted
         least = QUICK_READ_SECONDS if quick else READ_SECONDS
         return min(max(least, self._rtsp_seconds.get(link, 0.0)), SKIP_SECONDS)
 
@@ -734,8 +734,9 @@ class SessionManager:
             and source.link in self._reach
         ):
             # The reach is for READ_SECONDS; on a device slow to start RTSP a read may take
-            # longer, on a quick one less.
-            budget = self._read_budget(source.link, source.code)
+            # longer, on a quick one less. Whether the recording is encrypted only its file
+            # tells; with a verification code entered it may be.
+            budget = self._read_budget(source.link, bool(source.code))
             reach = self._reach[source.link] * budget / READ_SECONDS
             if skip > reach:
                 _LOGGER.debug(
@@ -882,7 +883,8 @@ class SessionManager:
                 cut = 0.0
                 if rest > 0:
                     began = time.monotonic()
-                    budget = self._read_budget(source.link, source.code)
+                    # A code is often entered although the recordings are not encrypted (#133).
+                    budget = self._read_budget(source.link, info.scrambled)
                     try:
                         first, cut = await skipped(stream, chunks, rest, give_up, budget)
                     except _TooSlow as slow:
