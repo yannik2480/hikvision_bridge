@@ -10,7 +10,7 @@ import time
 
 from aiohikvision.device import Device
 from aiohikvision.isapi.wire.faults import BadCredentials, DeviceRejected, LockedOut, Unsupported
-from aiohikvision.isapi.wire.feed import AlarmFeed, FeedFrame, stream_missing
+from aiohikvision.isapi.wire.feed import BACKLOG_TOLERANCE, AlarmFeed, FeedFrame, stream_missing
 from aiohikvision.isapi.wire.link import Endpoint, IsapiLink
 from aiohikvision.isapi.wire.scrub import scrubbed_logger
 from aiohikvision.models.detections import Detection
@@ -102,6 +102,27 @@ DOOR_STATION_MOTION = (1, 3)
 DOOR_STATION_CAMERA = "1"
 # How long the device's offset from UTC is kept before it is read again (summer time).
 DEVICE_ZONE_SECONDS = 3600.0
+# Time zones differ from UTC by whole quarter hours.
+ZONE_STEP = timedelta(minutes=15)
+
+
+class RecorderAlarmFeed(AlarmFeed):
+    """Event stream of a recorder whose heartbeats may name another time zone than its events.
+
+    A DS-7608NI-K2 stamps its heartbeats two hours ahead and its events correctly, so every
+    fresh event looked two hours old and was dropped as a replay (#142).
+    """
+
+    def _deliver(self, frame: FeedFrame, connected_at: datetime) -> None:
+        offset = self._clock_offset
+        if frame.device_time is None or self._offset_source != "heartbeat":
+            super()._deliver(frame, connected_at)
+            return
+        self._clock_offset = event_offset(offset, frame.device_time - frame.received)
+        try:
+            super()._deliver(frame, connected_at)
+        finally:
+            self._clock_offset = offset
 
 
 class AuditFinding(StrEnum):
@@ -141,6 +162,18 @@ def slots_full(fault: BaseException | None) -> bool:
     return (
         isinstance(fault, DeviceRejected) and (fault.sub_status or "").strip().lower() == SLOTS_FULL
     )
+
+
+def event_offset(heartbeat: timedelta, ahead: timedelta) -> timedelta:
+    """The clock offset that fits an event stamped ``ahead`` of its arrival.
+
+    Either the offset of the heartbeats, or what is left of it without whole quarter hours: time
+    zones differ by those, the rest is how wrong the clock is. An offset that puts the event in
+    the future is ruled out; of the others the one that makes the event most recent counts.
+    """
+    clock_error = heartbeat - round(heartbeat / ZONE_STEP) * ZONE_STEP
+    possible = [o for o in (heartbeat, clock_error) if ahead - o <= BACKLOG_TOLERANCE]
+    return min(possible, default=heartbeat)
 
 
 def clock_skew_of(offset: timedelta, local_offset: timedelta) -> timedelta:
@@ -520,7 +553,7 @@ class DeviceBridge:
         camera_channels = frozenset(
             cid for cid, route in self.routes.items() if route.events_from_camera and route.healthy
         )
-        main = AlarmFeed(
+        main = RecorderAlarmFeed(
             self.link,
             self.router.make_handler(Origin(MAIN_FEED, exclusive_channels=camera_channels)),
             lambda up, fault: self.router.feed_state(MAIN_FEED, up, fault),
@@ -529,7 +562,7 @@ class DeviceBridge:
         for channel_id in camera_channels:
             route = self.routes[channel_id]
             name = f"channel_{channel_id}"
-            self.feeds[name] = AlarmFeed(
+            self.feeds[name] = RecorderAlarmFeed(
                 route.link,
                 self.router.make_handler(
                     Origin(name, channel_map={route.remote_channel: channel_id})
